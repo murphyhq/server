@@ -345,3 +345,30 @@ func TestADeliveredFollowUpIsNotWrittenAnywhere(t *testing.T) {
 	require.NoError(t, err)
 	repo.AssertNotCalled(t, "Record", mock.Anything, mock.Anything)
 }
+
+func TestCountsOpenIncidentsPerStatusAndService(t *testing.T) {
+	f := setup(t)
+	first, second := murphy.NewID(), murphy.NewID()
+	f.repo.EXPECT().CountOpenIncidents(mock.Anything, mock.Anything).Return([]incidents.OpenCount{
+		{ServiceID: first, Status: murphy.IncidentStatus_INCIDENT_STATUS_TRIGGERED, Total: 2},
+		{ServiceID: first, Status: murphy.IncidentStatus_INCIDENT_STATUS_ACKNOWLEDGED, Total: 3},
+		{ServiceID: second, Status: murphy.IncidentStatus_INCIDENT_STATUS_TRIGGERED, Total: 1},
+	}, nil)
+
+	counts, err := f.service.CountOpenIncidents(t.Context(), incidents.Filter{})
+	require.NoError(t, err)
+	assert.Equal(t, map[murphy.IncidentStatus]int64{
+		murphy.IncidentStatus_INCIDENT_STATUS_TRIGGERED:    3,
+		murphy.IncidentStatus_INCIDENT_STATUS_ACKNOWLEDGED: 3,
+	}, counts.ByStatus)
+	assert.Equal(t, map[string]int64{first: 5, second: 1}, counts.ByService)
+}
+
+func TestCountingRejectsAnUnknownUrgencyBeforeReadingAnything(t *testing.T) {
+	f := setup(t)
+
+	_, err := f.service.CountOpenIncidents(t.Context(), incidents.Filter{Urgencies: []murphy.Urgency{murphy.Urgency_URGENCY_UNSPECIFIED}})
+	var fieldErr *murphy.FieldError
+	assert.ErrorAs(t, err, &fieldErr)
+	assert.Equal(t, "urgency", fieldErr.Field)
+}

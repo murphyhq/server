@@ -26,6 +26,61 @@ func (q *Queries) ClaimMessages(ctx context.Context, arg ClaimMessagesParams) er
 	return err
 }
 
+const countOpenIncidents = `-- name: CountOpenIncidents :many
+SELECT service_id, status, count(*)::bigint AS total
+FROM incidents
+WHERE status IN ('triggered', 'acknowledged')
+  AND (coalesce(cardinality($1::uuid[]), 0) = 0 OR service_id = ANY($1::uuid[]))
+  AND (coalesce(cardinality($2::uuid[]), 0) = 0 OR escalation_policy_id = ANY($2::uuid[]))
+  AND (coalesce(cardinality($3::text[]), 0) = 0 OR urgency = ANY($3::text[]))
+  AND (coalesce(cardinality($4::uuid[]), 0) = 0 OR incidents.id IN (SELECT p.incident_id FROM incident_pages AS p WHERE p.user_id = ANY($4::uuid[])))
+  AND ($5::timestamptz IS NULL OR incidents.created_at > $5::timestamptz)
+  AND ($6::timestamptz IS NULL OR incidents.created_at < $6::timestamptz)
+GROUP BY service_id, status
+`
+
+type CountOpenIncidentsParams struct {
+	ServiceIds          []string
+	EscalationPolicyIds []string
+	Urgencies           []string
+	PagedUserIds        []string
+	CreatedAfter        *time.Time
+	CreatedBefore       *time.Time
+}
+
+type CountOpenIncidentsRow struct {
+	ServiceID string
+	Status    string
+	Total     int64
+}
+
+func (q *Queries) CountOpenIncidents(ctx context.Context, arg CountOpenIncidentsParams) ([]CountOpenIncidentsRow, error) {
+	rows, err := q.db.Query(ctx, countOpenIncidents,
+		arg.ServiceIds,
+		arg.EscalationPolicyIds,
+		arg.Urgencies,
+		arg.PagedUserIds,
+		arg.CreatedAfter,
+		arg.CreatedBefore,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountOpenIncidentsRow
+	for rows.Next() {
+		var i CountOpenIncidentsRow
+		if err := rows.Scan(&i.ServiceID, &i.Status, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createAlert = `-- name: CreateAlert :exec
 INSERT INTO alerts (id, incident_id, integration_id, service_id, dedup_key, status, summary, labels, received_at, created_at, source, instance, annotations)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)

@@ -184,3 +184,25 @@ func (r *Repository) PolicyOfIncident(ctx context.Context, id, userID string) (_
 	}
 	return row.EscalationPolicyID, row.Paged, nil
 }
+
+func (r *Repository) CountOpenIncidents(ctx context.Context, filter incidents.Filter) (_ []incidents.OpenCount, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	rows, err := r.queries.CountOpenIncidents(ctx, CountOpenIncidentsParams{
+		ServiceIds:          filter.ServiceIDs,
+		EscalationPolicyIds: filter.PolicyIDs,
+		Urgencies:           texts(filter.Urgencies),
+		PagedUserIds:        filter.PagedUserIDs,
+		CreatedAfter:        filter.CreatedAfter,
+		CreatedBefore:       filter.CreatedBefore,
+	})
+	if err != nil {
+		return nil, murphypostgres.Error("incident", err)
+	}
+	counts := make([]incidents.OpenCount, len(rows))
+	for i, row := range rows {
+		counts[i] = incidents.OpenCount{ServiceID: row.ServiceID, Status: murphy.IncidentStatusFromText(row.Status), Total: row.Total}
+	}
+	return counts, nil
+}

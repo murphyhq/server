@@ -108,3 +108,15 @@ SELECT unnest(@ids::uuid[]), unnest(@incident_ids::uuid[]), unnest(@user_ids::uu
 SELECT i.escalation_policy_id, EXISTS (SELECT 1 FROM incident_pages AS p WHERE p.incident_id = i.id AND p.user_id = @user_id) AS paged
 FROM incidents AS i
 WHERE i.id = @id;
+
+-- name: CountOpenIncidents :many
+SELECT service_id, status, count(*)::bigint AS total
+FROM incidents
+WHERE status IN ('triggered', 'acknowledged')
+  AND (coalesce(cardinality(@service_ids::uuid[]), 0) = 0 OR service_id = ANY(@service_ids::uuid[]))
+  AND (coalesce(cardinality(@escalation_policy_ids::uuid[]), 0) = 0 OR escalation_policy_id = ANY(@escalation_policy_ids::uuid[]))
+  AND (coalesce(cardinality(@urgencies::text[]), 0) = 0 OR urgency = ANY(@urgencies::text[]))
+  AND (coalesce(cardinality(@paged_user_ids::uuid[]), 0) = 0 OR incidents.id IN (SELECT p.incident_id FROM incident_pages AS p WHERE p.user_id = ANY(@paged_user_ids::uuid[])))
+  AND (sqlc.narg(created_after)::timestamptz IS NULL OR incidents.created_at > sqlc.narg(created_after)::timestamptz)
+  AND (sqlc.narg(created_before)::timestamptz IS NULL OR incidents.created_at < sqlc.narg(created_before)::timestamptz)
+GROUP BY service_id, status;

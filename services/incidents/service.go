@@ -21,6 +21,7 @@ type Repository interface {
 	GetIncident(ctx context.Context, id string) (*murphy.Incident, error)
 	PolicyOfIncident(ctx context.Context, id, userID string) (policyID string, paged bool, err error)
 	ListIncidents(ctx context.Context, filter Filter, before string, limit int) ([]*murphy.Incident, error)
+	CountOpenIncidents(ctx context.Context, filter Filter) ([]OpenCount, error)
 	ListTimeline(ctx context.Context, incidentID string) ([]*murphy.TimelineEntry, error)
 	LatestFiringAt(ctx context.Context, incidentID string) (time.Time, error)
 	OpenInstances(ctx context.Context, incidentID string) ([]string, error)
@@ -347,29 +348,47 @@ type Filter struct {
 	CreatedBefore *time.Time
 }
 
-func (s *Service) ListIncidents(ctx context.Context, filter Filter, page pagination.Page) (_ []*murphy.Incident, _ string, err error) {
-	ctx, span := tracer.Span(ctx)
-	defer span.End(&err)
-
+func validateFilter(filter Filter) error {
 	for _, status := range filter.Statuses {
 		if status == murphy.IncidentStatus_INCIDENT_STATUS_UNSPECIFIED || murphy.IncidentStatus_name[int32(status)] == "" {
-			return nil, "", &murphy.FieldError{Field: "status", Reason: "must be triggered, acknowledged or resolved"}
+			return &murphy.FieldError{Field: "status", Reason: "must be triggered, acknowledged or resolved"}
 		}
 	}
 	for _, id := range filter.ServiceIDs {
 		if err := murphy.LookupID("service", id); err != nil {
-			return nil, "", err
+			return err
 		}
 	}
 	for _, id := range filter.PagedUserIDs {
 		if err := murphy.LookupID("user", id); err != nil {
-			return nil, "", err
+			return err
 		}
 	}
 	for _, urgency := range filter.Urgencies {
 		if urgency == murphy.Urgency_URGENCY_UNSPECIFIED || murphy.Urgency_name[int32(urgency)] == "" {
-			return nil, "", &murphy.FieldError{Field: "urgency", Reason: "must be high or low"}
+			return &murphy.FieldError{Field: "urgency", Reason: "must be high or low"}
 		}
+	}
+	return nil
+}
+
+type OpenCount struct {
+	ServiceID string
+	Status    murphy.IncidentStatus
+	Total     int64
+}
+
+type Counts struct {
+	ByStatus  map[murphy.IncidentStatus]int64
+	ByService map[string]int64
+}
+
+func (s *Service) ListIncidents(ctx context.Context, filter Filter, page pagination.Page) (_ []*murphy.Incident, _ string, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	if err := validateFilter(filter); err != nil {
+		return nil, "", err
 	}
 	window, err := pagination.Resolve(page)
 	if err != nil {
@@ -381,6 +400,25 @@ func (s *Service) ListIncidents(ctx context.Context, filter Filter, page paginat
 	}
 	items, next := pagination.Trim(incidents, window)
 	return items, next, nil
+}
+
+func (s *Service) CountOpenIncidents(ctx context.Context, filter Filter) (_ Counts, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	if err := validateFilter(filter); err != nil {
+		return Counts{}, err
+	}
+	rows, err := s.repo.CountOpenIncidents(ctx, filter)
+	if err != nil {
+		return Counts{}, fmt.Errorf("count open incidents: %w", err)
+	}
+	counts := Counts{ByStatus: map[murphy.IncidentStatus]int64{}, ByService: map[string]int64{}}
+	for _, row := range rows {
+		counts.ByStatus[row.Status] += row.Total
+		counts.ByService[row.ServiceID] += row.Total
+	}
+	return counts, nil
 }
 
 func (s *Service) PurgeHandledMessages(ctx context.Context) (err error) {
