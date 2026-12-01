@@ -477,6 +477,12 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
+        - name: include
+          in: query
+          description: "Extra data to return with the page. counts adds the number of open incidents per status and per service, computed by the server over all incidents matching the other filters."
+          schema:
+            type: string
+            enum: [counts]
         - name: status
           in: query
           description: Only incidents with one of these statuses.
@@ -2033,6 +2039,40 @@ components:
         next_cursor:
           type: string
           description: Empty on the last page.
+        counts:
+          $ref: "#/components/schemas/IncidentCounts"
+          description: Present when the request asks for counts. Covers every open incident matching the request's filters, not only this page.
+    IncidentCounts:
+      type: object
+      required: [by_status, by_service]
+      properties:
+        by_status:
+          $ref: "#/components/schemas/OpenIncidentsByStatus"
+        by_service:
+          type: array
+          description: Each service with open incidents.
+          items:
+            $ref: "#/components/schemas/ServiceOpenIncidents"
+    OpenIncidentsByStatus:
+      type: object
+      required: [triggered, acknowledged]
+      properties:
+        triggered:
+          type: integer
+          minimum: 0
+        acknowledged:
+          type: integer
+          minimum: 0
+    ServiceOpenIncidents:
+      type: object
+      required: [service, open]
+      properties:
+        service:
+          $ref: "#/components/schemas/Reference"
+        open:
+          type: integer
+          minimum: 0
+          description: Open incidents of the service, triggered and acknowledged.
     UserStatus:
       type: string
       enum: [active, deactivated]

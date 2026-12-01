@@ -29,6 +29,7 @@ type Engine[T Tx] interface {
 	FindOpenIncident(ctx context.Context, serviceID, dedupKey string) (*murphy.Incident, error)
 	GetIncident(ctx context.Context, id string) (*murphy.Incident, error)
 	ListIncidents(ctx context.Context, filter incidents.Filter, before string, limit int) ([]*murphy.Incident, error)
+	CountOpenIncidents(ctx context.Context, filter incidents.Filter) ([]incidents.OpenCount, error)
 	ListTimeline(ctx context.Context, incidentID string) ([]*murphy.TimelineEntry, error)
 	PolicyOfIncident(ctx context.Context, id, userID string) (policyID string, paged bool, err error)
 	LatestFiringAt(ctx context.Context, incidentID string) (time.Time, error)

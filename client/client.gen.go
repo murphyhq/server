@@ -380,6 +380,21 @@ func (e UserStatus) Valid() bool {
 	}
 }
 
+// Defines values for ListIncidentsParamsInclude.
+const (
+	Counts ListIncidentsParamsInclude = "counts"
+)
+
+// Valid indicates whether the value is a known member of the ListIncidentsParamsInclude enum.
+func (e ListIncidentsParamsInclude) Valid() bool {
+	switch e {
+	case Counts:
+		return true
+	default:
+		return false
+	}
+}
+
 // ConnectCode defines model for ConnectCode.
 type ConnectCode struct {
 	Code      string    `json:"code"`
@@ -564,6 +579,13 @@ type Incident struct {
 	Urgency   Urgency        `json:"urgency"`
 }
 
+// IncidentCounts defines model for IncidentCounts.
+type IncidentCounts struct {
+	// ByService Each service with open incidents.
+	ByService []ServiceOpenIncidents `json:"by_service"`
+	ByStatus  OpenIncidentsByStatus  `json:"by_status"`
+}
+
 // IncidentEscalation Where the incident is in its escalation policy. Level 0 means no level has been paged yet.
 type IncidentEscalation struct {
 	// Exhausted Every level and repeat has been paged, or no level could reach anyone.
@@ -579,7 +601,8 @@ type IncidentEscalation struct {
 
 // IncidentPage defines model for IncidentPage.
 type IncidentPage struct {
-	Items []Incident `json:"items"`
+	Counts *IncidentCounts `json:"counts,omitempty"`
+	Items  []Incident      `json:"items"`
 
 	// NextCursor Empty on the last page.
 	NextCursor string `json:"next_cursor"`
@@ -735,6 +758,12 @@ type OnCallPage struct {
 	NextCursor string `json:"next_cursor"`
 }
 
+// OpenIncidentsByStatus defines model for OpenIncidentsByStatus.
+type OpenIncidentsByStatus struct {
+	Acknowledged int `json:"acknowledged"`
+	Triggered    int `json:"triggered"`
+}
+
 // Override defines model for Override.
 type Override struct {
 	CreatedAt time.Time `json:"created_at"`
@@ -881,6 +910,15 @@ type ServiceInput struct {
 	Name             string         `json:"name"`
 	Status           *ServiceStatus `json:"status,omitempty"`
 	Urgency          *Urgency       `json:"urgency,omitempty"`
+}
+
+// ServiceOpenIncidents defines model for ServiceOpenIncidents.
+type ServiceOpenIncidents struct {
+	// Open Open incidents of the service, triggered and acknowledged.
+	Open int `json:"open"`
+
+	// Service Points at another resource.
+	Service Reference `json:"service"`
 }
 
 // ServicePage defines model for ServicePage.
@@ -1219,6 +1257,9 @@ type ListIncidentsParams struct {
 	// Cursor The next_cursor of the previous page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 
+	// Include Extra data to return with the page. counts adds the number of open incidents per status and per service, computed by the server over all incidents matching the other filters.
+	Include *ListIncidentsParamsInclude `form:"include,omitempty" json:"include,omitempty"`
+
 	// Status Only incidents with one of these statuses.
 	Status *[]IncidentStatus `form:"status,omitempty" json:"status,omitempty"`
 
@@ -1240,6 +1281,9 @@ type ListIncidentsParams struct {
 	// CreatedBefore Only incidents opened before this time.
 	CreatedBefore *time.Time `form:"created_before,omitempty" json:"created_before,omitempty"`
 }
+
+// ListIncidentsParamsInclude defines parameters for ListIncidents.
+type ListIncidentsParamsInclude string
 
 // AcknowledgeIncidentParams defines parameters for AcknowledgeIncident.
 type AcknowledgeIncidentParams struct {
@@ -4647,6 +4691,18 @@ func NewListIncidentsRequest(server string, params *ListIncidentsParams) (*http.
 		if params.Cursor != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Include != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "include", *params.Include, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {

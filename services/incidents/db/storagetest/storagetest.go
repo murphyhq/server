@@ -322,6 +322,32 @@ func Run(t *testing.T, open func(t *testing.T) incidents.Repository) {
 		assert.Empty(t, openedLater)
 	})
 
+	t.Run("counts open incidents per status and service, leaving out resolved ones", func(t *testing.T) {
+		repo := open(t)
+		first, second := murphy.NewID(), murphy.NewID()
+		openOnFirst, otherOpenOnFirst := opened(first, "a"), opened(first, "b")
+		openOnSecond, resolvedOnSecond := opened(second, "c"), opened(second, "d")
+		for _, outcome := range []*incidents.Change{openOnFirst, otherOpenOnFirst, openOnSecond, resolvedOnSecond} {
+			_, err := repo.Record(t.Context(), outcome)
+			require.NoError(t, err)
+		}
+		_, err := repo.Record(t.Context(), resolved(resolvedOnSecond.Decision.Incident))
+		require.NoError(t, err)
+
+		all, err := repo.CountOpenIncidents(t.Context(), incidents.Filter{})
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []incidents.OpenCount{
+			{ServiceID: first, Status: murphy.IncidentStatus_INCIDENT_STATUS_TRIGGERED, Total: 2},
+			{ServiceID: second, Status: murphy.IncidentStatus_INCIDENT_STATUS_TRIGGERED, Total: 1},
+		}, all)
+
+		ofSecond, err := repo.CountOpenIncidents(t.Context(), incidents.Filter{ServiceIDs: []string{second}})
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []incidents.OpenCount{
+			{ServiceID: second, Status: murphy.IncidentStatus_INCIDENT_STATUS_TRIGGERED, Total: 1},
+		}, ofSecond)
+	})
+
 	t.Run("tells an incident's policy and whether someone was paged for it", func(t *testing.T) {
 		repo := open(t)
 		outcome := opened(murphy.NewID(), "disk-full")

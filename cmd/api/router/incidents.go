@@ -3,6 +3,7 @@ package router
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 
 	"github.com/murphyhq/server"
@@ -28,13 +29,14 @@ func (s *Server) ListIncidents(ctx context.Context, request ListIncidentsRequest
 	for _, urgency := range all(request.Params.Urgency) {
 		filter.Urgencies = append(filter.Urgencies, murphy.UrgencyFromText(string(urgency)))
 	}
+	counting := request.Params.Include != nil && *request.Params.Include == Counts
 	if teams := all(request.Params.TeamId); len(teams) > 0 {
 		policies, err := s.escalation.PoliciesOfTeams(ctx, teams)
 		if err != nil {
 			return nil, err
 		}
 		if len(policies) == 0 {
-			return ListIncidents200JSONResponse{Items: []Incident{}}, nil
+			return ListIncidents200JSONResponse{Items: []Incident{}, Counts: countsIf(counting, incidents.Counts{}, n)}, nil
 		}
 		for id, name := range policies {
 			filter.PolicyIDs = append(filter.PolicyIDs, id)
@@ -49,7 +51,32 @@ func (s *Server) ListIncidents(ctx context.Context, request ListIncidentsRequest
 	for i, incident := range found {
 		items[i] = toIncident(incident, n)
 	}
-	return ListIncidents200JSONResponse{Items: items, NextCursor: next}, s.name(ctx, n)
+	var counts *IncidentCounts
+	if counting {
+		tallied, err := s.incidents.CountOpenIncidents(ctx, filter)
+		if err != nil {
+			return nil, err
+		}
+		counts = countsIf(counting, tallied, n)
+	}
+	return ListIncidents200JSONResponse{Items: items, NextCursor: next, Counts: counts}, s.name(ctx, n)
+}
+
+func countsIf(counting bool, tallied incidents.Counts, n *names) *IncidentCounts {
+	if !counting {
+		return nil
+	}
+	out := &IncidentCounts{
+		ByStatus: OpenIncidentsByStatus{
+			Triggered:    int(tallied.ByStatus[murphy.IncidentStatus_INCIDENT_STATUS_TRIGGERED]),
+			Acknowledged: int(tallied.ByStatus[murphy.IncidentStatus_INCIDENT_STATUS_ACKNOWLEDGED]),
+		},
+		ByService: []ServiceOpenIncidents{},
+	}
+	for _, id := range slices.Sorted(maps.Keys(tallied.ByService)) {
+		out.ByService = append(out.ByService, ServiceOpenIncidents{Service: n.service(id), Open: int(tallied.ByService[id])})
+	}
+	return out
 }
 
 func (s *Server) GetIncident(ctx context.Context, request GetIncidentRequestObject) (_ GetIncidentResponseObject, err error) {

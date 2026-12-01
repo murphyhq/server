@@ -40,6 +40,103 @@ func (q *Queries) ClaimMessages(ctx context.Context, arg ClaimMessagesParams) er
 	return err
 }
 
+const countOpenIncidents = `-- name: CountOpenIncidents :many
+SELECT service_id, status, count(*) AS total
+FROM incidents
+WHERE status IN ('triggered', 'acknowledged')
+  AND (? OR service_id IN (/*SLICE:service_ids*/?))
+  AND (? OR escalation_policy_id IN (/*SLICE:escalation_policy_ids*/?))
+  AND (? OR urgency IN (/*SLICE:urgencies*/?))
+  AND (? OR incidents.id IN (SELECT p.incident_id FROM incident_pages AS p WHERE p.user_id IN (/*SLICE:paged_user_ids*/?)))
+  AND (? IS NULL OR incidents.created_at > ?)
+  AND (? IS NULL OR incidents.created_at < ?)
+GROUP BY service_id, status
+`
+
+type CountOpenIncidentsParams struct {
+	AnyService          interface{}
+	ServiceIds          []string
+	AnyPolicy           interface{}
+	EscalationPolicyIds []string
+	AnyUrgency          interface{}
+	Urgencies           []string
+	AnyonePaged         interface{}
+	PagedUserIds        []string
+	CreatedAfter        *time.Time
+	CreatedBefore       *time.Time
+}
+
+type CountOpenIncidentsRow struct {
+	ServiceID string
+	Status    string
+	Total     int64
+}
+
+func (q *Queries) CountOpenIncidents(ctx context.Context, arg CountOpenIncidentsParams) ([]CountOpenIncidentsRow, error) {
+	query := countOpenIncidents
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.AnyService)
+	if len(arg.ServiceIds) > 0 {
+		for _, v := range arg.ServiceIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:service_ids*/?", strings.Repeat(",?", len(arg.ServiceIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:service_ids*/?", "NULL", 1)
+	}
+	queryParams = append(queryParams, arg.AnyPolicy)
+	if len(arg.EscalationPolicyIds) > 0 {
+		for _, v := range arg.EscalationPolicyIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:escalation_policy_ids*/?", strings.Repeat(",?", len(arg.EscalationPolicyIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:escalation_policy_ids*/?", "NULL", 1)
+	}
+	queryParams = append(queryParams, arg.AnyUrgency)
+	if len(arg.Urgencies) > 0 {
+		for _, v := range arg.Urgencies {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:urgencies*/?", strings.Repeat(",?", len(arg.Urgencies))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:urgencies*/?", "NULL", 1)
+	}
+	queryParams = append(queryParams, arg.AnyonePaged)
+	if len(arg.PagedUserIds) > 0 {
+		for _, v := range arg.PagedUserIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:paged_user_ids*/?", strings.Repeat(",?", len(arg.PagedUserIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:paged_user_ids*/?", "NULL", 1)
+	}
+	queryParams = append(queryParams, arg.CreatedAfter)
+	queryParams = append(queryParams, arg.CreatedAfter)
+	queryParams = append(queryParams, arg.CreatedBefore)
+	queryParams = append(queryParams, arg.CreatedBefore)
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountOpenIncidentsRow
+	for rows.Next() {
+		var i CountOpenIncidentsRow
+		if err := rows.Scan(&i.ServiceID, &i.Status, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createAlert = `-- name: CreateAlert :exec
 INSERT INTO alerts (id, incident_id, integration_id, service_id, dedup_key, status, summary, labels, received_at, created_at, source, instance, annotations)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)

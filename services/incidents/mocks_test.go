@@ -129,6 +129,74 @@ func (_c *MockRepository_ClaimDueMessages_Call) RunAndReturn(run func(ctx contex
 	return _c
 }
 
+// CountOpenIncidents provides a mock function for the type MockRepository
+func (_mock *MockRepository) CountOpenIncidents(ctx context.Context, filter incidents.Filter) ([]incidents.OpenCount, error) {
+	ret := _mock.Called(ctx, filter)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountOpenIncidents")
+	}
+
+	var r0 []incidents.OpenCount
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, incidents.Filter) ([]incidents.OpenCount, error)); ok {
+		return returnFunc(ctx, filter)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, incidents.Filter) []incidents.OpenCount); ok {
+		r0 = returnFunc(ctx, filter)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]incidents.OpenCount)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, incidents.Filter) error); ok {
+		r1 = returnFunc(ctx, filter)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_CountOpenIncidents_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountOpenIncidents'
+type MockRepository_CountOpenIncidents_Call struct {
+	*mock.Call
+}
+
+// CountOpenIncidents is a helper method to define mock.On call
+//   - ctx context.Context
+//   - filter incidents.Filter
+func (_e *MockRepository_Expecter) CountOpenIncidents(ctx any, filter any) *MockRepository_CountOpenIncidents_Call {
+	return &MockRepository_CountOpenIncidents_Call{Call: _e.mock.On("CountOpenIncidents", ctx, filter)}
+}
+
+func (_c *MockRepository_CountOpenIncidents_Call) Run(run func(ctx context.Context, filter incidents.Filter)) *MockRepository_CountOpenIncidents_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 incidents.Filter
+		if args[1] != nil {
+			arg1 = args[1].(incidents.Filter)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_CountOpenIncidents_Call) Return(openCounts []incidents.OpenCount, err error) *MockRepository_CountOpenIncidents_Call {
+	_c.Call.Return(openCounts, err)
+	return _c
+}
+
+func (_c *MockRepository_CountOpenIncidents_Call) RunAndReturn(run func(ctx context.Context, filter incidents.Filter) ([]incidents.OpenCount, error)) *MockRepository_CountOpenIncidents_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteMessages provides a mock function for the type MockRepository
 func (_mock *MockRepository) DeleteMessages(ctx context.Context, ids []string) error {
 	ret := _mock.Called(ctx, ids)

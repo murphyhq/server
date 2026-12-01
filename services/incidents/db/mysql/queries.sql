@@ -93,3 +93,15 @@ WHERE id IN (sqlc.slice(ids));
 SELECT i.escalation_policy_id, EXISTS (SELECT 1 FROM incident_pages AS p WHERE p.incident_id = i.id AND p.user_id = sqlc.arg(user_id)) AS paged
 FROM incidents AS i
 WHERE i.id = sqlc.arg(id);
+
+-- name: CountOpenIncidents :many
+SELECT service_id, status, count(*) AS total
+FROM incidents
+WHERE status IN ('triggered', 'acknowledged')
+  AND (sqlc.arg(any_service) OR service_id IN (sqlc.slice(service_ids)))
+  AND (sqlc.arg(any_policy) OR escalation_policy_id IN (sqlc.slice(escalation_policy_ids)))
+  AND (sqlc.arg(any_urgency) OR urgency IN (sqlc.slice(urgencies)))
+  AND (sqlc.arg(anyone_paged) OR incidents.id IN (SELECT p.incident_id FROM incident_pages AS p WHERE p.user_id IN (sqlc.slice(paged_user_ids))))
+  AND (sqlc.narg(created_after) IS NULL OR incidents.created_at > sqlc.narg(created_after))
+  AND (sqlc.narg(created_before) IS NULL OR incidents.created_at < sqlc.narg(created_before))
+GROUP BY service_id, status;
