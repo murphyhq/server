@@ -283,6 +283,74 @@ func (x *Override) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+type Shift struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ScheduleId    string                 `protobuf:"bytes,1,opt,name=schedule_id,json=scheduleId,proto3" json:"schedule_id,omitempty"`
+	UserId        string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	StartsAt      *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
+	EndsAt        *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=ends_at,json=endsAt,proto3" json:"ends_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Shift) Reset() {
+	*x = Shift{}
+	mi := &file_murphy_v1_oncall_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Shift) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Shift) ProtoMessage() {}
+
+func (x *Shift) ProtoReflect() protoreflect.Message {
+	mi := &file_murphy_v1_oncall_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Shift.ProtoReflect.Descriptor instead.
+func (*Shift) Descriptor() ([]byte, []int) {
+	return file_murphy_v1_oncall_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *Shift) GetScheduleId() string {
+	if x != nil {
+		return x.ScheduleId
+	}
+	return ""
+}
+
+func (x *Shift) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *Shift) GetStartsAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartsAt
+	}
+	return nil
+}
+
+func (x *Shift) GetEndsAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndsAt
+	}
+	return nil
+}
+
 var File_murphy_v1_oncall_proto protoreflect.FileDescriptor
 
 const file_murphy_v1_oncall_proto_rawDesc = "" +
@@ -315,7 +383,13 @@ const file_murphy_v1_oncall_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB#Z!github.com/murphyhq/server;murphyb\x06proto3"
+	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xaf\x01\n" +
+	"\x05Shift\x12\x1f\n" +
+	"\vschedule_id\x18\x01 \x01(\tR\n" +
+	"scheduleId\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\tR\x06userId\x127\n" +
+	"\tstarts_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x123\n" +
+	"\aends_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAtB#Z!github.com/murphyhq/server;murphyb\x06proto3"
 
 var (
 	file_murphy_v1_oncall_proto_rawDescOnce sync.Once
@@ -329,29 +403,32 @@ func file_murphy_v1_oncall_proto_rawDescGZIP() []byte {
 	return file_murphy_v1_oncall_proto_rawDescData
 }
 
-var file_murphy_v1_oncall_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_murphy_v1_oncall_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_murphy_v1_oncall_proto_goTypes = []any{
 	(*Schedule)(nil),              // 0: murphy.v1.Schedule
 	(*Layer)(nil),                 // 1: murphy.v1.Layer
 	(*Override)(nil),              // 2: murphy.v1.Override
-	(*timestamppb.Timestamp)(nil), // 3: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),   // 4: google.protobuf.Duration
+	(*Shift)(nil),                 // 3: murphy.v1.Shift
+	(*timestamppb.Timestamp)(nil), // 4: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),   // 5: google.protobuf.Duration
 }
 var file_murphy_v1_oncall_proto_depIdxs = []int32{
-	1, // 0: murphy.v1.Schedule.layers:type_name -> murphy.v1.Layer
-	3, // 1: murphy.v1.Schedule.created_at:type_name -> google.protobuf.Timestamp
-	3, // 2: murphy.v1.Schedule.updated_at:type_name -> google.protobuf.Timestamp
-	4, // 3: murphy.v1.Layer.turn_length:type_name -> google.protobuf.Duration
-	3, // 4: murphy.v1.Layer.starts_at:type_name -> google.protobuf.Timestamp
-	3, // 5: murphy.v1.Override.starts_at:type_name -> google.protobuf.Timestamp
-	3, // 6: murphy.v1.Override.ends_at:type_name -> google.protobuf.Timestamp
-	3, // 7: murphy.v1.Override.created_at:type_name -> google.protobuf.Timestamp
-	3, // 8: murphy.v1.Override.updated_at:type_name -> google.protobuf.Timestamp
-	9, // [9:9] is the sub-list for method output_type
-	9, // [9:9] is the sub-list for method input_type
-	9, // [9:9] is the sub-list for extension type_name
-	9, // [9:9] is the sub-list for extension extendee
-	0, // [0:9] is the sub-list for field type_name
+	1,  // 0: murphy.v1.Schedule.layers:type_name -> murphy.v1.Layer
+	4,  // 1: murphy.v1.Schedule.created_at:type_name -> google.protobuf.Timestamp
+	4,  // 2: murphy.v1.Schedule.updated_at:type_name -> google.protobuf.Timestamp
+	5,  // 3: murphy.v1.Layer.turn_length:type_name -> google.protobuf.Duration
+	4,  // 4: murphy.v1.Layer.starts_at:type_name -> google.protobuf.Timestamp
+	4,  // 5: murphy.v1.Override.starts_at:type_name -> google.protobuf.Timestamp
+	4,  // 6: murphy.v1.Override.ends_at:type_name -> google.protobuf.Timestamp
+	4,  // 7: murphy.v1.Override.created_at:type_name -> google.protobuf.Timestamp
+	4,  // 8: murphy.v1.Override.updated_at:type_name -> google.protobuf.Timestamp
+	4,  // 9: murphy.v1.Shift.starts_at:type_name -> google.protobuf.Timestamp
+	4,  // 10: murphy.v1.Shift.ends_at:type_name -> google.protobuf.Timestamp
+	11, // [11:11] is the sub-list for method output_type
+	11, // [11:11] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_murphy_v1_oncall_proto_init() }
@@ -365,7 +442,7 @@ func file_murphy_v1_oncall_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_murphy_v1_oncall_proto_rawDesc), len(file_murphy_v1_oncall_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

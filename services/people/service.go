@@ -47,6 +47,7 @@ type Store interface {
 	UserNames(ctx context.Context, ids []string) (map[string]string, error)
 	TeamNames(ctx context.Context, ids []string) (map[string]string, error)
 	ActiveUsers(ctx context.Context, ids []string) ([]string, error)
+	ActiveUserTimeZones(ctx context.Context, ids []string) (map[string]string, error)
 	ListMembershipsOfUser(ctx context.Context, userID string) ([]*murphy.TeamMembership, error)
 	ListNotificationRules(ctx context.Context, userID string) ([]*murphy.NotificationRule, error)
 	ListNotificationRulesOfUsers(ctx context.Context, userIDs []string, urgency murphy.Urgency) ([]*murphy.NotificationRule, error)
@@ -442,6 +443,16 @@ func (s *Service) TeamNames(ctx context.Context, ids []string) (_ map[string]str
 		return map[string]string{}, nil
 	}
 	return s.repo.TeamNames(ctx, ids)
+}
+
+func (s *Service) ActiveUserTimeZones(ctx context.Context, ids []string) (_ map[string]string, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	if len(ids) == 0 {
+		return map[string]string{}, nil
+	}
+	return s.repo.ActiveUserTimeZones(ctx, ids)
 }
 
 func (s *Service) ActiveUsers(ctx context.Context, ids []string) (_ map[string]bool, err error) {

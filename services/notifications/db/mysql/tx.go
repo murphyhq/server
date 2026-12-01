@@ -132,3 +132,14 @@ func (t *Tx) ClaimMessages(ctx context.Context, ids []string, until time.Time) (
 	until = until.UTC()
 	return murphymysql.Error("scheduled message", t.queries.ClaimMessages(ctx, ClaimMessagesParams{ClaimedUntil: &until, Ids: ids}))
 }
+
+func (t *Tx) AdvanceShiftCheck(ctx context.Context, previously, until time.Time) (_ bool, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	rows, err := t.queries.AdvanceShiftCheck(ctx, AdvanceShiftCheckParams{Previously: previously, CheckedUntil: until})
+	if err != nil {
+		return false, murphymysql.Error("shift check", err)
+	}
+	return rows == 1, nil
+}

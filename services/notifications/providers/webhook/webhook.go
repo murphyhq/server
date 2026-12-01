@@ -84,6 +84,19 @@ func payload(notification *murphy.Notification, at time.Time) Webhook {
 			User: Reference{Id: notification.GetUserId()}, ContactMethod: Reference{Id: notification.GetContactMethod().GetId()},
 		}}
 	}
+	if reminder := notification.GetShiftReminder(); reminder != nil {
+		kind := ShiftStarting
+		if notification.GetReason() == murphy.NotificationReason_NOTIFICATION_REASON_SHIFT_ENDED {
+			kind = ShiftEnded
+		}
+		return Webhook{Type: kind, Timestamp: at, Data: WebhookData{
+			User: Reference{Id: notification.GetUserId()}, ContactMethod: Reference{Id: notification.GetContactMethod().GetId()},
+			Shift: &WebhookShift{
+				Schedule: Reference{Id: reminder.GetShift().GetScheduleId()},
+				StartsAt: reminder.GetShift().GetStartsAt().AsTime(), EndsAt: reminder.GetShift().GetEndsAt().AsTime(),
+			},
+		}}
+	}
 	incident := notification.GetIncident()
 	data := WebhookData{
 		Incident: &WebhookIncident{

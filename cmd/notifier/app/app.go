@@ -50,6 +50,7 @@ type Settings struct {
 	WebhookAllowedNetworks   []netip.Prefix `env:"WEBHOOK_ALLOWED_NETWORKS"`
 	EmailCAFile              string         `env:"EMAIL_CA_FILE"`
 	EmailCheckInterval       time.Duration  `env:"EMAIL_CHECK_INTERVAL" default:"1m"`
+	ShiftCheckInterval       time.Duration  `env:"SHIFT_CHECK_INTERVAL" default:"1m"`
 	SecretEnvPrefix          string         `env:"SECRET_ENV_PREFIX" default:"MURPHY_SECRET_"`
 	SecretFileDirectory      string         `env:"SECRET_FILE_DIRECTORY" default:"/run/secrets"`
 	SecretSSMPaths           []string       `env:"SECRET_SSM_PATHS" default:"/murphy/"`
@@ -61,6 +62,7 @@ type App struct {
 	notifications      *notifications.Service
 	sender             *notifications.Sender
 	emailCheck         *notifications.EmailCheck
+	shiftCheckInterval time.Duration
 	emailCheckInterval time.Duration
 	resources          lifecycle.Resources
 }
@@ -140,6 +142,7 @@ func New(ctx context.Context, s Settings) (_ *App, err error) {
 	a.sender = notifications.NewSender(messaging.NewPublisher(topic), providers)
 	a.emailCheck = notifications.NewEmailCheck(notificationsStorage, reader, emails)
 	a.emailCheckInterval = s.EmailCheckInterval
+	a.shiftCheckInterval = s.ShiftCheckInterval
 	a.Ready = a.resources.Checks()
 	return a, nil
 }
@@ -196,6 +199,7 @@ func (a *App) Run(ctx context.Context) error {
 	return lifecycle.Together(ctx,
 		messaging.Runner(a.subscription, "notifier", handlers.New(a.notifications, a.sender)),
 		lifecycle.Every(purgeInterval, a.notifications.PurgeHandledMessages),
+		lifecycle.Every(a.shiftCheckInterval, a.notifications.RemindShifts),
 		func(ctx context.Context) error {
 			if err := a.emailCheck.Run(ctx); err != nil {
 				logger.Warn(ctx, "email provider check failed", telemetry.WithError(err))

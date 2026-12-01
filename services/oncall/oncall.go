@@ -4,6 +4,8 @@ import (
 	"slices"
 	"time"
 
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	"github.com/murphyhq/server"
 )
 
@@ -61,15 +63,8 @@ func turns(start, at time.Time, turn time.Duration) int64 {
 	return int64(days) / int64(turn/day)
 }
 
-type Shift struct {
-	ScheduleID string
-	UserID     string
-	StartsAt   time.Time
-	EndsAt     time.Time
-}
-
-func shifts(schedule *murphy.Schedule, overrides []*murphy.Override, from, to time.Time) []Shift {
-	var found []Shift
+func shifts(schedule *murphy.Schedule, overrides []*murphy.Override, from, to time.Time) []*murphy.Shift {
+	var found []*murphy.Shift
 	start, user := from, onCall(schedule, from, overrides)
 	for _, change := range append(changes(schedule, overrides, from, to), to) {
 		next := ""
@@ -80,7 +75,7 @@ func shifts(schedule *murphy.Schedule, overrides []*murphy.Override, from, to ti
 			continue
 		}
 		if user != "" {
-			found = append(found, Shift{ScheduleID: schedule.GetId(), UserID: user, StartsAt: start, EndsAt: change})
+			found = append(found, &murphy.Shift{ScheduleId: schedule.GetId(), UserId: user, StartsAt: timestamppb.New(start), EndsAt: timestamppb.New(change)})
 		}
 		start, user = change, next
 	}

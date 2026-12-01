@@ -684,3 +684,18 @@ func toNotificationPreferences(rows []NotificationPreference) []*murphy.Notifica
 	}
 	return preferences
 }
+
+func (r *Repository) ActiveUserTimeZones(ctx context.Context, ids []string) (_ map[string]string, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	rows, err := r.queries.ActiveUserTimeZones(ctx, ids)
+	if err != nil {
+		return nil, murphypostgres.Error("user", err)
+	}
+	zones := make(map[string]string, len(rows))
+	for _, row := range rows {
+		zones[row.ID] = row.TimeZone
+	}
+	return zones, nil
+}

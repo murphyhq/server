@@ -196,3 +196,17 @@ func (r *Repository) GetTestPage(ctx context.Context, id, userID string) (_ *not
 	}
 	return page, nil
 }
+
+func (r *Repository) ShiftCheckedUntil(ctx context.Context, now time.Time) (_ time.Time, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	if err := r.queries.StartShiftCheck(ctx, now); err != nil {
+		return time.Time{}, murphypostgres.Error("shift check", err)
+	}
+	checked, err := r.queries.GetShiftCheck(ctx)
+	if err != nil {
+		return time.Time{}, murphypostgres.Error("shift check", err)
+	}
+	return checked.UTC(), nil
+}

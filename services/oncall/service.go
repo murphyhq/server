@@ -29,6 +29,7 @@ type Repository interface {
 	DeleteOverride(ctx context.Context, id string) error
 	ScheduleNames(ctx context.Context, ids []string) (map[string]string, error)
 	GetSchedules(ctx context.Context, ids []string) ([]*murphy.Schedule, error)
+	AllSchedules(ctx context.Context) ([]*murphy.Schedule, error)
 	ListOverridesDuring(ctx context.Context, scheduleIDs []string, since, until time.Time) (map[string][]*murphy.Override, error)
 }
 
@@ -380,7 +381,33 @@ func (s *Service) ListOnCall(ctx context.Context, userIDs []string, at time.Time
 
 const MaxShiftWindow = 31 * 24 * time.Hour
 
-func (s *Service) ListShifts(ctx context.Context, userIDs []string, from, to time.Time, page pagination.Page) (_ []Shift, _ string, err error) {
+func (s *Service) AllShifts(ctx context.Context, from, to time.Time) (_ []*murphy.Shift, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	schedules, err := s.repo.AllSchedules(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list schedules: %w", err)
+	}
+	if len(schedules) == 0 {
+		return nil, nil
+	}
+	ids := make([]string, len(schedules))
+	for i, schedule := range schedules {
+		ids[i] = schedule.GetId()
+	}
+	overrides, err := s.repo.ListOverridesDuring(ctx, ids, from, to)
+	if err != nil {
+		return nil, fmt.Errorf("list overrides: %w", err)
+	}
+	var found []*murphy.Shift
+	for _, schedule := range schedules {
+		found = append(found, shifts(schedule, overrides[schedule.GetId()], from, to)...)
+	}
+	return found, nil
+}
+
+func (s *Service) ListShifts(ctx context.Context, userIDs []string, from, to time.Time, page pagination.Page) (_ []*murphy.Shift, _ string, err error) {
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
@@ -412,15 +439,15 @@ func (s *Service) ListShifts(ctx context.Context, userIDs []string, from, to tim
 	if err != nil {
 		return nil, "", fmt.Errorf("list overrides: %w", err)
 	}
-	var found []Shift
+	var found []*murphy.Shift
 	for _, schedule := range schedules {
 		for _, shift := range shifts(schedule, overrides[schedule.GetId()], from, to) {
-			if len(userIDs) == 0 || slices.Contains(userIDs, shift.UserID) {
+			if len(userIDs) == 0 || slices.Contains(userIDs, shift.GetUserId()) {
 				found = append(found, shift)
 			}
 		}
 	}
-	slices.SortStableFunc(found, func(a, b Shift) int { return a.StartsAt.Compare(b.StartsAt) })
+	slices.SortStableFunc(found, func(a, b *murphy.Shift) int { return a.GetStartsAt().AsTime().Compare(b.GetStartsAt().AsTime()) })
 	return found, next, nil
 }
 

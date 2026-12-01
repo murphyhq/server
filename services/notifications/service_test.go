@@ -28,6 +28,7 @@ type domain struct {
 	service    *notifications.Service
 	repo       *MockRepository
 	limiter    *MockLimiter
+	oncall     *MockOnCall
 	policy     *murphy.EscalationPolicy
 	onCall     map[string]string
 	active     map[string]bool
@@ -55,6 +56,7 @@ func newDomain(t *testing.T) *domain {
 		service: notifications.New(repo, policies, oncall, people, limiter),
 		repo:    repo,
 		limiter: limiter,
+		oncall:  oncall,
 		people:  people,
 		policy: &murphy.EscalationPolicy{Id: murphy.NewID(), Version: 3, Levels: []*murphy.EscalationLevel{{
 			Delay: durationpb.New(5 * time.Minute),

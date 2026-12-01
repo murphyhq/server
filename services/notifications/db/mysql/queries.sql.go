@@ -11,6 +11,25 @@ import (
 	"time"
 )
 
+const advanceShiftCheck = `-- name: AdvanceShiftCheck :execrows
+UPDATE shift_check
+SET checked_until = ?, updated_at = ?
+WHERE checked_until = ?
+`
+
+type AdvanceShiftCheckParams struct {
+	CheckedUntil time.Time
+	Previously   time.Time
+}
+
+func (q *Queries) AdvanceShiftCheck(ctx context.Context, arg AdvanceShiftCheckParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, advanceShiftCheck, arg.CheckedUntil, arg.CheckedUntil, arg.Previously)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const cancelWaitingNotifications = `-- name: CancelWaitingNotifications :exec
 UPDATE notifications n
 JOIN scheduled_messages m ON m.waiting_notification_id = n.id
@@ -158,6 +177,18 @@ func (q *Queries) GetEmailProvider(ctx context.Context) (GetEmailProviderRow, er
 		&i.CheckedAt,
 	)
 	return i, err
+}
+
+const getShiftCheck = `-- name: GetShiftCheck :one
+SELECT checked_until
+FROM shift_check
+`
+
+func (q *Queries) GetShiftCheck(ctx context.Context) (time.Time, error) {
+	row := q.db.QueryRowContext(ctx, getShiftCheck)
+	var checked_until time.Time
+	err := row.Scan(&checked_until)
+	return checked_until, err
 }
 
 const listTestNotifications = `-- name: ListTestNotifications :many
@@ -370,6 +401,20 @@ func (q *Queries) SetEmailProvider(ctx context.Context, arg SetEmailProviderPara
 		arg.Secret,
 		arg.UpdatedAt,
 	)
+	return err
+}
+
+const startShiftCheck = `-- name: StartShiftCheck :exec
+INSERT IGNORE INTO shift_check (checked_until, updated_at)
+VALUES (?, ?)
+`
+
+type StartShiftCheckParams struct {
+	At time.Time
+}
+
+func (q *Queries) StartShiftCheck(ctx context.Context, arg StartShiftCheckParams) error {
+	_, err := q.db.ExecContext(ctx, startShiftCheck, arg.At, arg.At)
 	return err
 }
 

@@ -348,3 +348,18 @@ func (r *Repository) SchedulesOfUsers(ctx context.Context, userIDs []string, sin
 	}
 	return ids, nil
 }
+
+func (r *Repository) AllScheduleRows(ctx context.Context) (_ []*murphy.Schedule, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	rows, err := r.queries.ListAllSchedules(ctx)
+	if err != nil {
+		return nil, murphypostgres.Error("schedule", err)
+	}
+	schedules := make([]*murphy.Schedule, len(rows))
+	for i, row := range rows {
+		schedules[i] = toSchedule(row)
+	}
+	return schedules, nil
+}

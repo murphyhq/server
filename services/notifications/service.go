@@ -27,6 +27,7 @@ type Repository interface {
 	DeleteEmailProvider(ctx context.Context) error
 	RecordEmailProviderCheck(ctx context.Context, provider *murphy.EmailProvider) error
 	GetTestPage(ctx context.Context, id, userID string) (*TestPage, error)
+	ShiftCheckedUntil(ctx context.Context, now time.Time) (time.Time, error)
 }
 
 type Policies interface {
@@ -35,10 +36,13 @@ type Policies interface {
 
 type OnCall interface {
 	WhoIsOnCall(ctx context.Context, scheduleIDs []string, at time.Time) (map[string]string, error)
+	AllShifts(ctx context.Context, from, to time.Time) ([]*murphy.Shift, error)
+	ScheduleNames(ctx context.Context, ids []string) (map[string]string, error)
 }
 
 type People interface {
 	ActiveUsers(ctx context.Context, ids []string) (map[string]bool, error)
+	ActiveUserTimeZones(ctx context.Context, ids []string) (map[string]string, error)
 	ContactMethodsOfUsers(ctx context.Context, userIDs []string) (map[string][]*murphy.ContactMethod, error)
 	NotificationRulesOfUsers(ctx context.Context, userIDs []string, urgency murphy.Urgency) (map[string]*murphy.NotificationRule, error)
 	NotificationPreferencesOfUsers(ctx context.Context, userIDs []string, kind murphy.NotificationKind) (map[string]*murphy.NotificationPreference, error)
@@ -56,6 +60,12 @@ type Change struct {
 	Outcome       *murphy.Notification
 	Messages      []*ScheduledMessage
 	StopWaiting   string
+	ShiftCheck    *ShiftCheck
+}
+
+type ShiftCheck struct {
+	Previously time.Time
+	Until      time.Time
 }
 
 type ScheduledMessage struct {
@@ -66,9 +76,12 @@ type ScheduledMessage struct {
 }
 
 const (
-	HandledRetention = 7 * 24 * time.Hour
-	FollowUpDeadline = 5 * time.Minute
-	TestPageInterval = time.Minute
+	HandledRetention  = 7 * 24 * time.Hour
+	FollowUpDeadline  = 5 * time.Minute
+	TestPageInterval  = time.Minute
+	ShiftReminderLead = time.Hour
+	ShiftCatchUp      = 10 * time.Minute
+	shiftLookAround   = 7 * 24 * time.Hour
 )
 
 type Service struct {
@@ -337,6 +350,110 @@ func (s *Service) policyVersion(ctx context.Context, id string, version int32) (
 	}
 	s.versions.Store(key, policy)
 	return policy, nil
+}
+
+func (s *Service) RemindShifts(ctx context.Context) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	now := time.Now().UTC().Truncate(time.Second)
+	checked, err := s.repo.ShiftCheckedUntil(ctx, now)
+	if err != nil {
+		return fmt.Errorf("read how far shifts are checked: %w", err)
+	}
+	if !now.After(checked) {
+		return nil
+	}
+	since := checked
+	if oldest := now.Add(-ShiftCatchUp); since.Before(oldest) {
+		since = oldest
+	}
+	starting, err := s.oncall.AllShifts(ctx, since.Add(ShiftReminderLead), now.Add(ShiftReminderLead+shiftLookAround))
+	if err != nil {
+		return fmt.Errorf("find shifts starting soon: %w", err)
+	}
+	ending, err := s.oncall.AllShifts(ctx, since.Add(-shiftLookAround), now.Add(time.Second))
+	if err != nil {
+		return fmt.Errorf("find shifts that ended: %w", err)
+	}
+	reminders := shiftReminders(starting, ending, since, now)
+	created, err := s.reachForShifts(ctx, reminders)
+	if err != nil {
+		return err
+	}
+	messages, err := notificationsCreated(ctx, created)
+	if err != nil {
+		return err
+	}
+	_, err = s.repo.Record(ctx, &Change{Notifications: created, Messages: messages, ShiftCheck: &ShiftCheck{Previously: checked, Until: now}})
+	return err
+}
+
+type shiftReminder struct {
+	reason murphy.NotificationReason
+	shift  *murphy.Shift
+}
+
+func shiftReminders(starting, ending []*murphy.Shift, since, now time.Time) []shiftReminder {
+	var reminders []shiftReminder
+	for _, shift := range starting {
+		if at := shift.GetStartsAt().AsTime(); at.After(since.Add(ShiftReminderLead)) && !at.After(now.Add(ShiftReminderLead)) {
+			reminders = append(reminders, shiftReminder{murphy.NotificationReason_NOTIFICATION_REASON_SHIFT_STARTING, shift})
+		}
+	}
+	for _, shift := range ending {
+		if at := shift.GetEndsAt().AsTime(); at.After(since) && !at.After(now) {
+			reminders = append(reminders, shiftReminder{murphy.NotificationReason_NOTIFICATION_REASON_SHIFT_ENDED, shift})
+		}
+	}
+	return reminders
+}
+
+func (s *Service) reachForShifts(ctx context.Context, reminders []shiftReminder) ([]*murphy.Notification, error) {
+	if len(reminders) == 0 {
+		return nil, nil
+	}
+	var users, schedules []string
+	for _, reminder := range reminders {
+		users = append(users, reminder.shift.GetUserId())
+		schedules = append(schedules, reminder.shift.GetScheduleId())
+	}
+	users, schedules = slices.Compact(slices.Sorted(slices.Values(users))), slices.Compact(slices.Sorted(slices.Values(schedules)))
+	zones, err := s.people.ActiveUserTimeZones(ctx, users)
+	if err != nil {
+		return nil, fmt.Errorf("find who is still here, and their time zones: %w", err)
+	}
+	methods, err := s.people.ContactMethodsOfUsers(ctx, users)
+	if err != nil {
+		return nil, fmt.Errorf("find contact methods: %w", err)
+	}
+	preferences, err := s.people.NotificationPreferencesOfUsers(ctx, users, murphy.NotificationKind_NOTIFICATION_KIND_SHIFT_REMINDERS)
+	if err != nil {
+		return nil, fmt.Errorf("find who wants shift reminders, and how: %w", err)
+	}
+	names, err := s.oncall.ScheduleNames(ctx, schedules)
+	if err != nil {
+		return nil, fmt.Errorf("name the schedules: %w", err)
+	}
+	now := murphy.Now()
+	deadline := timestamppb.New(now.AsTime().Add(FollowUpDeadline))
+	var created []*murphy.Notification
+	for _, reminder := range reminders {
+		user := reminder.shift.GetUserId()
+		zone, active := zones[user]
+		if !active {
+			continue
+		}
+		for _, method := range methods[user] {
+			if !preferences[user].Wants(method.GetType()) {
+				continue
+			}
+			notification := newNotification(nil, reminder.reason, method, now, deadline)
+			notification.ShiftReminder = &murphy.ShiftReminder{Shift: reminder.shift, ScheduleName: names[reminder.shift.GetScheduleId()], TimeZone: zone}
+			created = append(created, notification)
+		}
+	}
+	return created, nil
 }
 
 func newNotification(incident *murphy.Incident, reason murphy.NotificationReason, method *murphy.ContactMethod, now, deadline *timestamppb.Timestamp) *murphy.Notification {

@@ -5,6 +5,7 @@ package murphy.v1;
 import "google/protobuf/timestamp.proto";
 import "murphy/v1/escalation.proto";
 import "murphy/v1/incident.proto";
+import "murphy/v1/oncall.proto";
 import "murphy/v1/people.proto";
 import "murphy/v1/shared.proto";
 
@@ -54,6 +55,13 @@ message Notification {
   bool contact_method_gone = 14;
   google.protobuf.Timestamp due_at = 15;
   string test_id = 16;
+  ShiftReminder shift_reminder = 17;
+}
+
+message ShiftReminder {
+  Shift shift = 1;
+  string schedule_name = 2;
+  string time_zone = 3;
 }
 
 message NotificationEvent {

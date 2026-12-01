@@ -1107,6 +1107,72 @@ func (_c *MockRepository_SetEmailProvider_Call) RunAndReturn(run func(ctx contex
 	return _c
 }
 
+// ShiftCheckedUntil provides a mock function for the type MockRepository
+func (_mock *MockRepository) ShiftCheckedUntil(ctx context.Context, now time.Time) (time.Time, error) {
+	ret := _mock.Called(ctx, now)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ShiftCheckedUntil")
+	}
+
+	var r0 time.Time
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time) (time.Time, error)); ok {
+		return returnFunc(ctx, now)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time) time.Time); ok {
+		r0 = returnFunc(ctx, now)
+	} else {
+		r0 = ret.Get(0).(time.Time)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, time.Time) error); ok {
+		r1 = returnFunc(ctx, now)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_ShiftCheckedUntil_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ShiftCheckedUntil'
+type MockRepository_ShiftCheckedUntil_Call struct {
+	*mock.Call
+}
+
+// ShiftCheckedUntil is a helper method to define mock.On call
+//   - ctx context.Context
+//   - now time.Time
+func (_e *MockRepository_Expecter) ShiftCheckedUntil(ctx any, now any) *MockRepository_ShiftCheckedUntil_Call {
+	return &MockRepository_ShiftCheckedUntil_Call{Call: _e.mock.On("ShiftCheckedUntil", ctx, now)}
+}
+
+func (_c *MockRepository_ShiftCheckedUntil_Call) Run(run func(ctx context.Context, now time.Time)) *MockRepository_ShiftCheckedUntil_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 time.Time
+		if args[1] != nil {
+			arg1 = args[1].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_ShiftCheckedUntil_Call) Return(time1 time.Time, err error) *MockRepository_ShiftCheckedUntil_Call {
+	_c.Call.Return(time1, err)
+	return _c
+}
+
+func (_c *MockRepository_ShiftCheckedUntil_Call) RunAndReturn(run func(ctx context.Context, now time.Time) (time.Time, error)) *MockRepository_ShiftCheckedUntil_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // NewMockPolicies creates a new instance of MockPolicies. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
 // The first argument is typically a *testing.T value.
 func NewMockPolicies(t interface {
@@ -1253,6 +1319,148 @@ func (_m *MockOnCall) EXPECT() *MockOnCall_Expecter {
 	return &MockOnCall_Expecter{mock: &_m.Mock}
 }
 
+// AllShifts provides a mock function for the type MockOnCall
+func (_mock *MockOnCall) AllShifts(ctx context.Context, from time.Time, to time.Time) ([]*murphy.Shift, error) {
+	ret := _mock.Called(ctx, from, to)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AllShifts")
+	}
+
+	var r0 []*murphy.Shift
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, time.Time) ([]*murphy.Shift, error)); ok {
+		return returnFunc(ctx, from, to)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, time.Time) []*murphy.Shift); ok {
+		r0 = returnFunc(ctx, from, to)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*murphy.Shift)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, time.Time, time.Time) error); ok {
+		r1 = returnFunc(ctx, from, to)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOnCall_AllShifts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AllShifts'
+type MockOnCall_AllShifts_Call struct {
+	*mock.Call
+}
+
+// AllShifts is a helper method to define mock.On call
+//   - ctx context.Context
+//   - from time.Time
+//   - to time.Time
+func (_e *MockOnCall_Expecter) AllShifts(ctx any, from any, to any) *MockOnCall_AllShifts_Call {
+	return &MockOnCall_AllShifts_Call{Call: _e.mock.On("AllShifts", ctx, from, to)}
+}
+
+func (_c *MockOnCall_AllShifts_Call) Run(run func(ctx context.Context, from time.Time, to time.Time)) *MockOnCall_AllShifts_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 time.Time
+		if args[1] != nil {
+			arg1 = args[1].(time.Time)
+		}
+		var arg2 time.Time
+		if args[2] != nil {
+			arg2 = args[2].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOnCall_AllShifts_Call) Return(shifts []*murphy.Shift, err error) *MockOnCall_AllShifts_Call {
+	_c.Call.Return(shifts, err)
+	return _c
+}
+
+func (_c *MockOnCall_AllShifts_Call) RunAndReturn(run func(ctx context.Context, from time.Time, to time.Time) ([]*murphy.Shift, error)) *MockOnCall_AllShifts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ScheduleNames provides a mock function for the type MockOnCall
+func (_mock *MockOnCall) ScheduleNames(ctx context.Context, ids []string) (map[string]string, error) {
+	ret := _mock.Called(ctx, ids)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ScheduleNames")
+	}
+
+	var r0 map[string]string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) (map[string]string, error)); ok {
+		return returnFunc(ctx, ids)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) map[string]string); ok {
+		r0 = returnFunc(ctx, ids)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[string]string)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []string) error); ok {
+		r1 = returnFunc(ctx, ids)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOnCall_ScheduleNames_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ScheduleNames'
+type MockOnCall_ScheduleNames_Call struct {
+	*mock.Call
+}
+
+// ScheduleNames is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ids []string
+func (_e *MockOnCall_Expecter) ScheduleNames(ctx any, ids any) *MockOnCall_ScheduleNames_Call {
+	return &MockOnCall_ScheduleNames_Call{Call: _e.mock.On("ScheduleNames", ctx, ids)}
+}
+
+func (_c *MockOnCall_ScheduleNames_Call) Run(run func(ctx context.Context, ids []string)) *MockOnCall_ScheduleNames_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []string
+		if args[1] != nil {
+			arg1 = args[1].([]string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOnCall_ScheduleNames_Call) Return(stringToString map[string]string, err error) *MockOnCall_ScheduleNames_Call {
+	_c.Call.Return(stringToString, err)
+	return _c
+}
+
+func (_c *MockOnCall_ScheduleNames_Call) RunAndReturn(run func(ctx context.Context, ids []string) (map[string]string, error)) *MockOnCall_ScheduleNames_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // WhoIsOnCall provides a mock function for the type MockOnCall
 func (_mock *MockOnCall) WhoIsOnCall(ctx context.Context, scheduleIDs []string, at time.Time) (map[string]string, error) {
 	ret := _mock.Called(ctx, scheduleIDs, at)
@@ -1361,6 +1569,74 @@ type MockPeople_Expecter struct {
 
 func (_m *MockPeople) EXPECT() *MockPeople_Expecter {
 	return &MockPeople_Expecter{mock: &_m.Mock}
+}
+
+// ActiveUserTimeZones provides a mock function for the type MockPeople
+func (_mock *MockPeople) ActiveUserTimeZones(ctx context.Context, ids []string) (map[string]string, error) {
+	ret := _mock.Called(ctx, ids)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ActiveUserTimeZones")
+	}
+
+	var r0 map[string]string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) (map[string]string, error)); ok {
+		return returnFunc(ctx, ids)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) map[string]string); ok {
+		r0 = returnFunc(ctx, ids)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[string]string)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []string) error); ok {
+		r1 = returnFunc(ctx, ids)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockPeople_ActiveUserTimeZones_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ActiveUserTimeZones'
+type MockPeople_ActiveUserTimeZones_Call struct {
+	*mock.Call
+}
+
+// ActiveUserTimeZones is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ids []string
+func (_e *MockPeople_Expecter) ActiveUserTimeZones(ctx any, ids any) *MockPeople_ActiveUserTimeZones_Call {
+	return &MockPeople_ActiveUserTimeZones_Call{Call: _e.mock.On("ActiveUserTimeZones", ctx, ids)}
+}
+
+func (_c *MockPeople_ActiveUserTimeZones_Call) Run(run func(ctx context.Context, ids []string)) *MockPeople_ActiveUserTimeZones_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []string
+		if args[1] != nil {
+			arg1 = args[1].([]string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockPeople_ActiveUserTimeZones_Call) Return(stringToString map[string]string, err error) *MockPeople_ActiveUserTimeZones_Call {
+	_c.Call.Return(stringToString, err)
+	return _c
+}
+
+func (_c *MockPeople_ActiveUserTimeZones_Call) RunAndReturn(run func(ctx context.Context, ids []string) (map[string]string, error)) *MockPeople_ActiveUserTimeZones_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // ActiveUsers provides a mock function for the type MockPeople

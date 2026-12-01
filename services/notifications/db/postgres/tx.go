@@ -53,16 +53,17 @@ func (t *Tx) CreateNotifications(ctx context.Context, created []*murphy.Notifica
 	defer span.End(&err)
 
 	first := created[0]
-	subject, subjectID := notifications.SubjectOf(first)
-	params := CreateNotificationsParams{
-		Subject: subject, SubjectID: subjectID, Reason: first.GetReason().Text(), CreatedAt: first.GetCreatedAt().AsTime(),
-	}
+	params := CreateNotificationsParams{CreatedAt: first.GetCreatedAt().AsTime()}
 	if first.GetPageId() != "" {
 		page := first.GetPageId()
 		params.PageID = &page
 	}
 	for _, notification := range created {
+		subject, subjectID := notifications.SubjectOf(notification)
 		params.Ids = append(params.Ids, notification.GetId())
+		params.Subjects = append(params.Subjects, subject)
+		params.SubjectIds = append(params.SubjectIds, subjectID)
+		params.Reasons = append(params.Reasons, notification.GetReason().Text())
 		params.UserIds = append(params.UserIds, notification.GetUserId())
 		params.ContactMethodIds = append(params.ContactMethodIds, notification.GetContactMethod().GetId())
 		params.Channels = append(params.Channels, notification.GetContactMethod().GetType().Text())
@@ -135,4 +136,15 @@ func (t *Tx) ClaimMessages(ctx context.Context, ids []string, until time.Time) (
 
 	until = until.UTC()
 	return murphypostgres.Error("scheduled message", t.queries.ClaimMessages(ctx, ClaimMessagesParams{ClaimedUntil: &until, Ids: ids}))
+}
+
+func (t *Tx) AdvanceShiftCheck(ctx context.Context, previously, until time.Time) (_ bool, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	rows, err := t.queries.AdvanceShiftCheck(ctx, AdvanceShiftCheckParams{Previously: previously, CheckedUntil: until})
+	if err != nil {
+		return false, murphypostgres.Error("shift check", err)
+	}
+	return rows == 1, nil
 }

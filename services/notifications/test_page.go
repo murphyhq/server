@@ -32,5 +32,8 @@ func SubjectOf(notification *murphy.Notification) (subject, id string) {
 	if id := notification.GetTestId(); id != "" {
 		return "test", id
 	}
+	if reminder := notification.GetShiftReminder(); reminder != nil {
+		return "schedule", reminder.GetShift().GetScheduleId()
+	}
 	return "incident", notification.GetIncident().GetId()
 }

@@ -72,3 +72,16 @@ SELECT id, contact_method_id, channel, status, failure, created_at
 FROM notifications
 WHERE subject = 'test' AND subject_id = sqlc.arg(test_id) AND user_id = sqlc.arg(user_id)
 ORDER BY id;
+
+-- name: StartShiftCheck :exec
+INSERT IGNORE INTO shift_check (checked_until, updated_at)
+VALUES (sqlc.arg(at), sqlc.arg(at));
+
+-- name: GetShiftCheck :one
+SELECT checked_until
+FROM shift_check;
+
+-- name: AdvanceShiftCheck :execrows
+UPDATE shift_check
+SET checked_until = sqlc.arg(checked_until), updated_at = sqlc.arg(checked_until)
+WHERE checked_until = sqlc.arg(previously);

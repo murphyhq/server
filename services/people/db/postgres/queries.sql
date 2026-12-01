@@ -270,3 +270,8 @@ WHERE user_id = @user_id AND kind = @kind;
 SELECT id, user_id, kind, push, email, webhook, created_at, updated_at
 FROM notification_preferences
 WHERE user_id = ANY(@user_ids::uuid[]) AND kind = @kind;
+
+-- name: ActiveUserTimeZones :many
+SELECT id, time_zone
+FROM users
+WHERE id = ANY(@ids::uuid[]) AND status = 'active';
