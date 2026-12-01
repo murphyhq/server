@@ -99,3 +99,75 @@ func TestOverridesReplaceTheRotationForTheirTime(t *testing.T) {
 		assert.Equal(t, want, onCall(s, at, overrides), at.String())
 	}
 }
+
+type span struct {
+	user     string
+	from, to string
+}
+
+func spans(t *testing.T, found []Shift) []span {
+	t.Helper()
+	zone := malta(t, "2026-01-01 00:00").Location()
+	out := make([]span, len(found))
+	for i, shift := range found {
+		out[i] = span{shift.UserID, shift.StartsAt.In(zone).Format("01-02 15:04"), shift.EndsAt.In(zone).Format("01-02 15:04")}
+	}
+	return out
+}
+
+func TestTurnsBecomeShiftsCutToTheWindow(t *testing.T) {
+	s := schedule(layer(malta(t, "2026-11-02 09:00"), 12*time.Hour, "ana", "bruno"))
+
+	found := shifts(s, nil, malta(t, "2026-11-02 12:00"), malta(t, "2026-11-03 12:00"))
+
+	assert.Equal(t, []span{
+		{"ana", "11-02 12:00", "11-02 21:00"},
+		{"bruno", "11-02 21:00", "11-03 09:00"},
+		{"ana", "11-03 09:00", "11-03 12:00"},
+	}, spans(t, found))
+}
+
+func TestAnOverrideCutsAShiftAndHandsItBack(t *testing.T) {
+	s := schedule(layer(malta(t, "2026-11-02 09:00"), 12*time.Hour, "ana", "bruno"))
+	covering := override("carla", malta(t, "2026-11-02 12:00"), malta(t, "2026-11-02 14:00"))
+
+	found := shifts(s, []*murphy.Override{covering}, malta(t, "2026-11-02 09:00"), malta(t, "2026-11-02 21:00"))
+
+	assert.Equal(t, []span{
+		{"ana", "11-02 09:00", "11-02 12:00"},
+		{"carla", "11-02 12:00", "11-02 14:00"},
+		{"ana", "11-02 14:00", "11-02 21:00"},
+	}, spans(t, found))
+}
+
+func TestStayingOnCallAcrossAHandoffIsOneShift(t *testing.T) {
+	s := schedule(layer(malta(t, "2026-11-02 09:00"), 12*time.Hour, "ana", "bruno"))
+	staying := override("ana", malta(t, "2026-11-02 20:00"), malta(t, "2026-11-03 01:00"))
+
+	found := shifts(s, []*murphy.Override{staying}, malta(t, "2026-11-02 09:00"), malta(t, "2026-11-03 09:00"))
+
+	assert.Equal(t, []span{
+		{"ana", "11-02 09:00", "11-03 01:00"},
+		{"bruno", "11-03 01:00", "11-03 09:00"},
+	}, spans(t, found))
+}
+
+func TestNobodyBeforeTheRotationStartsIsNoShift(t *testing.T) {
+	s := schedule(layer(malta(t, "2026-11-02 09:00"), 24*time.Hour, "ana"))
+
+	found := shifts(s, nil, malta(t, "2026-11-01 09:00"), malta(t, "2026-11-04 09:00"))
+
+	assert.Equal(t, []span{{"ana", "11-02 09:00", "11-04 09:00"}}, spans(t, found), "a sole participant's turns are one shift")
+}
+
+func TestDailyShiftsChangeAtTheSameTimeAcrossDaylightSaving(t *testing.T) {
+	s := schedule(layer(malta(t, "2026-03-27 09:00"), 24*time.Hour, "ana", "bruno"))
+
+	found := shifts(s, nil, malta(t, "2026-03-28 00:00"), malta(t, "2026-03-30 00:00"))
+
+	assert.Equal(t, []span{
+		{"ana", "03-28 00:00", "03-28 09:00"},
+		{"bruno", "03-28 09:00", "03-29 09:00"},
+		{"ana", "03-29 09:00", "03-30 00:00"},
+	}, spans(t, found))
+}

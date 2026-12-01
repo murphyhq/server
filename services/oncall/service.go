@@ -19,7 +19,7 @@ type Repository interface {
 	GetSchedule(ctx context.Context, id string) (*murphy.Schedule, error)
 	GetScheduleRecord(ctx context.Context, id string) (*murphy.Schedule, error)
 	TeamsOfSchedule(ctx context.Context, id string) ([]string, error)
-	SchedulesOfUsers(ctx context.Context, userIDs []string, at time.Time, before string, limit int) ([]string, error)
+	SchedulesOfUsers(ctx context.Context, userIDs []string, since, until time.Time, before string, limit int) ([]string, error)
 	ListSchedules(ctx context.Context, teamID string, before string, limit int) ([]*murphy.Schedule, error)
 	UpdateSchedule(ctx context.Context, schedule *murphy.Schedule) error
 	DeleteSchedule(ctx context.Context, id string) error
@@ -29,7 +29,7 @@ type Repository interface {
 	DeleteOverride(ctx context.Context, id string) error
 	ScheduleNames(ctx context.Context, ids []string) (map[string]string, error)
 	GetSchedules(ctx context.Context, ids []string) ([]*murphy.Schedule, error)
-	ListOverridesAt(ctx context.Context, scheduleIDs []string, at time.Time) (map[string][]*murphy.Override, error)
+	ListOverridesDuring(ctx context.Context, scheduleIDs []string, since, until time.Time) (map[string][]*murphy.Override, error)
 }
 
 type People interface {
@@ -311,7 +311,7 @@ func (s *Service) WhoIsOnCall(ctx context.Context, scheduleIDs []string, at time
 	if err != nil {
 		return nil, fmt.Errorf("get schedules: %w", err)
 	}
-	overrides, err := s.repo.ListOverridesAt(ctx, scheduleIDs, at)
+	overrides, err := s.repo.ListOverridesDuring(ctx, scheduleIDs, at, at)
 	if err != nil {
 		return nil, fmt.Errorf("list overrides: %w", err)
 	}
@@ -364,7 +364,7 @@ func (s *Service) ListOnCall(ctx context.Context, userIDs []string, at time.Time
 	for i, schedule := range schedules {
 		ids[i] = schedule.GetId()
 	}
-	overrides, err := s.repo.ListOverridesAt(ctx, ids, at)
+	overrides, err := s.repo.ListOverridesDuring(ctx, ids, at, at)
 	if err != nil {
 		return nil, "", fmt.Errorf("list overrides: %w", err)
 	}
@@ -378,7 +378,57 @@ func (s *Service) ListOnCall(ctx context.Context, userIDs []string, at time.Time
 	return found, next, nil
 }
 
+const MaxShiftWindow = 31 * 24 * time.Hour
+
+func (s *Service) ListShifts(ctx context.Context, userIDs []string, from, to time.Time, page pagination.Page) (_ []Shift, _ string, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	if !to.After(from) || to.Sub(from) > MaxShiftWindow {
+		return nil, "", &murphy.FieldError{Field: "to", Reason: "must be after from, and at most 31 days later"}
+	}
+	window, err := pagination.Resolve(page)
+	if err != nil {
+		return nil, "", err
+	}
+	for _, id := range userIDs {
+		if err := murphy.LookupID("user", id); err != nil {
+			return nil, "", err
+		}
+	}
+	schedules, err := s.candidatesDuring(ctx, userIDs, from, to, window)
+	if err != nil {
+		return nil, "", err
+	}
+	schedules, next := pagination.Trim(schedules, window)
+	if len(schedules) == 0 {
+		return nil, next, nil
+	}
+	ids := make([]string, len(schedules))
+	for i, schedule := range schedules {
+		ids[i] = schedule.GetId()
+	}
+	overrides, err := s.repo.ListOverridesDuring(ctx, ids, from, to)
+	if err != nil {
+		return nil, "", fmt.Errorf("list overrides: %w", err)
+	}
+	var found []Shift
+	for _, schedule := range schedules {
+		for _, shift := range shifts(schedule, overrides[schedule.GetId()], from, to) {
+			if len(userIDs) == 0 || slices.Contains(userIDs, shift.UserID) {
+				found = append(found, shift)
+			}
+		}
+	}
+	slices.SortStableFunc(found, func(a, b Shift) int { return a.StartsAt.Compare(b.StartsAt) })
+	return found, next, nil
+}
+
 func (s *Service) candidates(ctx context.Context, userIDs []string, at time.Time, window pagination.Window) ([]*murphy.Schedule, error) {
+	return s.candidatesDuring(ctx, userIDs, at, at, window)
+}
+
+func (s *Service) candidatesDuring(ctx context.Context, userIDs []string, from, to time.Time, window pagination.Window) ([]*murphy.Schedule, error) {
 	if len(userIDs) == 0 {
 		schedules, err := s.repo.ListSchedules(ctx, "", window.Before, window.Rows())
 		if err != nil {
@@ -386,7 +436,7 @@ func (s *Service) candidates(ctx context.Context, userIDs []string, at time.Time
 		}
 		return schedules, nil
 	}
-	ids, err := s.repo.SchedulesOfUsers(ctx, userIDs, at, window.Before, window.Rows())
+	ids, err := s.repo.SchedulesOfUsers(ctx, userIDs, from, to, window.Before, window.Rows())
 	if err != nil {
 		return nil, fmt.Errorf("find the people's schedules: %w", err)
 	}

@@ -137,7 +137,7 @@ func Run(t *testing.T, open func(t *testing.T) oncall.Repository) {
 			require.Len(t, schedule.GetLayers(), 1)
 		}
 
-		overrides, err := repo.ListOverridesAt(t.Context(), []string{first.GetId(), second.GetId()}, start.Add(30*time.Minute))
+		overrides, err := repo.ListOverridesDuring(t.Context(), []string{first.GetId(), second.GetId()}, start.Add(30*time.Minute), start.Add(30*time.Minute))
 		require.NoError(t, err)
 		require.Len(t, overrides[first.GetId()], 1)
 		assert.Equal(t, covering.GetId(), overrides[first.GetId()][0].GetId())
@@ -181,13 +181,39 @@ func Run(t *testing.T, open func(t *testing.T) oncall.Repository) {
 		require.NoError(t, repo.CreateOverride(t.Context(), cover))
 		require.NoError(t, repo.CreateOverride(t.Context(), future))
 
-		got, err := repo.SchedulesOfUsers(t.Context(), []string{ana, bo}, now, maxID, 10)
+		got, err := repo.SchedulesOfUsers(t.Context(), []string{ana, bo}, now, now, maxID, 10)
 		require.NoError(t, err)
-		page, err := repo.SchedulesOfUsers(t.Context(), []string{ana, bo}, now, covered.GetId(), 10)
+		page, err := repo.SchedulesOfUsers(t.Context(), []string{ana, bo}, now, now, covered.GetId(), 10)
 		require.NoError(t, err)
 
 		assert.Equal(t, []string{covered.GetId(), rotation.GetId()}, got)
 		assert.Equal(t, []string{rotation.GetId()}, page)
+	})
+
+	t.Run("finds overrides and the schedules people cover anywhere in a period", func(t *testing.T) {
+		repo := open(t)
+		bo := murphy.NewID()
+		covered := newSchedule("covered", nil, layer("l", time.Hour, murphy.NewID()))
+		quiet := newSchedule("quiet", nil, layer("l", time.Hour, murphy.NewID()))
+		require.NoError(t, repo.CreateSchedule(t.Context(), covered))
+		require.NoError(t, repo.CreateSchedule(t.Context(), quiet))
+		now := time.Now()
+		tomorrow := newOverride(covered, now.Add(24*time.Hour), now.Add(26*time.Hour))
+		tomorrow.UserId = bo
+		nextMonth := newOverride(quiet, now.Add(40*24*time.Hour), now.Add(41*24*time.Hour))
+		nextMonth.UserId = bo
+		require.NoError(t, repo.CreateOverride(t.Context(), tomorrow))
+		require.NoError(t, repo.CreateOverride(t.Context(), nextMonth))
+
+		schedules, err := repo.SchedulesOfUsers(t.Context(), []string{bo}, now, now.Add(7*24*time.Hour), maxID, 10)
+		require.NoError(t, err)
+		overrides, err := repo.ListOverridesDuring(t.Context(), []string{covered.GetId(), quiet.GetId()}, now, now.Add(7*24*time.Hour))
+		require.NoError(t, err)
+
+		assert.Equal(t, []string{covered.GetId()}, schedules, "only the week asked about")
+		require.Len(t, overrides[covered.GetId()], 1)
+		assert.Equal(t, tomorrow.GetId(), overrides[covered.GetId()][0].GetId())
+		assert.Empty(t, overrides[quiet.GetId()])
 	})
 
 	t.Run("names many schedules in one call", func(t *testing.T) {

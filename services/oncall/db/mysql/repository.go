@@ -287,11 +287,11 @@ func (r *Repository) GetScheduleRows(ctx context.Context, ids []string) (_ []*mu
 	return schedules, nil
 }
 
-func (r *Repository) ListOverridesAt(ctx context.Context, scheduleIDs []string, at time.Time) (_ map[string][]*murphy.Override, err error) {
+func (r *Repository) ListOverridesDuring(ctx context.Context, scheduleIDs []string, since, until time.Time) (_ map[string][]*murphy.Override, err error) {
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	rows, err := r.queries.ListOverridesAt(ctx, ListOverridesAtParams{ScheduleIds: scheduleIDs, At: at, After: at})
+	rows, err := r.queries.ListOverridesDuring(ctx, ListOverridesDuringParams{ScheduleIds: scheduleIDs, StartsBy: until, EndsAfter: since})
 	if err != nil {
 		return nil, murphymysql.Error("override", err)
 	}
@@ -326,11 +326,11 @@ func (r *Repository) TeamsOfSchedule(ctx context.Context, id string) (_ []string
 	return teams, nil
 }
 
-func (r *Repository) SchedulesOfUsers(ctx context.Context, userIDs []string, at time.Time, before string, limit int) (_ []string, err error) {
+func (r *Repository) SchedulesOfUsers(ctx context.Context, userIDs []string, since, until time.Time, before string, limit int) (_ []string, err error) {
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	ids, err := r.queries.SchedulesOfUsers(ctx, SchedulesOfUsersParams{Participants: userIDs, Covering: userIDs, At: at.UTC(), Before: before, Limit: int32(limit)})
+	ids, err := r.queries.SchedulesOfUsers(ctx, SchedulesOfUsersParams{Participants: userIDs, Covering: userIDs, EndsAfter: since.UTC(), StartsBy: until.UTC(), Before: before, Limit: int32(limit)})
 	if err != nil {
 		return nil, murphymysql.Error("schedule", err)
 	}

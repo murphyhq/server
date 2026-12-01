@@ -74,10 +74,10 @@ SELECT id, name, time_zone, created_at, updated_at
 FROM schedules
 WHERE id IN (sqlc.slice(ids));
 
--- name: ListOverridesAt :many
+-- name: ListOverridesDuring :many
 SELECT id, schedule_id, user_id, starts_at, ends_at, created_at, updated_at
 FROM overrides
-WHERE schedule_id IN (sqlc.slice(schedule_ids)) AND starts_at <= sqlc.arg(at) AND ends_at > sqlc.arg(after)
+WHERE schedule_id IN (sqlc.slice(schedule_ids)) AND starts_at <= sqlc.arg(starts_by) AND ends_at > sqlc.arg(ends_after)
 ORDER BY schedule_id, starts_at, id;
 
 -- name: GetOverride :one
@@ -99,6 +99,6 @@ WHERE p.user_id IN (sqlc.slice(participants)) AND l.schedule_id < sqlc.arg(befor
 UNION
 SELECT o.schedule_id
 FROM overrides AS o
-WHERE o.user_id IN (sqlc.slice(covering)) AND o.starts_at <= sqlc.arg(at) AND o.ends_at > sqlc.arg(at) AND o.schedule_id < sqlc.arg(before)
+WHERE o.user_id IN (sqlc.slice(covering)) AND o.starts_at <= sqlc.arg(starts_by) AND o.ends_at > sqlc.arg(ends_after) AND o.schedule_id < sqlc.arg(before)
 ORDER BY schedule_id DESC
 LIMIT ?;

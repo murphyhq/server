@@ -339,21 +339,21 @@ func (q *Queries) ListOverrides(ctx context.Context, arg ListOverridesParams) ([
 	return items, nil
 }
 
-const listOverridesAt = `-- name: ListOverridesAt :many
+const listOverridesDuring = `-- name: ListOverridesDuring :many
 SELECT id, schedule_id, user_id, starts_at, ends_at, created_at, updated_at
 FROM overrides
 WHERE schedule_id IN (/*SLICE:schedule_ids*/?) AND starts_at <= ? AND ends_at > ?
 ORDER BY schedule_id, starts_at, id
 `
 
-type ListOverridesAtParams struct {
+type ListOverridesDuringParams struct {
 	ScheduleIds []string
-	At          time.Time
-	After       time.Time
+	StartsBy    time.Time
+	EndsAfter   time.Time
 }
 
-func (q *Queries) ListOverridesAt(ctx context.Context, arg ListOverridesAtParams) ([]Override, error) {
-	query := listOverridesAt
+func (q *Queries) ListOverridesDuring(ctx context.Context, arg ListOverridesDuringParams) ([]Override, error) {
+	query := listOverridesDuring
 	var queryParams []interface{}
 	if len(arg.ScheduleIds) > 0 {
 		for _, v := range arg.ScheduleIds {
@@ -363,8 +363,8 @@ func (q *Queries) ListOverridesAt(ctx context.Context, arg ListOverridesAtParams
 	} else {
 		query = strings.Replace(query, "/*SLICE:schedule_ids*/?", "NULL", 1)
 	}
-	queryParams = append(queryParams, arg.At)
-	queryParams = append(queryParams, arg.After)
+	queryParams = append(queryParams, arg.StartsBy)
+	queryParams = append(queryParams, arg.EndsAfter)
 	rows, err := q.db.QueryContext(ctx, query, queryParams...)
 	if err != nil {
 		return nil, err
@@ -549,7 +549,8 @@ type SchedulesOfUsersParams struct {
 	Participants []string
 	Before       string
 	Covering     []string
-	At           time.Time
+	StartsBy     time.Time
+	EndsAfter    time.Time
 	Limit        int32
 }
 
@@ -573,8 +574,8 @@ func (q *Queries) SchedulesOfUsers(ctx context.Context, arg SchedulesOfUsersPara
 	} else {
 		query = strings.Replace(query, "/*SLICE:covering*/?", "NULL", 1)
 	}
-	queryParams = append(queryParams, arg.At)
-	queryParams = append(queryParams, arg.At)
+	queryParams = append(queryParams, arg.StartsBy)
+	queryParams = append(queryParams, arg.EndsAfter)
 	queryParams = append(queryParams, arg.Before)
 	queryParams = append(queryParams, arg.Limit)
 	rows, err := q.db.QueryContext(ctx, query, queryParams...)

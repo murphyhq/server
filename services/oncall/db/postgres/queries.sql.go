@@ -370,21 +370,21 @@ func (q *Queries) ListOverrides(ctx context.Context, arg ListOverridesParams) ([
 	return items, nil
 }
 
-const listOverridesAt = `-- name: ListOverridesAt :many
+const listOverridesDuring = `-- name: ListOverridesDuring :many
 SELECT id, schedule_id, user_id, starts_at, ends_at, created_at, updated_at
 FROM overrides
 WHERE schedule_id = ANY($1::uuid[]) AND starts_at <= $2 AND ends_at > $3
 ORDER BY schedule_id, starts_at, id
 `
 
-type ListOverridesAtParams struct {
+type ListOverridesDuringParams struct {
 	ScheduleIds []string
-	At          time.Time
-	After       time.Time
+	StartsBy    time.Time
+	EndsAfter   time.Time
 }
 
-func (q *Queries) ListOverridesAt(ctx context.Context, arg ListOverridesAtParams) ([]Override, error) {
-	rows, err := q.db.Query(ctx, listOverridesAt, arg.ScheduleIds, arg.At, arg.After)
+func (q *Queries) ListOverridesDuring(ctx context.Context, arg ListOverridesDuringParams) ([]Override, error) {
+	rows, err := q.db.Query(ctx, listOverridesDuring, arg.ScheduleIds, arg.StartsBy, arg.EndsAfter)
 	if err != nil {
 		return nil, err
 	}
@@ -522,16 +522,17 @@ WHERE p.user_id = ANY($2::uuid[]) AND l.schedule_id < $3
 UNION
 SELECT o.schedule_id
 FROM overrides AS o
-WHERE o.user_id = ANY($2::uuid[]) AND o.starts_at <= $4 AND o.ends_at > $4 AND o.schedule_id < $3
+WHERE o.user_id = ANY($2::uuid[]) AND o.starts_at <= $4 AND o.ends_at > $5 AND o.schedule_id < $3
 ORDER BY schedule_id DESC
 LIMIT $1
 `
 
 type SchedulesOfUsersParams struct {
-	MaxRows int32
-	UserIds []string
-	Before  string
-	At      time.Time
+	MaxRows   int32
+	UserIds   []string
+	Before    string
+	StartsBy  time.Time
+	EndsAfter time.Time
 }
 
 func (q *Queries) SchedulesOfUsers(ctx context.Context, arg SchedulesOfUsersParams) ([]string, error) {
@@ -539,7 +540,8 @@ func (q *Queries) SchedulesOfUsers(ctx context.Context, arg SchedulesOfUsersPara
 		arg.MaxRows,
 		arg.UserIds,
 		arg.Before,
-		arg.At,
+		arg.StartsBy,
+		arg.EndsAfter,
 	)
 	if err != nil {
 		return nil, err
