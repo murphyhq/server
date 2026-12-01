@@ -1425,6 +1425,45 @@ paths:
                 $ref: "#/components/schemas/OnCallPage"
         "400":
           $ref: "#/components/responses/Problem"
+  /v1/shifts:
+    get:
+      operationId: listShifts
+      summary: Find who is on call over a period
+      description: "Each continuous stretch someone is on call, worked out from each schedule's layers and overrides: consecutive turns of the same person, or an override that keeps them on, are one shift. Shifts are cut to the period asked for. Pages go through schedules, newest first, and the shifts within a page come in the order they start."
+      tags: [on-call]
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+        - name: user_id
+          in: query
+          description: Only these people's shifts. A page can then hold fewer items than the limit; keep following `next_cursor`.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+        - name: from
+          in: query
+          description: The start of the period; now by default.
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          description: The end of the period; a week after `from` by default, and at most 31 days after it.
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShiftPage"
+        "400":
+          $ref: "#/components/responses/Problem"
   /v1/escalation-policies:
     get:
       operationId: listEscalationPolicies
@@ -2618,6 +2657,31 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ScheduleOnCall"
+        next_cursor:
+          type: string
+          description: Empty on the last page.
+    Shift:
+      type: object
+      required: [schedule, user, starts_at, ends_at]
+      properties:
+        schedule:
+          $ref: "#/components/schemas/Reference"
+        user:
+          $ref: "#/components/schemas/Reference"
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+    ShiftPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Shift"
         next_cursor:
           type: string
           description: Empty on the last page.

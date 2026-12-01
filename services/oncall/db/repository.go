@@ -22,7 +22,7 @@ type Tx interface {
 type Engine[T Tx] interface {
 	GetScheduleRow(ctx context.Context, id string) (*murphy.Schedule, error)
 	GetScheduleRows(ctx context.Context, ids []string) ([]*murphy.Schedule, error)
-	ListOverridesAt(ctx context.Context, scheduleIDs []string, at time.Time) (map[string][]*murphy.Override, error)
+	ListOverridesDuring(ctx context.Context, scheduleIDs []string, since, until time.Time) (map[string][]*murphy.Override, error)
 	ListScheduleRows(ctx context.Context, teamID string, before string, limit int) ([]*murphy.Schedule, error)
 	ListScheduleTeams(ctx context.Context, scheduleIDs []string) (map[string][]string, error)
 	ListLayers(ctx context.Context, scheduleIDs []string) (map[string][]*murphy.Layer, error)
@@ -34,7 +34,7 @@ type Engine[T Tx] interface {
 	DeleteOverride(ctx context.Context, id string) error
 	ScheduleNames(ctx context.Context, ids []string) (map[string]string, error)
 	TeamsOfSchedule(ctx context.Context, id string) ([]string, error)
-	SchedulesOfUsers(ctx context.Context, userIDs []string, at time.Time, before string, limit int) ([]string, error)
+	SchedulesOfUsers(ctx context.Context, userIDs []string, since, until time.Time, before string, limit int) ([]string, error)
 	Transaction(ctx context.Context, work func(tx T) error) error
 	Migrate(ctx context.Context) error
 	Ping(ctx context.Context) error

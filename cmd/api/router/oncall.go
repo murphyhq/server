@@ -216,3 +216,27 @@ func (s *Server) ListOnCall(ctx context.Context, request ListOnCallRequestObject
 	}
 	return ListOnCall200JSONResponse{Items: items, NextCursor: next}, s.name(ctx, n)
 }
+
+func (s *Server) ListShifts(ctx context.Context, request ListShiftsRequestObject) (_ ListShiftsResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	from := time.Now().UTC()
+	if request.Params.From != nil {
+		from = *request.Params.From
+	}
+	to := from.Add(7 * 24 * time.Hour)
+	if request.Params.To != nil {
+		to = *request.Params.To
+	}
+	found, next, err := s.oncall.ListShifts(ctx, all(request.Params.UserId), from, to, page(request.Params.Limit, request.Params.Cursor))
+	if err != nil {
+		return nil, err
+	}
+	n := newNames()
+	items := make([]Shift, len(found))
+	for i, shift := range found {
+		items[i] = Shift{Schedule: n.schedule(shift.ScheduleID), User: n.user(shift.UserID), StartsAt: shift.StartsAt, EndsAt: shift.EndsAt}
+	}
+	return ListShifts200JSONResponse{Items: items, NextCursor: next}, s.name(ctx, n)
+}

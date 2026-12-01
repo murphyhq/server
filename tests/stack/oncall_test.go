@@ -129,3 +129,51 @@ func TestWhoIsOnCallAcrossSchedulesInOneRequest(t *testing.T) {
 	assert.Equal(t, client.Reference{Id: rotation.ID, Name: &rotation.Name}, got.JSON200.Items[0].Schedule)
 	assert.Equal(t, new(ana.Reference()), got.JSON200.Items[0].User)
 }
+
+func TestShiftsSayWhenSomeoneIsOnCallOverAPeriod(t *testing.T) {
+	m := murphytest.New(t)
+	ana, bo, cy := m.User(), m.User(), m.User()
+	schedule := createSchedule(t, m, dailyRotation(m, nil, ana.ID, bo.ID))
+	from, to := rotationStart.Add(2*time.Hour), rotationStart.Add(50*time.Hour)
+	covering, err := m.API.CreateOverrideWithResponse(t.Context(), schedule, nil, client.OverrideInput{
+		User: client.Reference{Id: cy.ID}, StartsAt: rotationStart.Add(30 * time.Hour), EndsAt: rotationStart.Add(32 * time.Hour),
+	})
+	require.NoError(t, err)
+	require.Equal(t, http.StatusCreated, covering.StatusCode())
+
+	got, err := m.API.ListShiftsWithResponse(t.Context(), &client.ListShiftsParams{From: &from, To: &to, UserId: &[]string{ana.ID, bo.ID, cy.ID}})
+
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, got.StatusCode())
+	assert.Equal(t, []shift{
+		{ana.ID, 2 * time.Hour, 24 * time.Hour},
+		{bo.ID, 24 * time.Hour, 30 * time.Hour},
+		{cy.ID, 30 * time.Hour, 32 * time.Hour},
+		{bo.ID, 32 * time.Hour, 48 * time.Hour},
+		{ana.ID, 48 * time.Hour, 50 * time.Hour},
+	}, shiftsSinceTheRotationStarted(got.JSON200.Items), "cut to the period, and split by the override")
+}
+
+func TestAPeriodLongerThanAMonthIsRefused(t *testing.T) {
+	m := murphytest.New(t)
+	from := time.Now()
+	to := from.Add(32 * 24 * time.Hour)
+
+	got, err := m.API.ListShiftsWithResponse(t.Context(), &client.ListShiftsParams{From: &from, To: &to})
+
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusBadRequest, got.StatusCode())
+}
+
+type shift struct {
+	user       string
+	start, end time.Duration
+}
+
+func shiftsSinceTheRotationStarted(items []client.Shift) []shift {
+	shifts := make([]shift, len(items))
+	for i, item := range items {
+		shifts[i] = shift{item.User.Id, item.StartsAt.Sub(rotationStart), item.EndsAt.Sub(rotationStart)}
+	}
+	return shifts
+}

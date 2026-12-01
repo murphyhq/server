@@ -86,10 +86,10 @@ SELECT id, name, time_zone, created_at, updated_at
 FROM schedules
 WHERE id = ANY(@ids::uuid[]);
 
--- name: ListOverridesAt :many
+-- name: ListOverridesDuring :many
 SELECT id, schedule_id, user_id, starts_at, ends_at, created_at, updated_at
 FROM overrides
-WHERE schedule_id = ANY(@schedule_ids::uuid[]) AND starts_at <= @at AND ends_at > @after
+WHERE schedule_id = ANY(@schedule_ids::uuid[]) AND starts_at <= @starts_by AND ends_at > @ends_after
 ORDER BY schedule_id, starts_at, id;
 
 -- name: GetOverride :one
@@ -111,6 +111,6 @@ WHERE p.user_id = ANY(@user_ids::uuid[]) AND l.schedule_id < @before
 UNION
 SELECT o.schedule_id
 FROM overrides AS o
-WHERE o.user_id = ANY(@user_ids::uuid[]) AND o.starts_at <= @at AND o.ends_at > @at AND o.schedule_id < @before
+WHERE o.user_id = ANY(@user_ids::uuid[]) AND o.starts_at <= @starts_by AND o.ends_at > @ends_after AND o.schedule_id < @before
 ORDER BY schedule_id DESC
 LIMIT @max_rows;
