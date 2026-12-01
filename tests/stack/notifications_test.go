@@ -111,7 +111,7 @@ func TestSomeoneOnCallIsPagedThroughTheirSchedule(t *testing.T) {
 
 func TestAcknowledgingAndResolvingTellEveryonePaged(t *testing.T) {
 	m := murphytest.New(t)
-	ana := m.User(murphytest.WithWebhook(), murphytest.WantsUpdatesBy(client.Webhook))
+	ana := m.User(murphytest.WithWebhook(), murphytest.Wants(client.IncidentUpdates, client.Webhook))
 	service := m.Service(murphytest.Pages(ana.Target()))
 	incident := service.Fire("disk-full")
 	ana.Webhook().WaitForWebhooks(1)
@@ -181,7 +181,7 @@ func TestALevelThatReachesNobodyMovesOnAtOnce(t *testing.T) {
 
 func TestResolvingThroughTheAlertTellsEveryonePaged(t *testing.T) {
 	m := murphytest.New(t)
-	ana := m.User(murphytest.WithWebhook(), murphytest.WantsUpdatesBy(client.Webhook))
+	ana := m.User(murphytest.WithWebhook(), murphytest.Wants(client.IncidentUpdates, client.Webhook))
 	service := m.Service(murphytest.Pages(ana.Target()))
 	service.Fire("disk-full").WaitFor(murphytest.Notified(ana, client.Webhook))
 
@@ -369,7 +369,7 @@ func TestNobodyRoutesTheirPagesToSomeoneElsesContactMethod(t *testing.T) {
 func TestAcknowledgingStopsTheStepsStillWaiting(t *testing.T) {
 	m := murphytest.New(t)
 	m.EmailThroughMailpit()
-	ana := m.User(murphytest.WithWebhook(), murphytest.WantsUpdatesBy(client.Email))
+	ana := m.User(murphytest.WithWebhook(), murphytest.Wants(client.IncidentUpdates, client.Email))
 	set, err := ana.Own().SetNotificationRuleWithResponse(t.Context(), client.High, client.NotificationRuleInput{Steps: []client.NotificationStep{
 		{ContactMethod: client.Reference{Id: ana.Webhook().ContactMethodID}, DelaySeconds: 0},
 		{ContactMethod: client.Reference{Id: ana.ContactMethodOf(client.Email).Id}, DelaySeconds: 10},

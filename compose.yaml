@@ -300,6 +300,7 @@ services:
       MURPHY_EVENTS_TOPIC_URL: nats://nats:4222/events
       MURPHY_INCIDENTS_DATABASE_URL: postgres://murphy:murphy@postgres:5432/incidents?sslmode=disable
       MURPHY_NOTIFICATIONS_DATABASE_URL: postgres://murphy:murphy@postgres:5432/notifications?sslmode=disable
+      MURPHY_ONCALL_DATABASE_URL: postgres://murphy:murphy@postgres:5432/oncall?sslmode=disable
 
   notifier:
     <<: *component

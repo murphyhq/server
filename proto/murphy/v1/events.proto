@@ -6,6 +6,7 @@ import "google/protobuf/timestamp.proto";
 import "murphy/v1/alert.proto";
 import "murphy/v1/incident.proto";
 import "murphy/v1/notifications.proto";
+import "murphy/v1/oncall.proto";
 
 option go_package = "github.com/murphyhq/server;murphy";
 
@@ -20,5 +21,6 @@ message Envelope {
     TimerEvent timer = 12;
     NotificationEvent notification = 13;
     PageEvent page = 14;
+    OverrideEvent override = 15;
   }
 }

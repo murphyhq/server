@@ -11,6 +11,33 @@ import (
 	"time"
 )
 
+const claimMessages = `-- name: ClaimMessages :exec
+UPDATE scheduled_messages
+SET claimed_until = ?
+WHERE id IN (/*SLICE:ids*/?)
+`
+
+type ClaimMessagesParams struct {
+	ClaimedUntil *time.Time
+	Ids          []string
+}
+
+func (q *Queries) ClaimMessages(ctx context.Context, arg ClaimMessagesParams) error {
+	query := claimMessages
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.ClaimedUntil)
+	if len(arg.Ids) > 0 {
+		for _, v := range arg.Ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(arg.Ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	_, err := q.db.ExecContext(ctx, query, queryParams...)
+	return err
+}
+
 const createOverride = `-- name: CreateOverride :exec
 INSERT INTO overrides (id, schedule_id, user_id, starts_at, ends_at, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -63,6 +90,28 @@ func (q *Queries) CreateSchedule(ctx context.Context, arg CreateScheduleParams) 
 	return err
 }
 
+const createScheduledMessage = `-- name: CreateScheduledMessage :exec
+INSERT INTO scheduled_messages (id, due_at, envelope, created_at)
+VALUES (?, ?, ?, ?)
+`
+
+type CreateScheduledMessageParams struct {
+	ID        string
+	DueAt     time.Time
+	Envelope  []byte
+	CreatedAt time.Time
+}
+
+func (q *Queries) CreateScheduledMessage(ctx context.Context, arg CreateScheduledMessageParams) error {
+	_, err := q.db.ExecContext(ctx, createScheduledMessage,
+		arg.ID,
+		arg.DueAt,
+		arg.Envelope,
+		arg.CreatedAt,
+	)
+	return err
+}
+
 const deleteLayers = `-- name: DeleteLayers :exec
 DELETE FROM layers
 WHERE schedule_id = ?
@@ -70,6 +119,26 @@ WHERE schedule_id = ?
 
 func (q *Queries) DeleteLayers(ctx context.Context, scheduleID string) error {
 	_, err := q.db.ExecContext(ctx, deleteLayers, scheduleID)
+	return err
+}
+
+const deleteMessages = `-- name: DeleteMessages :exec
+DELETE FROM scheduled_messages
+WHERE id IN (/*SLICE:ids*/?)
+`
+
+func (q *Queries) DeleteMessages(ctx context.Context, ids []string) error {
+	query := deleteMessages
+	var queryParams []interface{}
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	_, err := q.db.ExecContext(ctx, query, queryParams...)
 	return err
 }
 
@@ -510,6 +579,50 @@ func (q *Queries) ListSchedules(ctx context.Context, arg ListSchedulesParams) ([
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockDueMessages = `-- name: LockDueMessages :many
+SELECT id, due_at, envelope
+FROM scheduled_messages
+WHERE due_at <= ? AND (claimed_until IS NULL OR claimed_until <= ?)
+ORDER BY due_at, id
+LIMIT ?
+FOR UPDATE SKIP LOCKED
+`
+
+type LockDueMessagesParams struct {
+	Now            time.Time
+	ClaimsExpireBy *time.Time
+	Limit          int32
+}
+
+type LockDueMessagesRow struct {
+	ID       string
+	DueAt    time.Time
+	Envelope []byte
+}
+
+func (q *Queries) LockDueMessages(ctx context.Context, arg LockDueMessagesParams) ([]LockDueMessagesRow, error) {
+	rows, err := q.db.QueryContext(ctx, lockDueMessages, arg.Now, arg.ClaimsExpireBy, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockDueMessagesRow
+	for rows.Next() {
+		var i LockDueMessagesRow
+		if err := rows.Scan(&i.ID, &i.DueAt, &i.Envelope); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

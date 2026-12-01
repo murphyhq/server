@@ -35,5 +35,8 @@ func SubjectOf(notification *murphy.Notification) (subject, id string) {
 	if reminder := notification.GetShiftReminder(); reminder != nil {
 		return "schedule", reminder.GetShift().GetScheduleId()
 	}
+	if cover := notification.GetCover(); cover != nil {
+		return "override", cover.GetOverride().GetId()
+	}
 	return "incident", notification.GetIncident().GetId()
 }

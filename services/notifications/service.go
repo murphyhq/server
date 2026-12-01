@@ -37,11 +37,13 @@ type Policies interface {
 type OnCall interface {
 	WhoIsOnCall(ctx context.Context, scheduleIDs []string, at time.Time) (map[string]string, error)
 	AllShifts(ctx context.Context, from, to time.Time) ([]*murphy.Shift, error)
+	ShiftsWithout(ctx context.Context, override *murphy.Override) (scheduleName string, _ []*murphy.Shift, err error)
 }
 
 type People interface {
 	ActiveUsers(ctx context.Context, ids []string) (map[string]bool, error)
 	ActiveUserTimeZones(ctx context.Context, ids []string) (map[string]string, error)
+	UserNames(ctx context.Context, ids []string) (map[string]string, error)
 	ContactMethodsOfUsers(ctx context.Context, userIDs []string) (map[string][]*murphy.ContactMethod, error)
 	NotificationRulesOfUsers(ctx context.Context, userIDs []string, urgency murphy.Urgency) (map[string]*murphy.NotificationRule, error)
 	ContactMethodsFor(ctx context.Context, userIDs []string, kind murphy.NotificationKind) (map[string][]*murphy.ContactMethod, error)
@@ -371,7 +373,7 @@ func (s *Service) RemindShifts(ctx context.Context) (err error) {
 			due = append(due, &murphy.Notification{Reason: murphy.NotificationReason_NOTIFICATION_REASON_SHIFT_ENDED, UserId: shift.GetUserId(), ShiftReminder: &murphy.ShiftReminder{Shift: shift}})
 		}
 	}
-	created, err := s.remind(ctx, due)
+	created, err := s.inform(ctx, due, murphy.NotificationKind_NOTIFICATION_KIND_SHIFT_REMINDERS)
 	if err != nil {
 		return err
 	}
@@ -383,11 +385,59 @@ func (s *Service) RemindShifts(ctx context.Context) (err error) {
 	return err
 }
 
+func (s *Service) OverrideCreated(ctx context.Context, messageID string, override *murphy.Override) error {
+	return s.cover(ctx, messageID, override, murphy.NotificationReason_NOTIFICATION_REASON_OVERRIDE_CREATED)
+}
+
+func (s *Service) OverrideDeleted(ctx context.Context, messageID string, override *murphy.Override) error {
+	return s.cover(ctx, messageID, override, murphy.NotificationReason_NOTIFICATION_REASON_OVERRIDE_DELETED)
+}
+
+func (s *Service) cover(ctx context.Context, messageID string, override *murphy.Override, reason murphy.NotificationReason) (err error) {
+	ctx, span := tracer.Span(ctx)
+	ctx = span.Set(ctx, telemetry.WithField("override.id", override.GetId()))
+	defer span.End(&err)
+
+	if !override.GetEndsAt().AsTime().After(time.Now()) {
+		return s.record(ctx, &Change{MessageID: messageID})
+	}
+	schedule, covered, err := s.oncall.ShiftsWithout(ctx, override)
+	if err != nil {
+		return fmt.Errorf("find whose shifts the override covers: %w", err)
+	}
+	names, err := s.people.UserNames(ctx, []string{override.GetUserId()})
+	if err != nil {
+		return fmt.Errorf("name who covers: %w", err)
+	}
+	notice := func(shift *murphy.Shift) *murphy.Notification {
+		return &murphy.Notification{Reason: reason, UserId: shift.GetUserId(), Cover: &murphy.CoverNotice{
+			Override: override, ScheduleName: schedule, CoveringName: names[override.GetUserId()], Shift: shift,
+		}}
+	}
+	due := []*murphy.Notification{notice(&murphy.Shift{
+		ScheduleId: override.GetScheduleId(), ScheduleName: schedule, UserId: override.GetUserId(), StartsAt: override.GetStartsAt(), EndsAt: override.GetEndsAt(),
+	})}
+	for _, shift := range covered {
+		if shift.GetUserId() != override.GetUserId() {
+			due = append(due, notice(shift))
+		}
+	}
+	created, err := s.inform(ctx, due, murphy.NotificationKind_NOTIFICATION_KIND_COVERS)
+	if err != nil {
+		return err
+	}
+	messages, err := notificationsCreated(ctx, created)
+	if err != nil {
+		return err
+	}
+	return s.record(ctx, &Change{MessageID: messageID, Notifications: created, Messages: messages})
+}
+
 func within(at *timestamppb.Timestamp, after, until time.Time) bool {
 	return at.AsTime().After(after) && !at.AsTime().After(until)
 }
 
-func (s *Service) remind(ctx context.Context, due []*murphy.Notification) ([]*murphy.Notification, error) {
+func (s *Service) inform(ctx context.Context, due []*murphy.Notification, kind murphy.NotificationKind) ([]*murphy.Notification, error) {
 	if len(due) == 0 {
 		return nil, nil
 	}
@@ -399,9 +449,9 @@ func (s *Service) remind(ctx context.Context, due []*murphy.Notification) ([]*mu
 	if err != nil {
 		return nil, fmt.Errorf("find who is still here, and their time zones: %w", err)
 	}
-	methods, err := s.people.ContactMethodsFor(ctx, users, murphy.NotificationKind_NOTIFICATION_KIND_SHIFT_REMINDERS)
+	methods, err := s.people.ContactMethodsFor(ctx, users, kind)
 	if err != nil {
-		return nil, fmt.Errorf("find how people want shift reminders: %w", err)
+		return nil, fmt.Errorf("find how people want %s: %w", kind.Text(), err)
 	}
 	now := murphy.Now()
 	deadline := timestamppb.New(now.AsTime().Add(FollowUpDeadline))
@@ -412,9 +462,9 @@ func (s *Service) remind(ctx context.Context, due []*murphy.Notification) ([]*mu
 			continue
 		}
 		for _, method := range methods[notification.GetUserId()] {
-			reminder := newNotification(nil, notification.GetReason(), method, now, deadline)
-			reminder.ShiftReminder = &murphy.ShiftReminder{Shift: notification.GetShiftReminder().GetShift(), TimeZone: zone}
-			created = append(created, reminder)
+			one := proto.CloneOf(notification)
+			one.Id, one.ContactMethod, one.CreatedAt, one.Deadline, one.TimeZone = murphy.NewID(), method, now, deadline, zone
+			created = append(created, one)
 		}
 	}
 	return created, nil

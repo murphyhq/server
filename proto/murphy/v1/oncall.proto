@@ -42,3 +42,15 @@ message Shift {
   google.protobuf.Timestamp ends_at = 4;
   string schedule_name = 5;
 }
+
+message OverrideEvent {
+  OverrideVerb verb = 1;
+  Override previous = 2;
+  Override current = 3;
+}
+
+enum OverrideVerb {
+  OVERRIDE_VERB_UNSPECIFIED = 0;
+  OVERRIDE_VERB_CREATED = 1;
+  OVERRIDE_VERB_DELETED = 2;
+}

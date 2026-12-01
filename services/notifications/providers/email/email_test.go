@@ -91,9 +91,9 @@ func TestAShiftReminderSaysWhenInThePersonsOwnTime(t *testing.T) {
 	reminder := page("", murphy.NotificationReason_NOTIFICATION_REASON_SHIFT_STARTING)
 	reminder.Incident = nil
 	reminder.ShiftReminder = &murphy.ShiftReminder{
-		Shift:    &murphy.Shift{ScheduleId: "schedule-1", ScheduleName: "platform", StartsAt: timestamppb.New(time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC))},
-		TimeZone: "America/Sao_Paulo",
+		Shift: &murphy.Shift{ScheduleId: "schedule-1", ScheduleName: "platform", StartsAt: timestamppb.New(time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC))},
 	}
+	reminder.TimeZone = "America/Sao_Paulo"
 
 	message, subject := read(t, reminder)
 
@@ -101,4 +101,22 @@ func TestAShiftReminderSaysWhenInThePersonsOwnTime(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "[Murphy] Your on-call shift on platform starts at 06:00", subject)
 	assert.Contains(t, string(body), "starts Monday 30 November at 06:00, Sao Paulo time.")
+}
+
+func TestSomeoneCoveredHearsWhoTakesTheirShiftAndWhen(t *testing.T) {
+	notice := page("", murphy.NotificationReason_NOTIFICATION_REASON_OVERRIDE_CREATED)
+	notice.Incident, notice.UserId, notice.TimeZone = nil, "bo", "Europe/Lisbon"
+	from := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	notice.Cover = &murphy.CoverNotice{
+		Override:     &murphy.Override{Id: "override-1", UserId: "ana"},
+		ScheduleName: "platform", CoveringName: "Ana Costa",
+		Shift: &murphy.Shift{UserId: "bo", StartsAt: timestamppb.New(from), EndsAt: timestamppb.New(from.Add(8 * time.Hour))},
+	}
+
+	message, subject := read(t, notice)
+
+	body, err := io.ReadAll(quotedprintable.NewReader(message.Body))
+	require.NoError(t, err)
+	assert.Equal(t, "[Murphy] Ana Costa is covering your shift on platform", subject)
+	assert.Contains(t, string(body), "Ana Costa is on call for platform instead of you from Tuesday 1 December at 09:00 to 17:00, Lisbon time.")
 }

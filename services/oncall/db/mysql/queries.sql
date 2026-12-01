@@ -107,3 +107,24 @@ LIMIT ?;
 SELECT id, name, time_zone, created_at, updated_at
 FROM schedules
 ORDER BY id;
+
+-- name: CreateScheduledMessage :exec
+INSERT INTO scheduled_messages (id, due_at, envelope, created_at)
+VALUES (sqlc.arg(id), sqlc.arg(due_at), sqlc.arg(envelope), sqlc.arg(created_at));
+
+-- name: LockDueMessages :many
+SELECT id, due_at, envelope
+FROM scheduled_messages
+WHERE due_at <= sqlc.arg(now) AND (claimed_until IS NULL OR claimed_until <= sqlc.arg(claims_expire_by))
+ORDER BY due_at, id
+LIMIT ?
+FOR UPDATE SKIP LOCKED;
+
+-- name: ClaimMessages :exec
+UPDATE scheduled_messages
+SET claimed_until = sqlc.arg(claimed_until)
+WHERE id IN (sqlc.slice(ids));
+
+-- name: DeleteMessages :exec
+DELETE FROM scheduled_messages
+WHERE id IN (sqlc.slice(ids));

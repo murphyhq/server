@@ -34,6 +34,7 @@ type Envelope struct {
 	//	*Envelope_Timer
 	//	*Envelope_Notification
 	//	*Envelope_Page
+	//	*Envelope_Override
 	Event         isEnvelope_Event `protobuf_oneof:"event"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -142,6 +143,15 @@ func (x *Envelope) GetPage() *PageEvent {
 	return nil
 }
 
+func (x *Envelope) GetOverride() *OverrideEvent {
+	if x != nil {
+		if x, ok := x.Event.(*Envelope_Override); ok {
+			return x.Override
+		}
+	}
+	return nil
+}
+
 type isEnvelope_Event interface {
 	isEnvelope_Event()
 }
@@ -166,6 +176,10 @@ type Envelope_Page struct {
 	Page *PageEvent `protobuf:"bytes,14,opt,name=page,proto3,oneof"`
 }
 
+type Envelope_Override struct {
+	Override *OverrideEvent `protobuf:"bytes,15,opt,name=override,proto3,oneof"`
+}
+
 func (*Envelope_Alert) isEnvelope_Event() {}
 
 func (*Envelope_Incident) isEnvelope_Event() {}
@@ -176,11 +190,13 @@ func (*Envelope_Notification) isEnvelope_Event() {}
 
 func (*Envelope_Page) isEnvelope_Event() {}
 
+func (*Envelope_Override) isEnvelope_Event() {}
+
 var File_murphy_v1_events_proto protoreflect.FileDescriptor
 
 const file_murphy_v1_events_proto_rawDesc = "" +
 	"\n" +
-	"\x16murphy/v1/events.proto\x12\tmurphy.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x15murphy/v1/alert.proto\x1a\x18murphy/v1/incident.proto\x1a\x1dmurphy/v1/notifications.proto\"\xf3\x03\n" +
+	"\x16murphy/v1/events.proto\x12\tmurphy.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x15murphy/v1/alert.proto\x1a\x18murphy/v1/incident.proto\x1a\x1dmurphy/v1/notifications.proto\x1a\x16murphy/v1/oncall.proto\"\xab\x04\n" +
 	"\bEnvelope\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12;\n" +
 	"\voccurred_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
@@ -191,7 +207,8 @@ const file_murphy_v1_events_proto_rawDesc = "" +
 	"\bincident\x18\v \x01(\v2\x18.murphy.v1.IncidentEventH\x00R\bincident\x12-\n" +
 	"\x05timer\x18\f \x01(\v2\x15.murphy.v1.TimerEventH\x00R\x05timer\x12B\n" +
 	"\fnotification\x18\r \x01(\v2\x1c.murphy.v1.NotificationEventH\x00R\fnotification\x12*\n" +
-	"\x04page\x18\x0e \x01(\v2\x14.murphy.v1.PageEventH\x00R\x04page\x1a?\n" +
+	"\x04page\x18\x0e \x01(\v2\x14.murphy.v1.PageEventH\x00R\x04page\x126\n" +
+	"\boverride\x18\x0f \x01(\v2\x18.murphy.v1.OverrideEventH\x00R\boverride\x1a?\n" +
 	"\x11TraceContextEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\a\n" +
@@ -219,6 +236,7 @@ var file_murphy_v1_events_proto_goTypes = []any{
 	(*TimerEvent)(nil),            // 5: murphy.v1.TimerEvent
 	(*NotificationEvent)(nil),     // 6: murphy.v1.NotificationEvent
 	(*PageEvent)(nil),             // 7: murphy.v1.PageEvent
+	(*OverrideEvent)(nil),         // 8: murphy.v1.OverrideEvent
 }
 var file_murphy_v1_events_proto_depIdxs = []int32{
 	2, // 0: murphy.v1.Envelope.occurred_at:type_name -> google.protobuf.Timestamp
@@ -228,11 +246,12 @@ var file_murphy_v1_events_proto_depIdxs = []int32{
 	5, // 4: murphy.v1.Envelope.timer:type_name -> murphy.v1.TimerEvent
 	6, // 5: murphy.v1.Envelope.notification:type_name -> murphy.v1.NotificationEvent
 	7, // 6: murphy.v1.Envelope.page:type_name -> murphy.v1.PageEvent
-	7, // [7:7] is the sub-list for method output_type
-	7, // [7:7] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	8, // 7: murphy.v1.Envelope.override:type_name -> murphy.v1.OverrideEvent
+	8, // [8:8] is the sub-list for method output_type
+	8, // [8:8] is the sub-list for method input_type
+	8, // [8:8] is the sub-list for extension type_name
+	8, // [8:8] is the sub-list for extension extendee
+	0, // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_murphy_v1_events_proto_init() }
@@ -243,12 +262,14 @@ func file_murphy_v1_events_proto_init() {
 	file_murphy_v1_alert_proto_init()
 	file_murphy_v1_incident_proto_init()
 	file_murphy_v1_notifications_proto_init()
+	file_murphy_v1_oncall_proto_init()
 	file_murphy_v1_events_proto_msgTypes[0].OneofWrappers = []any{
 		(*Envelope_Alert)(nil),
 		(*Envelope_Incident)(nil),
 		(*Envelope_Timer)(nil),
 		(*Envelope_Notification)(nil),
 		(*Envelope_Page)(nil),
+		(*Envelope_Override)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

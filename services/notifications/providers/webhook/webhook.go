@@ -84,6 +84,24 @@ func payload(notification *murphy.Notification, at time.Time) Webhook {
 			User: Reference{Id: notification.GetUserId()}, ContactMethod: Reference{Id: notification.GetContactMethod().GetId()},
 		}}
 	}
+	if cover := notification.GetCover(); cover != nil {
+		kind := OverrideCreated
+		if notification.GetReason() == murphy.NotificationReason_NOTIFICATION_REASON_OVERRIDE_DELETED {
+			kind = OverrideDeleted
+		}
+		override := cover.GetOverride()
+		return Webhook{Type: kind, Timestamp: at, Data: WebhookData{
+			User: Reference{Id: notification.GetUserId()}, ContactMethod: Reference{Id: notification.GetContactMethod().GetId()},
+			Override: &WebhookOverride{
+				Id: override.GetId(), Schedule: Reference{Id: override.GetScheduleId()}, User: Reference{Id: override.GetUserId()},
+				StartsAt: override.GetStartsAt().AsTime(), EndsAt: override.GetEndsAt().AsTime(),
+			},
+			Shift: &WebhookShift{
+				Schedule: Reference{Id: override.GetScheduleId()},
+				StartsAt: cover.GetShift().GetStartsAt().AsTime(), EndsAt: cover.GetShift().GetEndsAt().AsTime(),
+			},
+		}}
+	}
 	if reminder := notification.GetShiftReminder(); reminder != nil {
 		kind := ShiftStarting
 		if notification.GetReason() == murphy.NotificationReason_NOTIFICATION_REASON_SHIFT_ENDED {

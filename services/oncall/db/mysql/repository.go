@@ -12,6 +12,7 @@ import (
 	"github.com/murphyhq/server/internal/database"
 	murphymysql "github.com/murphyhq/server/internal/mysql"
 	"github.com/murphyhq/server/internal/tracer"
+	"github.com/murphyhq/server/services/oncall"
 )
 
 //go:embed migrations/*.sql
@@ -204,11 +205,11 @@ func (r *Repository) DeleteSchedule(ctx context.Context, id string) (err error) 
 	return murphymysql.Changed("schedule", rows, err)
 }
 
-func (r *Repository) CreateOverride(ctx context.Context, override *murphy.Override) (err error) {
+func (t *Tx) CreateOverrideRow(ctx context.Context, override *murphy.Override) (err error) {
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	return murphymysql.Error("override", r.queries.CreateOverride(ctx, CreateOverrideParams{
+	return murphymysql.Error("override", t.queries.CreateOverride(ctx, CreateOverrideParams{
 		ID: override.GetId(), ScheduleID: override.GetScheduleId(), UserID: override.GetUserId(),
 		StartsAt: override.GetStartsAt().AsTime(), EndsAt: override.GetEndsAt().AsTime(),
 		CreatedAt: override.GetCreatedAt().AsTime(), UpdatedAt: override.GetUpdatedAt().AsTime(),
@@ -249,11 +250,11 @@ func (r *Repository) GetOverride(ctx context.Context, id string) (_ *murphy.Over
 	}, nil
 }
 
-func (r *Repository) DeleteOverride(ctx context.Context, id string) (err error) {
+func (t *Tx) DeleteOverrideRow(ctx context.Context, id string) (err error) {
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	rows, err := r.queries.DeleteOverride(ctx, id)
+	rows, err := t.queries.DeleteOverride(ctx, id)
 	return murphymysql.Changed("override", rows, err)
 }
 
@@ -350,4 +351,43 @@ func (r *Repository) AllScheduleRows(ctx context.Context) (_ []*murphy.Schedule,
 		schedules[i] = toSchedule(row)
 	}
 	return schedules, nil
+}
+
+func (t *Tx) CreateScheduledMessage(ctx context.Context, message *oncall.ScheduledMessage, at time.Time) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	return murphymysql.Error("scheduled message", t.queries.CreateScheduledMessage(ctx, CreateScheduledMessageParams{
+		ID: message.ID, DueAt: message.DueAt.UTC(), Envelope: message.Envelope, CreatedAt: at.UTC(),
+	}))
+}
+
+func (t *Tx) LockDueMessages(ctx context.Context, now time.Time, limit int) (_ []*oncall.ScheduledMessage, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	rows, err := t.queries.LockDueMessages(ctx, LockDueMessagesParams{Now: now.UTC(), ClaimsExpireBy: &now, Limit: int32(limit)})
+	if err != nil {
+		return nil, murphymysql.Error("scheduled message", err)
+	}
+	messages := make([]*oncall.ScheduledMessage, len(rows))
+	for i, row := range rows {
+		messages[i] = &oncall.ScheduledMessage{ID: row.ID, DueAt: row.DueAt, Envelope: row.Envelope}
+	}
+	return messages, nil
+}
+
+func (t *Tx) ClaimMessages(ctx context.Context, ids []string, until time.Time) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	until = until.UTC()
+	return murphymysql.Error("scheduled message", t.queries.ClaimMessages(ctx, ClaimMessagesParams{ClaimedUntil: &until, Ids: ids}))
+}
+
+func (r *Repository) DeleteMessages(ctx context.Context, ids []string) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	return murphymysql.Error("scheduled message", r.queries.DeleteMessages(ctx, ids))
 }

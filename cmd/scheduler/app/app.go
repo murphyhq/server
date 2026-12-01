@@ -11,12 +11,15 @@ import (
 	"github.com/murphyhq/server/internal/messaging/broker"
 	"github.com/murphyhq/server/services/incidents"
 	incidentsdb "github.com/murphyhq/server/services/incidents/db"
+	"github.com/murphyhq/server/services/oncall"
+	oncalldb "github.com/murphyhq/server/services/oncall/db"
 )
 
 type Settings struct {
 	EventsTopicURL           string `env:"EVENTS_TOPIC_URL" required:"true"`
 	IncidentsDatabaseURL     string `env:"INCIDENTS_DATABASE_URL" required:"true"`
 	NotificationsDatabaseURL string `env:"NOTIFICATIONS_DATABASE_URL" required:"true"`
+	OnCallDatabaseURL        string `env:"ONCALL_DATABASE_URL" required:"true"`
 	Relay                    messaging.RelaySettings
 }
 
@@ -46,6 +49,12 @@ func New(ctx context.Context, s Settings) (_ *App, err error) {
 	}
 	a.resources.Add(notificationsStorage.Close, notificationsStorage.Ping)
 
+	oncallStorage, err := oncalldb.Open(ctx, s.OnCallDatabaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("MURPHY_ONCALL_DATABASE_URL: %w", err)
+	}
+	a.resources.Add(oncallStorage.Close, oncallStorage.Ping)
+
 	topic, err := broker.OpenTopic(ctx, s.EventsTopicURL)
 	if err != nil {
 		return nil, fmt.Errorf("MURPHY_EVENTS_TOPIC_URL: %w", err)
@@ -56,6 +65,7 @@ func New(ctx context.Context, s Settings) (_ *App, err error) {
 	a.relays = []func(context.Context) error{
 		messaging.Relay("incidents", incidents.New(storage, nil, nil), publisher, s.Relay),
 		messaging.Relay("notifications", notifications.New(notificationsStorage, nil, nil, nil, nil), publisher, s.Relay),
+		messaging.Relay("oncall", oncall.New(oncallStorage, nil), publisher, s.Relay),
 	}
 	a.Ready = a.resources.Checks()
 	return a, nil

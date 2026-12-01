@@ -20,5 +20,7 @@ func New(service *notifications.Service, sender *notifications.Sender) messaging
 		messaging.On(murphy.NotificationVerb_NOTIFICATION_VERB_CREATED, h.NotificationCreated),
 		messaging.On(murphy.NotificationVerb_NOTIFICATION_VERB_SENT, h.NotificationSent),
 		messaging.On(murphy.NotificationVerb_NOTIFICATION_VERB_FAILED, h.NotificationFailed),
+		messaging.On(murphy.OverrideVerb_OVERRIDE_VERB_CREATED, h.OverrideCreated),
+		messaging.On(murphy.OverrideVerb_OVERRIDE_VERB_DELETED, h.OverrideDeleted),
 	}
 }
