@@ -1187,6 +1187,12 @@ type SignInParams struct {
 	CodeChallenge *string `form:"code_challenge,omitempty" json:"code_challenge,omitempty"`
 }
 
+// CreateContactMethodParams defines parameters for CreateContactMethod.
+type CreateContactMethodParams struct {
+	// IdempotencyKey Makes retries safe. A retry with the same key and request returns the original response for 24 hours; the same key with a different request is rejected with 422, and a retry while the first request is still running gets 409.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListEscalationPoliciesParams defines parameters for ListEscalationPolicies.
 type ListEscalationPoliciesParams struct {
 	// Limit Items per page, 50 by default and at most 100.
@@ -1370,17 +1376,14 @@ type CreateUserParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
-// CreateContactMethodParams defines parameters for CreateContactMethod.
-type CreateContactMethodParams struct {
-	// IdempotencyKey Makes retries safe. A retry with the same key and request returns the original response for 24 hours; the same key with a different request is rejected with 422, and a retry while the first request is still running gets 409.
-	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
-}
-
 // SetPasswordJSONRequestBody defines body for SetPassword for application/json ContentType.
 type SetPasswordJSONRequestBody = PasswordInput
 
 // CreateSessionJSONRequestBody defines body for CreateSession for application/json ContentType.
 type CreateSessionJSONRequestBody = SessionInput
+
+// CreateContactMethodJSONRequestBody defines body for CreateContactMethod for application/json ContentType.
+type CreateContactMethodJSONRequestBody = ContactMethodInput
 
 // UpdateContactMethodJSONRequestBody defines body for UpdateContactMethod for application/json ContentType.
 type UpdateContactMethodJSONRequestBody = ContactMethodInput
@@ -1393,6 +1396,9 @@ type UpdateEscalationPolicyJSONRequestBody = EscalationPolicyInput
 
 // UpdateIntegrationJSONRequestBody defines body for UpdateIntegration for application/json ContentType.
 type UpdateIntegrationJSONRequestBody = IntegrationUpdate
+
+// SetNotificationRuleJSONRequestBody defines body for SetNotificationRule for application/json ContentType.
+type SetNotificationRuleJSONRequestBody = NotificationRuleInput
 
 // SetEmailProviderJSONRequestBody defines body for SetEmailProvider for application/json ContentType.
 type SetEmailProviderJSONRequestBody = EmailProviderInput
@@ -1432,12 +1438,6 @@ type CreateUserJSONRequestBody = UserInput
 
 // UpdateUserJSONRequestBody defines body for UpdateUser for application/json ContentType.
 type UpdateUserJSONRequestBody = UserInput
-
-// CreateContactMethodJSONRequestBody defines body for CreateContactMethod for application/json ContentType.
-type CreateContactMethodJSONRequestBody = ContactMethodInput
-
-// SetNotificationRuleJSONRequestBody defines body for SetNotificationRule for application/json ContentType.
-type SetNotificationRuleJSONRequestBody = NotificationRuleInput
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -1603,6 +1603,25 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/auth/sign-in (the `SignIn` operationId).
 	SignIn(ctx context.Context, params *SignInParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListContactMethods List your contact methods
+	//
+	// Corresponds with GET /v1/contact-methods (the `ListContactMethods` operationId).
+	ListContactMethods(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateContactMethodWithBody Add a contact method
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/contact-methods (the `CreateContactMethod` operationId).
+	CreateContactMethodWithBody(ctx context.Context, params *CreateContactMethodParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateContactMethod Add a contact method
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/contact-methods (the `CreateContactMethod` operationId).
+	CreateContactMethod(ctx context.Context, params *CreateContactMethodParams, body CreateContactMethodJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DeleteContactMethod Delete a contact method
 	//
 	// Corresponds with DELETE /v1/contact-methods/{id} (the `DeleteContactMethod` operationId).
@@ -1731,6 +1750,36 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/integrations/{id}/key (the `RotateIntegrationKey` operationId).
 	RotateIntegrationKey(ctx context.Context, id ID, params *RotateIntegrationKeyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListNotificationRules How you're paged, for each urgency
+	//
+	// Always lists both urgencies. If you haven't set your own steps for an urgency you get the default (`custom` is false), worked out from your working contact methods: pushes at once, everything else 2 minutes later, or everything at once when they have no push.
+	//
+	// Corresponds with GET /v1/notification-rules (the `ListNotificationRules` operationId).
+	ListNotificationRules(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ResetNotificationRule Go back to the default for an urgency
+	//
+	// Corresponds with DELETE /v1/notification-rules/{urgency} (the `ResetNotificationRule` operationId).
+	ResetNotificationRule(ctx context.Context, urgency Urgency, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetNotificationRuleWithBody Set how you're paged for an urgency
+	//
+	// Replaces all of the urgency's steps. A page starts every step whose delay has passed, counted from when you were paged, and acknowledging or resolving the incident cancels the steps still waiting. One step must have a delay of 0, so a page always reaches someone at once.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/notification-rules/{urgency} (the `SetNotificationRule` operationId).
+	SetNotificationRuleWithBody(ctx context.Context, urgency Urgency, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetNotificationRule Set how you're paged for an urgency
+	//
+	// Replaces all of the urgency's steps. A page starts every step whose delay has passed, counted from when you were paged, and acknowledging or resolving the incident cancels the steps still waiting. One step must have a delay of 0, so a page always reaches someone at once.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/notification-rules/{urgency} (the `SetNotificationRule` operationId).
+	SetNotificationRule(ctx context.Context, urgency Urgency, body SetNotificationRuleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListOnCall Find who is on call across schedules
 	//
@@ -2049,59 +2098,10 @@ type ClientInterface interface {
 	// Corresponds with PUT /v1/users/{id} (the `UpdateUser` operationId).
 	UpdateUser(ctx context.Context, id ID, body UpdateUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListContactMethods List a user's contact methods
-	//
-	// Corresponds with GET /v1/users/{id}/contact-methods (the `ListContactMethods` operationId).
-	ListContactMethods(ctx context.Context, id ID, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CreateContactMethodWithBody Add a contact method to a user
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /v1/users/{id}/contact-methods (the `CreateContactMethod` operationId).
-	CreateContactMethodWithBody(ctx context.Context, id ID, params *CreateContactMethodParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CreateContactMethod Add a contact method to a user
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /v1/users/{id}/contact-methods (the `CreateContactMethod` operationId).
-	CreateContactMethod(ctx context.Context, id ID, params *CreateContactMethodParams, body CreateContactMethodJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// ListUserMemberships List the teams a user belongs to
 	//
 	// Corresponds with GET /v1/users/{id}/memberships (the `ListUserMemberships` operationId).
 	ListUserMemberships(ctx context.Context, id ID, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ListNotificationRules How a person is paged, for each urgency
-	//
-	// Always lists both urgencies. A person who hasn't set their own steps for an urgency gets the default (`custom` is false), worked out from their working contact methods: pushes at once, everything else 2 minutes later, or everything at once when they have no push.
-	//
-	// Corresponds with GET /v1/users/{id}/notification-rules (the `ListNotificationRules` operationId).
-	ListNotificationRules(ctx context.Context, id ID, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ResetNotificationRule Go back to the default for an urgency
-	//
-	// Corresponds with DELETE /v1/users/{id}/notification-rules/{urgency} (the `ResetNotificationRule` operationId).
-	ResetNotificationRule(ctx context.Context, id ID, urgency Urgency, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// SetNotificationRuleWithBody Set how a person is paged for an urgency
-	//
-	// Replaces all of the urgency's steps. A page starts every step whose delay has passed, counted from when the person was paged, and acknowledging or resolving the incident cancels the steps still waiting. One step must have a delay of 0, so a page always reaches someone at once.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with PUT /v1/users/{id}/notification-rules/{urgency} (the `SetNotificationRule` operationId).
-	SetNotificationRuleWithBody(ctx context.Context, id ID, urgency Urgency, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// SetNotificationRule Set how a person is paged for an urgency
-	//
-	// Replaces all of the urgency's steps. A page starts every step whose delay has passed, counted from when the person was paged, and acknowledging or resolving the incident cancels the steps still waiting. One step must have a delay of 0, so a page always reaches someone at once.
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with PUT /v1/users/{id}/notification-rules/{urgency} (the `SetNotificationRule` operationId).
-	SetNotificationRule(ctx context.Context, id ID, urgency Urgency, body SetNotificationRuleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreatePasswordLink Create a link to set a user's password
 	//
@@ -2318,6 +2318,55 @@ func (c *Client) EndSession(ctx context.Context, id ID, reqEditors ...RequestEdi
 // Corresponds with GET /v1/auth/sign-in (the `SignIn` operationId).
 func (c *Client) SignIn(ctx context.Context, params *SignInParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSignInRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListContactMethods List your contact methods
+//
+// Corresponds with GET /v1/contact-methods (the `ListContactMethods` operationId).
+func (c *Client) ListContactMethods(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListContactMethodsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateContactMethodWithBody Add a contact method
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/contact-methods (the `CreateContactMethod` operationId).
+func (c *Client) CreateContactMethodWithBody(ctx context.Context, params *CreateContactMethodParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateContactMethodRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateContactMethod Add a contact method
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/contact-methods (the `CreateContactMethod` operationId).
+func (c *Client) CreateContactMethod(ctx context.Context, params *CreateContactMethodParams, body CreateContactMethodJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateContactMethodRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -2657,6 +2706,76 @@ func (c *Client) UpdateIntegration(ctx context.Context, id ID, body UpdateIntegr
 // Corresponds with POST /v1/integrations/{id}/key (the `RotateIntegrationKey` operationId).
 func (c *Client) RotateIntegrationKey(ctx context.Context, id ID, params *RotateIntegrationKeyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRotateIntegrationKeyRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListNotificationRules How you're paged, for each urgency
+//
+// Always lists both urgencies. If you haven't set your own steps for an urgency you get the default (`custom` is false), worked out from your working contact methods: pushes at once, everything else 2 minutes later, or everything at once when they have no push.
+//
+// Corresponds with GET /v1/notification-rules (the `ListNotificationRules` operationId).
+func (c *Client) ListNotificationRules(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListNotificationRulesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ResetNotificationRule Go back to the default for an urgency
+//
+// Corresponds with DELETE /v1/notification-rules/{urgency} (the `ResetNotificationRule` operationId).
+func (c *Client) ResetNotificationRule(ctx context.Context, urgency Urgency, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResetNotificationRuleRequest(c.Server, urgency)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetNotificationRuleWithBody Set how you're paged for an urgency
+//
+// Replaces all of the urgency's steps. A page starts every step whose delay has passed, counted from when you were paged, and acknowledging or resolving the incident cancels the steps still waiting. One step must have a delay of 0, so a page always reaches someone at once.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/notification-rules/{urgency} (the `SetNotificationRule` operationId).
+func (c *Client) SetNotificationRuleWithBody(ctx context.Context, urgency Urgency, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetNotificationRuleRequestWithBody(c.Server, urgency, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetNotificationRule Set how you're paged for an urgency
+//
+// Replaces all of the urgency's steps. A page starts every step whose delay has passed, counted from when you were paged, and acknowledging or resolving the incident cancels the steps still waiting. One step must have a delay of 0, so a page always reaches someone at once.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/notification-rules/{urgency} (the `SetNotificationRule` operationId).
+func (c *Client) SetNotificationRule(ctx context.Context, urgency Urgency, body SetNotificationRuleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetNotificationRuleRequest(c.Server, urgency, body)
 	if err != nil {
 		return nil, err
 	}
@@ -3474,130 +3593,11 @@ func (c *Client) UpdateUser(ctx context.Context, id ID, body UpdateUserJSONReque
 	return c.Client.Do(req)
 }
 
-// ListContactMethods List a user's contact methods
-//
-// Corresponds with GET /v1/users/{id}/contact-methods (the `ListContactMethods` operationId).
-func (c *Client) ListContactMethods(ctx context.Context, id ID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListContactMethodsRequest(c.Server, id)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// CreateContactMethodWithBody Add a contact method to a user
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /v1/users/{id}/contact-methods (the `CreateContactMethod` operationId).
-func (c *Client) CreateContactMethodWithBody(ctx context.Context, id ID, params *CreateContactMethodParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateContactMethodRequestWithBody(c.Server, id, params, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// CreateContactMethod Add a contact method to a user
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /v1/users/{id}/contact-methods (the `CreateContactMethod` operationId).
-func (c *Client) CreateContactMethod(ctx context.Context, id ID, params *CreateContactMethodParams, body CreateContactMethodJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateContactMethodRequest(c.Server, id, params, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 // ListUserMemberships List the teams a user belongs to
 //
 // Corresponds with GET /v1/users/{id}/memberships (the `ListUserMemberships` operationId).
 func (c *Client) ListUserMemberships(ctx context.Context, id ID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListUserMembershipsRequest(c.Server, id)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// ListNotificationRules How a person is paged, for each urgency
-//
-// Always lists both urgencies. A person who hasn't set their own steps for an urgency gets the default (`custom` is false), worked out from their working contact methods: pushes at once, everything else 2 minutes later, or everything at once when they have no push.
-//
-// Corresponds with GET /v1/users/{id}/notification-rules (the `ListNotificationRules` operationId).
-func (c *Client) ListNotificationRules(ctx context.Context, id ID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListNotificationRulesRequest(c.Server, id)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// ResetNotificationRule Go back to the default for an urgency
-//
-// Corresponds with DELETE /v1/users/{id}/notification-rules/{urgency} (the `ResetNotificationRule` operationId).
-func (c *Client) ResetNotificationRule(ctx context.Context, id ID, urgency Urgency, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewResetNotificationRuleRequest(c.Server, id, urgency)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// SetNotificationRuleWithBody Set how a person is paged for an urgency
-//
-// Replaces all of the urgency's steps. A page starts every step whose delay has passed, counted from when the person was paged, and acknowledging or resolving the incident cancels the steps still waiting. One step must have a delay of 0, so a page always reaches someone at once.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with PUT /v1/users/{id}/notification-rules/{urgency} (the `SetNotificationRule` operationId).
-func (c *Client) SetNotificationRuleWithBody(ctx context.Context, id ID, urgency Urgency, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSetNotificationRuleRequestWithBody(c.Server, id, urgency, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// SetNotificationRule Set how a person is paged for an urgency
-//
-// Replaces all of the urgency's steps. A page starts every step whose delay has passed, counted from when the person was paged, and acknowledging or resolving the incident cancels the steps still waiting. One step must have a delay of 0, so a page always reaches someone at once.
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with PUT /v1/users/{id}/notification-rules/{urgency} (the `SetNotificationRule` operationId).
-func (c *Client) SetNotificationRule(ctx context.Context, id ID, urgency Urgency, body SetNotificationRuleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSetNotificationRuleRequest(c.Server, id, urgency, body)
 	if err != nil {
 		return nil, err
 	}
@@ -4113,6 +4113,88 @@ func NewSignInRequest(server string, params *SignInParams) (*http.Request, error
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListContactMethodsRequest constructs an http.Request for the ListContactMethods method
+func NewListContactMethodsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/contact-methods")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateContactMethodRequest calls the generic CreateContactMethod builder with application/json body
+func NewCreateContactMethodRequest(server string, params *CreateContactMethodParams, body CreateContactMethodJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateContactMethodRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewCreateContactMethodRequestWithBody constructs an http.Request for the CreateContactMethod method, with any body, and a specified content type
+func NewCreateContactMethodRequestWithBody(server string, params *CreateContactMethodParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/contact-methods")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
 	}
 
 	return req, nil
@@ -4964,6 +5046,114 @@ func NewRotateIntegrationKeyRequest(server string, id ID, params *RotateIntegrat
 		}
 
 	}
+
+	return req, nil
+}
+
+// NewListNotificationRulesRequest constructs an http.Request for the ListNotificationRules method
+func NewListNotificationRulesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/notification-rules")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewResetNotificationRuleRequest constructs an http.Request for the ResetNotificationRule method
+func NewResetNotificationRuleRequest(server string, urgency Urgency) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "urgency", urgency, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/notification-rules/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetNotificationRuleRequest calls the generic SetNotificationRule builder with application/json body
+func NewSetNotificationRuleRequest(server string, urgency Urgency, body SetNotificationRuleJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetNotificationRuleRequestWithBody(server, urgency, "application/json", bodyReader)
+}
+
+// NewSetNotificationRuleRequestWithBody constructs an http.Request for the SetNotificationRule method, with any body, and a specified content type
+func NewSetNotificationRuleRequestWithBody(server string, urgency Urgency, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "urgency", urgency, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/notification-rules/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -6706,102 +6896,6 @@ func NewUpdateUserRequestWithBody(server string, id ID, contentType string, body
 	return req, nil
 }
 
-// NewListContactMethodsRequest constructs an http.Request for the ListContactMethods method
-func NewListContactMethodsRequest(server string, id ID) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/users/%s/contact-methods", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewCreateContactMethodRequest calls the generic CreateContactMethod builder with application/json body
-func NewCreateContactMethodRequest(server string, id ID, params *CreateContactMethodParams, body CreateContactMethodJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCreateContactMethodRequestWithBody(server, id, params, "application/json", bodyReader)
-}
-
-// NewCreateContactMethodRequestWithBody constructs an http.Request for the CreateContactMethod method, with any body, and a specified content type
-func NewCreateContactMethodRequestWithBody(server string, id ID, params *CreateContactMethodParams, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/users/%s/contact-methods", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	if params != nil {
-
-		if params.IdempotencyKey != nil {
-			var headerParam0 string
-
-			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-			if err != nil {
-				return nil, err
-			}
-
-			req.Header.Set("Idempotency-Key", headerParam0)
-		}
-
-	}
-
-	return req, nil
-}
-
 // NewListUserMembershipsRequest constructs an http.Request for the ListUserMemberships method
 func NewListUserMembershipsRequest(server string, id ID) (*http.Request, error) {
 	var err error
@@ -6832,135 +6926,6 @@ func NewListUserMembershipsRequest(server string, id ID) (*http.Request, error) 
 	if err != nil {
 		return nil, err
 	}
-
-	return req, nil
-}
-
-// NewListNotificationRulesRequest constructs an http.Request for the ListNotificationRules method
-func NewListNotificationRulesRequest(server string, id ID) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/users/%s/notification-rules", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewResetNotificationRuleRequest constructs an http.Request for the ResetNotificationRule method
-func NewResetNotificationRuleRequest(server string, id ID, urgency Urgency) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "urgency", urgency, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/users/%s/notification-rules/%s", pathParam0, pathParam1)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewSetNotificationRuleRequest calls the generic SetNotificationRule builder with application/json body
-func NewSetNotificationRuleRequest(server string, id ID, urgency Urgency, body SetNotificationRuleJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewSetNotificationRuleRequestWithBody(server, id, urgency, "application/json", bodyReader)
-}
-
-// NewSetNotificationRuleRequestWithBody constructs an http.Request for the SetNotificationRule method, with any body, and a specified content type
-func NewSetNotificationRuleRequestWithBody(server string, id ID, urgency Urgency, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "urgency", urgency, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/users/%s/notification-rules/%s", pathParam0, pathParam1)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -7183,6 +7148,27 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/auth/sign-in (the `SignIn` operationId).
 	SignInWithResponse(ctx context.Context, params *SignInParams, reqEditors ...RequestEditorFn) (*SignInResponse, error)
 
+	// ListContactMethodsWithResponse List your contact methods
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/contact-methods (the `ListContactMethods` operationId).
+	ListContactMethodsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListContactMethodsResponse, error)
+
+	// CreateContactMethodWithBodyWithResponse Add a contact method
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/contact-methods (the `CreateContactMethod` operationId).
+	CreateContactMethodWithBodyWithResponse(ctx context.Context, params *CreateContactMethodParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateContactMethodResponse, error)
+
+	// CreateContactMethodWithResponse Add a contact method
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/contact-methods (the `CreateContactMethod` operationId).
+	CreateContactMethodWithResponse(ctx context.Context, params *CreateContactMethodParams, body CreateContactMethodJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateContactMethodResponse, error)
+
 	// DeleteContactMethodWithResponse Delete a contact method
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -7337,6 +7323,40 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/integrations/{id}/key (the `RotateIntegrationKey` operationId).
 	RotateIntegrationKeyWithResponse(ctx context.Context, id ID, params *RotateIntegrationKeyParams, reqEditors ...RequestEditorFn) (*RotateIntegrationKeyResponse, error)
+
+	// ListNotificationRulesWithResponse How you're paged, for each urgency
+	//
+	// Always lists both urgencies. If you haven't set your own steps for an urgency you get the default (`custom` is false), worked out from your working contact methods: pushes at once, everything else 2 minutes later, or everything at once when they have no push.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/notification-rules (the `ListNotificationRules` operationId).
+	ListNotificationRulesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListNotificationRulesResponse, error)
+
+	// ResetNotificationRuleWithResponse Go back to the default for an urgency
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/notification-rules/{urgency} (the `ResetNotificationRule` operationId).
+	ResetNotificationRuleWithResponse(ctx context.Context, urgency Urgency, reqEditors ...RequestEditorFn) (*ResetNotificationRuleResponse, error)
+
+	// SetNotificationRuleWithBodyWithResponse Set how you're paged for an urgency
+	//
+	// Replaces all of the urgency's steps. A page starts every step whose delay has passed, counted from when you were paged, and acknowledging or resolving the incident cancels the steps still waiting. One step must have a delay of 0, so a page always reaches someone at once.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/notification-rules/{urgency} (the `SetNotificationRule` operationId).
+	SetNotificationRuleWithBodyWithResponse(ctx context.Context, urgency Urgency, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetNotificationRuleResponse, error)
+
+	// SetNotificationRuleWithResponse Set how you're paged for an urgency
+	//
+	// Replaces all of the urgency's steps. A page starts every step whose delay has passed, counted from when you were paged, and acknowledging or resolving the incident cancels the steps still waiting. One step must have a delay of 0, so a page always reaches someone at once.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/notification-rules/{urgency} (the `SetNotificationRule` operationId).
+	SetNotificationRuleWithResponse(ctx context.Context, urgency Urgency, body SetNotificationRuleJSONRequestBody, reqEditors ...RequestEditorFn) (*SetNotificationRuleResponse, error)
 
 	// ListOnCallWithResponse Find who is on call across schedules
 	//
@@ -7701,67 +7721,12 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /v1/users/{id} (the `UpdateUser` operationId).
 	UpdateUserWithResponse(ctx context.Context, id ID, body UpdateUserJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateUserResponse, error)
 
-	// ListContactMethodsWithResponse List a user's contact methods
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with GET /v1/users/{id}/contact-methods (the `ListContactMethods` operationId).
-	ListContactMethodsWithResponse(ctx context.Context, id ID, reqEditors ...RequestEditorFn) (*ListContactMethodsResponse, error)
-
-	// CreateContactMethodWithBodyWithResponse Add a contact method to a user
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /v1/users/{id}/contact-methods (the `CreateContactMethod` operationId).
-	CreateContactMethodWithBodyWithResponse(ctx context.Context, id ID, params *CreateContactMethodParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateContactMethodResponse, error)
-
-	// CreateContactMethodWithResponse Add a contact method to a user
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /v1/users/{id}/contact-methods (the `CreateContactMethod` operationId).
-	CreateContactMethodWithResponse(ctx context.Context, id ID, params *CreateContactMethodParams, body CreateContactMethodJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateContactMethodResponse, error)
-
 	// ListUserMembershipsWithResponse List the teams a user belongs to
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/users/{id}/memberships (the `ListUserMemberships` operationId).
 	ListUserMembershipsWithResponse(ctx context.Context, id ID, reqEditors ...RequestEditorFn) (*ListUserMembershipsResponse, error)
-
-	// ListNotificationRulesWithResponse How a person is paged, for each urgency
-	//
-	// Always lists both urgencies. A person who hasn't set their own steps for an urgency gets the default (`custom` is false), worked out from their working contact methods: pushes at once, everything else 2 minutes later, or everything at once when they have no push.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with GET /v1/users/{id}/notification-rules (the `ListNotificationRules` operationId).
-	ListNotificationRulesWithResponse(ctx context.Context, id ID, reqEditors ...RequestEditorFn) (*ListNotificationRulesResponse, error)
-
-	// ResetNotificationRuleWithResponse Go back to the default for an urgency
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with DELETE /v1/users/{id}/notification-rules/{urgency} (the `ResetNotificationRule` operationId).
-	ResetNotificationRuleWithResponse(ctx context.Context, id ID, urgency Urgency, reqEditors ...RequestEditorFn) (*ResetNotificationRuleResponse, error)
-
-	// SetNotificationRuleWithBodyWithResponse Set how a person is paged for an urgency
-	//
-	// Replaces all of the urgency's steps. A page starts every step whose delay has passed, counted from when the person was paged, and acknowledging or resolving the incident cancels the steps still waiting. One step must have a delay of 0, so a page always reaches someone at once.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with PUT /v1/users/{id}/notification-rules/{urgency} (the `SetNotificationRule` operationId).
-	SetNotificationRuleWithBodyWithResponse(ctx context.Context, id ID, urgency Urgency, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetNotificationRuleResponse, error)
-
-	// SetNotificationRuleWithResponse Set how a person is paged for an urgency
-	//
-	// Replaces all of the urgency's steps. A page starts every step whose delay has passed, counted from when the person was paged, and acknowledging or resolving the incident cancels the steps still waiting. One step must have a delay of 0, so a page always reaches someone at once.
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with PUT /v1/users/{id}/notification-rules/{urgency} (the `SetNotificationRule` operationId).
-	SetNotificationRuleWithResponse(ctx context.Context, id ID, urgency Urgency, body SetNotificationRuleJSONRequestBody, reqEditors ...RequestEditorFn) (*SetNotificationRuleResponse, error)
 
 	// CreatePasswordLinkWithResponse Create a link to set a user's password
 	//
@@ -8251,6 +8216,109 @@ func (r SignInResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SignInResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListContactMethodsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ContactMethodList
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListContactMethodsResponse) GetJSON200() *ContactMethodList {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r ListContactMethodsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListContactMethodsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListContactMethodsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListContactMethodsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateContactMethodResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ContactMethod
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Problem
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Problem
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Problem
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateContactMethodResponse) GetJSON201() *ContactMethod {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r CreateContactMethodResponse) GetApplicationproblemJSON400() *Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r CreateContactMethodResponse) GetApplicationproblemJSON409() *Problem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r CreateContactMethodResponse) GetApplicationproblemJSON422() *Problem {
+	return r.ApplicationproblemJSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateContactMethodResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateContactMethodResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateContactMethodResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateContactMethodResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -9130,6 +9198,129 @@ func (r RotateIntegrationKeyResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RotateIntegrationKeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListNotificationRulesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *NotificationRuleList
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListNotificationRulesResponse) GetJSON200() *NotificationRuleList {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r ListNotificationRulesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListNotificationRulesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListNotificationRulesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListNotificationRulesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ResetNotificationRuleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r ResetNotificationRuleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ResetNotificationRuleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ResetNotificationRuleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ResetNotificationRuleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetNotificationRuleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *NotificationRule
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetNotificationRuleResponse) GetJSON200() *NotificationRule {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SetNotificationRuleResponse) GetApplicationproblemJSON400() *Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetBody returns the raw response body bytes
+func (r SetNotificationRuleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetNotificationRuleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetNotificationRuleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetNotificationRuleResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -10983,123 +11174,6 @@ func (r UpdateUserResponse) ContentType() string {
 	return ""
 }
 
-type ListContactMethodsResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *ContactMethodList
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Problem
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListContactMethodsResponse) GetJSON200() *ContactMethodList {
-	return r.JSON200
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r ListContactMethodsResponse) GetApplicationproblemJSON404() *Problem {
-	return r.ApplicationproblemJSON404
-}
-
-// GetBody returns the raw response body bytes
-func (r ListContactMethodsResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r ListContactMethodsResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListContactMethodsResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListContactMethodsResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type CreateContactMethodResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON201 the response for an HTTP 201 `application/json` response
-	JSON201 *ContactMethod
-	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationproblemJSON400 *Problem
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Problem
-	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
-	ApplicationproblemJSON409 *Problem
-	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
-	ApplicationproblemJSON422 *Problem
-}
-
-// GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r CreateContactMethodResponse) GetJSON201() *ContactMethod {
-	return r.JSON201
-}
-
-// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r CreateContactMethodResponse) GetApplicationproblemJSON400() *Problem {
-	return r.ApplicationproblemJSON400
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r CreateContactMethodResponse) GetApplicationproblemJSON404() *Problem {
-	return r.ApplicationproblemJSON404
-}
-
-// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
-func (r CreateContactMethodResponse) GetApplicationproblemJSON409() *Problem {
-	return r.ApplicationproblemJSON409
-}
-
-// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
-func (r CreateContactMethodResponse) GetApplicationproblemJSON422() *Problem {
-	return r.ApplicationproblemJSON422
-}
-
-// GetBody returns the raw response body bytes
-func (r CreateContactMethodResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r CreateContactMethodResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r CreateContactMethodResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r CreateContactMethodResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
 type ListUserMembershipsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -11142,150 +11216,6 @@ func (r ListUserMembershipsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListUserMembershipsResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type ListNotificationRulesResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *NotificationRuleList
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Problem
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListNotificationRulesResponse) GetJSON200() *NotificationRuleList {
-	return r.JSON200
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r ListNotificationRulesResponse) GetApplicationproblemJSON404() *Problem {
-	return r.ApplicationproblemJSON404
-}
-
-// GetBody returns the raw response body bytes
-func (r ListNotificationRulesResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r ListNotificationRulesResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListNotificationRulesResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListNotificationRulesResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type ResetNotificationRuleResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Problem
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r ResetNotificationRuleResponse) GetApplicationproblemJSON404() *Problem {
-	return r.ApplicationproblemJSON404
-}
-
-// GetBody returns the raw response body bytes
-func (r ResetNotificationRuleResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r ResetNotificationRuleResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ResetNotificationRuleResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ResetNotificationRuleResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type SetNotificationRuleResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *NotificationRule
-	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationproblemJSON400 *Problem
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Problem
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r SetNotificationRuleResponse) GetJSON200() *NotificationRule {
-	return r.JSON200
-}
-
-// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r SetNotificationRuleResponse) GetApplicationproblemJSON400() *Problem {
-	return r.ApplicationproblemJSON400
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r SetNotificationRuleResponse) GetApplicationproblemJSON404() *Problem {
-	return r.ApplicationproblemJSON404
-}
-
-// GetBody returns the raw response body bytes
-func (r SetNotificationRuleResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r SetNotificationRuleResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r SetNotificationRuleResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r SetNotificationRuleResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -11573,6 +11503,45 @@ func (c *ClientWithResponses) SignInWithResponse(ctx context.Context, params *Si
 	return ParseSignInResponse(rsp)
 }
 
+// ListContactMethodsWithResponse List your contact methods
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/contact-methods (the `ListContactMethods` operationId).
+func (c *ClientWithResponses) ListContactMethodsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListContactMethodsResponse, error) {
+	rsp, err := c.ListContactMethods(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListContactMethodsResponse(rsp)
+}
+
+// CreateContactMethodWithBodyWithResponse Add a contact method
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/contact-methods (the `CreateContactMethod` operationId).
+func (c *ClientWithResponses) CreateContactMethodWithBodyWithResponse(ctx context.Context, params *CreateContactMethodParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateContactMethodResponse, error) {
+	rsp, err := c.CreateContactMethodWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateContactMethodResponse(rsp)
+}
+
+// CreateContactMethodWithResponse Add a contact method
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/contact-methods (the `CreateContactMethod` operationId).
+func (c *ClientWithResponses) CreateContactMethodWithResponse(ctx context.Context, params *CreateContactMethodParams, body CreateContactMethodJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateContactMethodResponse, error) {
+	rsp, err := c.CreateContactMethod(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateContactMethodResponse(rsp)
+}
+
 // DeleteContactMethodWithResponse Delete a contact method
 //
 // Returns a wrapper object for the known response body format(s).
@@ -11852,6 +11821,64 @@ func (c *ClientWithResponses) RotateIntegrationKeyWithResponse(ctx context.Conte
 		return nil, err
 	}
 	return ParseRotateIntegrationKeyResponse(rsp)
+}
+
+// ListNotificationRulesWithResponse How you're paged, for each urgency
+//
+// Always lists both urgencies. If you haven't set your own steps for an urgency you get the default (`custom` is false), worked out from your working contact methods: pushes at once, everything else 2 minutes later, or everything at once when they have no push.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/notification-rules (the `ListNotificationRules` operationId).
+func (c *ClientWithResponses) ListNotificationRulesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListNotificationRulesResponse, error) {
+	rsp, err := c.ListNotificationRules(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListNotificationRulesResponse(rsp)
+}
+
+// ResetNotificationRuleWithResponse Go back to the default for an urgency
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/notification-rules/{urgency} (the `ResetNotificationRule` operationId).
+func (c *ClientWithResponses) ResetNotificationRuleWithResponse(ctx context.Context, urgency Urgency, reqEditors ...RequestEditorFn) (*ResetNotificationRuleResponse, error) {
+	rsp, err := c.ResetNotificationRule(ctx, urgency, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseResetNotificationRuleResponse(rsp)
+}
+
+// SetNotificationRuleWithBodyWithResponse Set how you're paged for an urgency
+//
+// Replaces all of the urgency's steps. A page starts every step whose delay has passed, counted from when you were paged, and acknowledging or resolving the incident cancels the steps still waiting. One step must have a delay of 0, so a page always reaches someone at once.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/notification-rules/{urgency} (the `SetNotificationRule` operationId).
+func (c *ClientWithResponses) SetNotificationRuleWithBodyWithResponse(ctx context.Context, urgency Urgency, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetNotificationRuleResponse, error) {
+	rsp, err := c.SetNotificationRuleWithBody(ctx, urgency, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetNotificationRuleResponse(rsp)
+}
+
+// SetNotificationRuleWithResponse Set how you're paged for an urgency
+//
+// Replaces all of the urgency's steps. A page starts every step whose delay has passed, counted from when you were paged, and acknowledging or resolving the incident cancels the steps still waiting. One step must have a delay of 0, so a page always reaches someone at once.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/notification-rules/{urgency} (the `SetNotificationRule` operationId).
+func (c *ClientWithResponses) SetNotificationRuleWithResponse(ctx context.Context, urgency Urgency, body SetNotificationRuleJSONRequestBody, reqEditors ...RequestEditorFn) (*SetNotificationRuleResponse, error) {
+	rsp, err := c.SetNotificationRule(ctx, urgency, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetNotificationRuleResponse(rsp)
 }
 
 // ListOnCallWithResponse Find who is on call across schedules
@@ -12511,45 +12538,6 @@ func (c *ClientWithResponses) UpdateUserWithResponse(ctx context.Context, id ID,
 	return ParseUpdateUserResponse(rsp)
 }
 
-// ListContactMethodsWithResponse List a user's contact methods
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with GET /v1/users/{id}/contact-methods (the `ListContactMethods` operationId).
-func (c *ClientWithResponses) ListContactMethodsWithResponse(ctx context.Context, id ID, reqEditors ...RequestEditorFn) (*ListContactMethodsResponse, error) {
-	rsp, err := c.ListContactMethods(ctx, id, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListContactMethodsResponse(rsp)
-}
-
-// CreateContactMethodWithBodyWithResponse Add a contact method to a user
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /v1/users/{id}/contact-methods (the `CreateContactMethod` operationId).
-func (c *ClientWithResponses) CreateContactMethodWithBodyWithResponse(ctx context.Context, id ID, params *CreateContactMethodParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateContactMethodResponse, error) {
-	rsp, err := c.CreateContactMethodWithBody(ctx, id, params, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateContactMethodResponse(rsp)
-}
-
-// CreateContactMethodWithResponse Add a contact method to a user
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /v1/users/{id}/contact-methods (the `CreateContactMethod` operationId).
-func (c *ClientWithResponses) CreateContactMethodWithResponse(ctx context.Context, id ID, params *CreateContactMethodParams, body CreateContactMethodJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateContactMethodResponse, error) {
-	rsp, err := c.CreateContactMethod(ctx, id, params, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateContactMethodResponse(rsp)
-}
-
 // ListUserMembershipsWithResponse List the teams a user belongs to
 //
 // Returns a wrapper object for the known response body format(s).
@@ -12561,64 +12549,6 @@ func (c *ClientWithResponses) ListUserMembershipsWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseListUserMembershipsResponse(rsp)
-}
-
-// ListNotificationRulesWithResponse How a person is paged, for each urgency
-//
-// Always lists both urgencies. A person who hasn't set their own steps for an urgency gets the default (`custom` is false), worked out from their working contact methods: pushes at once, everything else 2 minutes later, or everything at once when they have no push.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with GET /v1/users/{id}/notification-rules (the `ListNotificationRules` operationId).
-func (c *ClientWithResponses) ListNotificationRulesWithResponse(ctx context.Context, id ID, reqEditors ...RequestEditorFn) (*ListNotificationRulesResponse, error) {
-	rsp, err := c.ListNotificationRules(ctx, id, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListNotificationRulesResponse(rsp)
-}
-
-// ResetNotificationRuleWithResponse Go back to the default for an urgency
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with DELETE /v1/users/{id}/notification-rules/{urgency} (the `ResetNotificationRule` operationId).
-func (c *ClientWithResponses) ResetNotificationRuleWithResponse(ctx context.Context, id ID, urgency Urgency, reqEditors ...RequestEditorFn) (*ResetNotificationRuleResponse, error) {
-	rsp, err := c.ResetNotificationRule(ctx, id, urgency, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseResetNotificationRuleResponse(rsp)
-}
-
-// SetNotificationRuleWithBodyWithResponse Set how a person is paged for an urgency
-//
-// Replaces all of the urgency's steps. A page starts every step whose delay has passed, counted from when the person was paged, and acknowledging or resolving the incident cancels the steps still waiting. One step must have a delay of 0, so a page always reaches someone at once.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with PUT /v1/users/{id}/notification-rules/{urgency} (the `SetNotificationRule` operationId).
-func (c *ClientWithResponses) SetNotificationRuleWithBodyWithResponse(ctx context.Context, id ID, urgency Urgency, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetNotificationRuleResponse, error) {
-	rsp, err := c.SetNotificationRuleWithBody(ctx, id, urgency, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseSetNotificationRuleResponse(rsp)
-}
-
-// SetNotificationRuleWithResponse Set how a person is paged for an urgency
-//
-// Replaces all of the urgency's steps. A page starts every step whose delay has passed, counted from when the person was paged, and acknowledging or resolving the incident cancels the steps still waiting. One step must have a delay of 0, so a page always reaches someone at once.
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with PUT /v1/users/{id}/notification-rules/{urgency} (the `SetNotificationRule` operationId).
-func (c *ClientWithResponses) SetNotificationRuleWithResponse(ctx context.Context, id ID, urgency Urgency, body SetNotificationRuleJSONRequestBody, reqEditors ...RequestEditorFn) (*SetNotificationRuleResponse, error) {
-	rsp, err := c.SetNotificationRule(ctx, id, urgency, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseSetNotificationRuleResponse(rsp)
 }
 
 // CreatePasswordLinkWithResponse Create a link to set a user's password
@@ -13016,6 +12946,79 @@ func ParseSignInResponse(rsp *http.Response) (*SignInResponse, error) {
 			headers.SetCookie = &value
 		}
 		response.Headers302 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListContactMethodsResponse parses an HTTP response from a ListContactMethodsWithResponse call
+func ParseListContactMethodsResponse(rsp *http.Response) (*ListContactMethodsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListContactMethodsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ContactMethodList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateContactMethodResponse parses an HTTP response from a CreateContactMethodWithResponse call
+func ParseCreateContactMethodResponse(rsp *http.Response) (*CreateContactMethodResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateContactMethodResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ContactMethod
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
 	}
 
 	return response, nil
@@ -13648,6 +13651,81 @@ func ParseRotateIntegrationKeyResponse(rsp *http.Response) (*RotateIntegrationKe
 			return nil, err
 		}
 		response.ApplicationproblemJSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListNotificationRulesResponse parses an HTTP response from a ListNotificationRulesWithResponse call
+func ParseListNotificationRulesResponse(rsp *http.Response) (*ListNotificationRulesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListNotificationRulesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest NotificationRuleList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseResetNotificationRuleResponse parses an HTTP response from a ResetNotificationRuleWithResponse call
+func ParseResetNotificationRuleResponse(rsp *http.Response) (*ResetNotificationRuleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ResetNotificationRuleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseSetNotificationRuleResponse parses an HTTP response from a SetNotificationRuleWithResponse call
+func ParseSetNotificationRuleResponse(rsp *http.Response) (*SetNotificationRuleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetNotificationRuleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest NotificationRule
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
 
 	}
 
@@ -14976,93 +15054,6 @@ func ParseUpdateUserResponse(rsp *http.Response) (*UpdateUserResponse, error) {
 	return response, nil
 }
 
-// ParseListContactMethodsResponse parses an HTTP response from a ListContactMethodsWithResponse call
-func ParseListContactMethodsResponse(rsp *http.Response) (*ListContactMethodsResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListContactMethodsResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ContactMethodList
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseCreateContactMethodResponse parses an HTTP response from a CreateContactMethodWithResponse call
-func ParseCreateContactMethodResponse(rsp *http.Response) (*CreateContactMethodResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &CreateContactMethodResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest ContactMethod
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON422 = &dest
-
-	}
-
-	return response, nil
-}
-
 // ParseListUserMembershipsResponse parses an HTTP response from a ListUserMembershipsWithResponse call
 func ParseListUserMembershipsResponse(rsp *http.Response) (*ListUserMembershipsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -15083,108 +15074,6 @@ func ParseListUserMembershipsResponse(rsp *http.Response) (*ListUserMembershipsR
 			return nil, err
 		}
 		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseListNotificationRulesResponse parses an HTTP response from a ListNotificationRulesWithResponse call
-func ParseListNotificationRulesResponse(rsp *http.Response) (*ListNotificationRulesResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListNotificationRulesResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest NotificationRuleList
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseResetNotificationRuleResponse parses an HTTP response from a ResetNotificationRuleWithResponse call
-func ParseResetNotificationRuleResponse(rsp *http.Response) (*ResetNotificationRuleResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ResetNotificationRuleResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case rsp.StatusCode == 204:
-		break // No content-type
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseSetNotificationRuleResponse parses an HTTP response from a SetNotificationRuleWithResponse call
-func ParseSetNotificationRuleResponse(rsp *http.Response) (*SetNotificationRuleResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &SetNotificationRuleResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest NotificationRule
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest Problem

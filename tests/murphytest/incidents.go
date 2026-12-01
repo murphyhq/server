@@ -355,7 +355,7 @@ func (u *User) WaitForDisabledPhone() client.ContactMethod {
 	u.m.t.Helper()
 	var disabled client.ContactMethod
 	require.EventuallyWithT(u.m.t, func(c *assert.CollectT) {
-		methods, err := u.m.API.ListContactMethodsWithResponse(u.m.t.Context(), u.ID)
+		methods, err := u.Own().ListContactMethodsWithResponse(u.m.t.Context())
 		if !assert.NoError(c, err) || !assert.Equal(c, http.StatusOK, methods.StatusCode()) {
 			return
 		}

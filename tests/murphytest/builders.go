@@ -5,6 +5,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/murphyhq/server/client"
 )
 
@@ -50,7 +52,7 @@ func (m *Murphy) Member(email string) *Member {
 	api := m.ClientWith(m.SessionAs(email))
 	session, err := api.GetSessionWithResponse(m.t.Context())
 	m.ok(session, err, "read who signed in")
-	return &Member{User: &User{ID: session.JSON200.User.Id, Name: session.JSON200.User.Name, Email: email, m: m}, API: api}
+	return &Member{User: &User{ID: session.JSON200.User.Id, Name: session.JSON200.User.Name, Email: email, api: api, m: m}, API: api}
 }
 
 type User struct {
@@ -59,6 +61,7 @@ type User struct {
 	Email    string
 	webhooks []*Webhook
 	phones   []*Phone
+	api      *client.ClientWithResponses
 	m        *Murphy
 }
 
@@ -120,7 +123,7 @@ func (m *Murphy) User(options ...UserOption) *User {
 		user.webhooks = append(user.webhooks, hook)
 	}
 	for _, method := range spec.methods {
-		added, err := m.API.CreateContactMethodWithResponse(m.t.Context(), user.ID, nil, method)
+		added, err := user.Own().CreateContactMethodWithResponse(m.t.Context(), nil, method)
 		m.created(added, err, "add a contact method")
 		for _, hook := range user.webhooks {
 			if hook.Address == method.Address {
@@ -130,7 +133,7 @@ func (m *Murphy) User(options ...UserOption) *User {
 	}
 	for _, token := range spec.phones {
 		ios := client.Ios
-		added, err := m.API.CreateContactMethodWithResponse(m.t.Context(), user.ID, nil, client.ContactMethodInput{Type: client.Push, Address: token, Platform: &ios})
+		added, err := user.Own().CreateContactMethodWithResponse(m.t.Context(), nil, client.ContactMethodInput{Type: client.Push, Address: token, Platform: &ios})
 		m.created(added, err, "add a phone")
 		user.phones = append(user.phones, &Phone{Token: added.JSON201.Address, receiver: m.Receiver()})
 	}
@@ -140,12 +143,25 @@ func (m *Murphy) User(options ...UserOption) *User {
 	return user
 }
 
+func (u *User) Own() *client.ClientWithResponses {
+	u.m.t.Helper()
+	if u.api != nil {
+		return u.api
+	}
+	password := "a password for " + u.Email
+	require.Equal(u.m.t, http.StatusNoContent, u.m.SetPasswordThrough(u.m.PasswordLinkFor(u), password), "set a password for "+u.Email)
+	signedIn, err := u.m.Anonymous().CreateSessionWithResponse(u.m.t.Context(), client.SessionInput{Email: &u.Email, Password: &password})
+	u.m.created(signedIn, err, "sign in as "+u.Email)
+	u.api = u.m.ClientWith(signedIn.JSON201.Token)
+	return u.api
+}
+
 func (u *User) removeContactMethods() {
 	u.m.t.Helper()
-	methods, err := u.m.API.ListContactMethodsWithResponse(u.m.t.Context(), u.ID)
+	methods, err := u.Own().ListContactMethodsWithResponse(u.m.t.Context())
 	u.m.ok(methods, err, "list contact methods")
 	for _, method := range methods.JSON200.Items {
-		removed, err := u.m.API.DeleteContactMethodWithResponse(u.m.t.Context(), method.Id)
+		removed, err := u.Own().DeleteContactMethodWithResponse(u.m.t.Context(), method.Id)
 		u.m.expect(removed, err, http.StatusNoContent, "remove a contact method")
 	}
 }
@@ -157,14 +173,14 @@ func (u *User) reachAtOnce() {
 		steps = append(steps, client.NotificationStep{ContactMethod: client.Reference{Id: method.Id}})
 	}
 	for _, urgency := range []client.Urgency{client.High, client.Low} {
-		set, err := u.m.API.SetNotificationRuleWithResponse(u.m.t.Context(), u.ID, urgency, client.NotificationRuleInput{Steps: steps})
+		set, err := u.Own().SetNotificationRuleWithResponse(u.m.t.Context(), urgency, client.NotificationRuleInput{Steps: steps})
 		u.m.ok(set, err, "reach someone on every contact method at once")
 	}
 }
 
 func (u *User) ContactMethods() []client.ContactMethod {
 	u.m.t.Helper()
-	methods, err := u.m.API.ListContactMethodsWithResponse(u.m.t.Context(), u.ID)
+	methods, err := u.Own().ListContactMethodsWithResponse(u.m.t.Context())
 	u.m.ok(methods, err, "list contact methods")
 	return methods.JSON200.Items
 }

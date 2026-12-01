@@ -75,7 +75,7 @@ func (s *Server) ListContactMethods(ctx context.Context, request ListContactMeth
 	defer span.End(&err)
 
 	n := newNames()
-	user, methods, err := s.people.ListContactMethods(ctx, request.Id)
+	user, methods, err := s.people.ListContactMethods(ctx, sessionFrom(ctx).session.GetUserId())
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +92,7 @@ func (s *Server) CreateContactMethod(ctx context.Context, request CreateContactM
 	defer span.End(&err)
 
 	method, err := s.people.CreateContactMethod(ctx, &murphy.ContactMethod{
-		UserId:       request.Id,
+		UserId:       sessionFrom(ctx).session.GetUserId(),
 		Type:         murphy.ContactMethodTypeFromText(string(request.Body.Type)),
 		Address:      request.Body.Address,
 		PushPlatform: murphy.PushPlatformFromText(string(*murphy.Or(request.Body.Platform, new(PushPlatform)))),
@@ -192,7 +192,7 @@ func (s *Server) ListNotificationRules(ctx context.Context, request ListNotifica
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	rules, err := s.people.NotificationRules(ctx, request.Id)
+	rules, err := s.people.NotificationRules(ctx, sessionFrom(ctx).session.GetUserId())
 	if err != nil {
 		return nil, err
 	}
@@ -207,7 +207,7 @@ func (s *Server) SetNotificationRule(ctx context.Context, request SetNotificatio
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	in := &murphy.NotificationRule{UserId: request.Id, Urgency: murphy.UrgencyFromText(string(request.Urgency))}
+	in := &murphy.NotificationRule{UserId: sessionFrom(ctx).session.GetUserId(), Urgency: murphy.UrgencyFromText(string(request.Urgency))}
 	for _, step := range request.Body.Steps {
 		in.Steps = append(in.Steps, &murphy.NotificationStep{ContactMethodId: step.ContactMethod.Id, Delay: durationpb.New(time.Duration(step.DelaySeconds) * time.Second)})
 	}
@@ -222,7 +222,7 @@ func (s *Server) ResetNotificationRule(ctx context.Context, request ResetNotific
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	if err := s.people.ResetNotificationRule(ctx, request.Id, murphy.UrgencyFromText(string(request.Urgency))); err != nil {
+	if err := s.people.ResetNotificationRule(ctx, sessionFrom(ctx).session.GetUserId(), murphy.UrgencyFromText(string(request.Urgency))); err != nil {
 		return nil, err
 	}
 	return ResetNotificationRule204Response{}, nil

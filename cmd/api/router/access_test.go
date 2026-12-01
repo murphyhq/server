@@ -307,12 +307,21 @@ func TestYourOwnContactMethodsAreYours(t *testing.T) {
 	assert.NoError(t, err)
 }
 
-func TestNobodyChangesSomeoneElsesContactMethods(t *testing.T) {
+func TestSomeoneElsesContactMethodIsNotFound(t *testing.T) {
 	i := newInstall(t)
 
 	err := i.access.allows(t.Context(), i.access.caller(t.Context(), "bo"), "contact-methods:own", []string{"cy-webhook"})
 
-	assert.ErrorIs(t, err, murphy.ErrForbidden)
+	assert.ErrorIs(t, err, murphy.ErrNotFound)
+}
+
+func TestNotEvenAnAdminReachesSomeoneElsesContactMethod(t *testing.T) {
+	i := newInstall(t)
+	admin := call{role: murphy.UserRole_USER_ROLE_ADMIN, userID: "ana", signed: true}
+
+	got := i.send(t, admin.to(http.MethodDelete, "/v1/contact-methods/{id}", "/v1/contact-methods/cy-webhook"))
+
+	assert.Equal(t, http.StatusNotFound, got)
 }
 
 func TestAMissingContactMethodIsNotFound(t *testing.T) {

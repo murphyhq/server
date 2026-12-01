@@ -47,13 +47,14 @@ type rule struct {
 	check     func(a *access, ctx context.Context, c caller, id string) error
 	owner     func(a *access, ctx context.Context, id string) ([]string, error)
 	covers    bool
+	personal  bool
 }
 
 var rules = map[string]rule{
 	"sessions:own":        {anyone: true},
 	"install:manage":      {adminOnly: true},
 	"users:self":          {check: (*access).isSelf},
-	"contact-methods:own": {check: (*access).ownsContactMethod},
+	"contact-methods:own": {check: (*access).ownsContactMethod, personal: true},
 	"incidents:respond":   {check: (*access).respondsTo},
 	"teams:manage":        {owner: (*access).theTeam},
 	"policies:manage":     {owner: (*access).teamOfPolicy},
@@ -94,7 +95,7 @@ func requireAccess(a *access) MiddlewareFunc {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			current := sessionFrom(r.Context())
 			grants := a.grants[r.Pattern]
-			if current == nil || len(grants) == 0 || current.role == murphy.UserRole_USER_ROLE_ADMIN {
+			if current == nil || len(grants) == 0 || (current.role == murphy.UserRole_USER_ROLE_ADMIN && !personal(grants)) {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -156,7 +157,19 @@ func (a *access) ownsContactMethod(ctx context.Context, c caller, id string) err
 	if err != nil {
 		return err
 	}
-	return a.isSelf(ctx, c, method.GetUserId())
+	if method.GetUserId() != c.id {
+		return &murphy.NotFoundError{Entity: "contact method"}
+	}
+	return nil
+}
+
+func personal(grants []grant) bool {
+	for _, g := range grants {
+		if rules[g.scope].personal {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *access) respondsTo(ctx context.Context, c caller, id string) error {
