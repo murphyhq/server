@@ -108,7 +108,7 @@ func (s *Server) GetContactMethod(ctx context.Context, request GetContactMethodR
 	defer span.End(&err)
 
 	n := newNames()
-	method, err := s.people.GetContactMethod(ctx, request.Id)
+	method, err := s.people.GetContactMethod(ctx, sessionFrom(ctx).session.GetUserId(), request.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -121,6 +121,7 @@ func (s *Server) UpdateContactMethod(ctx context.Context, request UpdateContactM
 
 	method, err := s.people.UpdateContactMethod(ctx, &murphy.ContactMethod{
 		Id:           request.Id,
+		UserId:       sessionFrom(ctx).session.GetUserId(),
 		Type:         murphy.ContactMethodTypeFromText(string(request.Body.Type)),
 		Address:      request.Body.Address,
 		PushPlatform: murphy.PushPlatformFromText(string(*murphy.Or(request.Body.Platform, new(PushPlatform)))),
@@ -135,7 +136,7 @@ func (s *Server) DeleteContactMethod(ctx context.Context, request DeleteContactM
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	if err := s.people.DeleteContactMethod(ctx, request.Id); err != nil {
+	if err := s.people.DeleteContactMethod(ctx, sessionFrom(ctx).session.GetUserId(), request.Id); err != nil {
 		return nil, err
 	}
 	return DeleteContactMethod204Response{}, nil

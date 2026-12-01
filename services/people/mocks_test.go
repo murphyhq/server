@@ -2161,16 +2161,16 @@ func (_c *MockRepository_CreateUser_Call) RunAndReturn(run func(ctx context.Cont
 }
 
 // DeleteContactMethod provides a mock function for the type MockRepository
-func (_mock *MockRepository) DeleteContactMethod(ctx context.Context, id string) error {
-	ret := _mock.Called(ctx, id)
+func (_mock *MockRepository) DeleteContactMethod(ctx context.Context, userID string, id string) error {
+	ret := _mock.Called(ctx, userID, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for DeleteContactMethod")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
-		r0 = returnFunc(ctx, id)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
+		r0 = returnFunc(ctx, userID, id)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -2184,12 +2184,13 @@ type MockRepository_DeleteContactMethod_Call struct {
 
 // DeleteContactMethod is a helper method to define mock.On call
 //   - ctx context.Context
+//   - userID string
 //   - id string
-func (_e *MockRepository_Expecter) DeleteContactMethod(ctx any, id any) *MockRepository_DeleteContactMethod_Call {
-	return &MockRepository_DeleteContactMethod_Call{Call: _e.mock.On("DeleteContactMethod", ctx, id)}
+func (_e *MockRepository_Expecter) DeleteContactMethod(ctx any, userID any, id any) *MockRepository_DeleteContactMethod_Call {
+	return &MockRepository_DeleteContactMethod_Call{Call: _e.mock.On("DeleteContactMethod", ctx, userID, id)}
 }
 
-func (_c *MockRepository_DeleteContactMethod_Call) Run(run func(ctx context.Context, id string)) *MockRepository_DeleteContactMethod_Call {
+func (_c *MockRepository_DeleteContactMethod_Call) Run(run func(ctx context.Context, userID string, id string)) *MockRepository_DeleteContactMethod_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -2199,9 +2200,14 @@ func (_c *MockRepository_DeleteContactMethod_Call) Run(run func(ctx context.Cont
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
@@ -2212,7 +2218,7 @@ func (_c *MockRepository_DeleteContactMethod_Call) Return(err error) *MockReposi
 	return _c
 }
 
-func (_c *MockRepository_DeleteContactMethod_Call) RunAndReturn(run func(ctx context.Context, id string) error) *MockRepository_DeleteContactMethod_Call {
+func (_c *MockRepository_DeleteContactMethod_Call) RunAndReturn(run func(ctx context.Context, userID string, id string) error) *MockRepository_DeleteContactMethod_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2515,8 +2521,8 @@ func (_c *MockRepository_DisableContactMethod_Call) RunAndReturn(run func(ctx co
 }
 
 // GetContactMethod provides a mock function for the type MockRepository
-func (_mock *MockRepository) GetContactMethod(ctx context.Context, id string) (*murphy.ContactMethod, error) {
-	ret := _mock.Called(ctx, id)
+func (_mock *MockRepository) GetContactMethod(ctx context.Context, userID string, id string) (*murphy.ContactMethod, error) {
+	ret := _mock.Called(ctx, userID, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetContactMethod")
@@ -2524,18 +2530,18 @@ func (_mock *MockRepository) GetContactMethod(ctx context.Context, id string) (*
 
 	var r0 *murphy.ContactMethod
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*murphy.ContactMethod, error)); ok {
-		return returnFunc(ctx, id)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (*murphy.ContactMethod, error)); ok {
+		return returnFunc(ctx, userID, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *murphy.ContactMethod); ok {
-		r0 = returnFunc(ctx, id)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) *murphy.ContactMethod); ok {
+		r0 = returnFunc(ctx, userID, id)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*murphy.ContactMethod)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
-		r1 = returnFunc(ctx, id)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
+		r1 = returnFunc(ctx, userID, id)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -2549,12 +2555,13 @@ type MockRepository_GetContactMethod_Call struct {
 
 // GetContactMethod is a helper method to define mock.On call
 //   - ctx context.Context
+//   - userID string
 //   - id string
-func (_e *MockRepository_Expecter) GetContactMethod(ctx any, id any) *MockRepository_GetContactMethod_Call {
-	return &MockRepository_GetContactMethod_Call{Call: _e.mock.On("GetContactMethod", ctx, id)}
+func (_e *MockRepository_Expecter) GetContactMethod(ctx any, userID any, id any) *MockRepository_GetContactMethod_Call {
+	return &MockRepository_GetContactMethod_Call{Call: _e.mock.On("GetContactMethod", ctx, userID, id)}
 }
 
-func (_c *MockRepository_GetContactMethod_Call) Run(run func(ctx context.Context, id string)) *MockRepository_GetContactMethod_Call {
+func (_c *MockRepository_GetContactMethod_Call) Run(run func(ctx context.Context, userID string, id string)) *MockRepository_GetContactMethod_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -2564,9 +2571,14 @@ func (_c *MockRepository_GetContactMethod_Call) Run(run func(ctx context.Context
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
@@ -2577,7 +2589,7 @@ func (_c *MockRepository_GetContactMethod_Call) Return(contactMethod *murphy.Con
 	return _c
 }
 
-func (_c *MockRepository_GetContactMethod_Call) RunAndReturn(run func(ctx context.Context, id string) (*murphy.ContactMethod, error)) *MockRepository_GetContactMethod_Call {
+func (_c *MockRepository_GetContactMethod_Call) RunAndReturn(run func(ctx context.Context, userID string, id string) (*murphy.ContactMethod, error)) *MockRepository_GetContactMethod_Call {
 	_c.Call.Return(run)
 	return _c
 }

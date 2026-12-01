@@ -906,8 +906,8 @@ paths:
     get:
       operationId: getContactMethod
       security:
-        - session: [contact-methods:own]
-        - sessionCookie: [contact-methods:own]
+        - session: [sessions:own]
+        - sessionCookie: [sessions:own]
       summary: Get a contact method
       tags: [people]
       responses:
@@ -922,8 +922,8 @@ paths:
     put:
       operationId: updateContactMethod
       security:
-        - session: [contact-methods:own]
-        - sessionCookie: [contact-methods:own]
+        - session: [sessions:own]
+        - sessionCookie: [sessions:own]
       summary: Update a contact method
       tags: [people]
       requestBody:
@@ -946,8 +946,8 @@ paths:
     delete:
       operationId: deleteContactMethod
       security:
-        - session: [contact-methods:own]
-        - sessionCookie: [contact-methods:own]
+        - session: [sessions:own]
+        - sessionCookie: [sessions:own]
       summary: Delete a contact method
       tags: [people]
       responses:

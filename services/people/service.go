@@ -29,11 +29,11 @@ type Store interface {
 	UpdateUser(ctx context.Context, user *murphy.User) error
 	DeleteUser(ctx context.Context, id string) error
 	CreateContactMethod(ctx context.Context, method *murphy.ContactMethod) error
-	GetContactMethod(ctx context.Context, id string) (*murphy.ContactMethod, error)
+	GetContactMethod(ctx context.Context, userID, id string) (*murphy.ContactMethod, error)
 	ListContactMethods(ctx context.Context, userID string) ([]*murphy.ContactMethod, error)
 	ListContactMethodsOfUsers(ctx context.Context, userIDs []string) ([]*murphy.ContactMethod, error)
 	UpdateContactMethod(ctx context.Context, method *murphy.ContactMethod) error
-	DeleteContactMethod(ctx context.Context, id string) error
+	DeleteContactMethod(ctx context.Context, userID, id string) error
 	DisableContactMethod(ctx context.Context, method *murphy.ContactMethod) error
 	CreateTeam(ctx context.Context, team *murphy.Team) error
 	GetTeam(ctx context.Context, id string) (*murphy.Team, error)
@@ -189,7 +189,7 @@ func (s *Service) CreateContactMethod(ctx context.Context, in *murphy.ContactMet
 	return method, nil
 }
 
-func (s *Service) GetContactMethod(ctx context.Context, id string) (_ *murphy.ContactMethod, err error) {
+func (s *Service) GetContactMethod(ctx context.Context, userID, id string) (_ *murphy.ContactMethod, err error) {
 	ctx, span := tracer.Span(ctx)
 	ctx = span.Set(ctx, telemetry.WithField("contact_method.id", id))
 	defer span.End(&err)
@@ -197,7 +197,7 @@ func (s *Service) GetContactMethod(ctx context.Context, id string) (_ *murphy.Co
 	if err := murphy.LookupID("contact method", id); err != nil {
 		return nil, err
 	}
-	method, err := s.repo.GetContactMethod(ctx, id)
+	method, err := s.repo.GetContactMethod(ctx, userID, id)
 	if err != nil {
 		return nil, fmt.Errorf("get contact method: %w", err)
 	}
@@ -225,7 +225,7 @@ func (s *Service) UpdateContactMethod(ctx context.Context, in *murphy.ContactMet
 	ctx = span.Set(ctx, telemetry.WithField("contact_method.id", in.GetId()))
 	defer span.End(&err)
 
-	current, err := s.GetContactMethod(ctx, in.GetId())
+	current, err := s.GetContactMethod(ctx, in.GetUserId(), in.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -265,7 +265,7 @@ func (s *Service) DisableContactMethod(ctx context.Context, method *murphy.Conta
 	return nil
 }
 
-func (s *Service) DeleteContactMethod(ctx context.Context, id string) (err error) {
+func (s *Service) DeleteContactMethod(ctx context.Context, userID, id string) (err error) {
 	ctx, span := tracer.Span(ctx)
 	ctx = span.Set(ctx, telemetry.WithField("contact_method.id", id))
 	defer span.End(&err)
@@ -273,7 +273,7 @@ func (s *Service) DeleteContactMethod(ctx context.Context, id string) (err error
 	if err := murphy.LookupID("contact method", id); err != nil {
 		return err
 	}
-	if err := s.repo.DeleteContactMethod(ctx, id); err != nil {
+	if err := s.repo.DeleteContactMethod(ctx, userID, id); err != nil {
 		return fmt.Errorf("delete contact method: %w", err)
 	}
 	return nil
