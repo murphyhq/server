@@ -77,6 +77,7 @@ type userSpec struct {
 	atOnce       bool
 	deactivated  bool
 	updates      []client.ContactMethodType
+	emailAfter   time.Duration
 }
 
 func Deactivated() UserOption {
@@ -93,6 +94,10 @@ func ReachedAtOnce() UserOption {
 
 func WantsUpdatesBy(channels ...client.ContactMethodType) UserOption {
 	return func(s *userSpec) { s.updates = channels }
+}
+
+func EmailAfter(delay time.Duration) UserOption {
+	return func(s *userSpec) { s.emailAfter = delay }
 }
 
 func WithoutEmail() UserOption {
@@ -143,6 +148,9 @@ func (m *Murphy) User(options ...UserOption) *User {
 	if spec.atOnce {
 		user.reachAtOnce()
 	}
+	if spec.emailAfter > 0 {
+		user.emailAfter(spec.emailAfter)
+	}
 	if spec.updates != nil {
 		user.wantUpdatesBy(spec.updates)
 	}
@@ -185,6 +193,22 @@ func (u *User) removeContactMethods() {
 	for _, method := range methods.JSON200.Items {
 		removed, err := u.Own().DeleteContactMethodWithResponse(u.m.t.Context(), method.Id)
 		u.m.expect(removed, err, http.StatusNoContent, "remove a contact method")
+	}
+}
+
+func (u *User) emailAfter(delay time.Duration) {
+	u.m.t.Helper()
+	var steps []client.NotificationStep
+	for _, method := range u.ContactMethods() {
+		step := client.NotificationStep{ContactMethod: client.Reference{Id: method.Id}}
+		if method.Type == client.Email {
+			step.DelaySeconds = int32(delay / time.Second)
+		}
+		steps = append(steps, step)
+	}
+	for _, urgency := range []client.Urgency{client.High, client.Low} {
+		set, err := u.Own().SetNotificationRuleWithResponse(u.m.t.Context(), urgency, client.NotificationRuleInput{Steps: steps})
+		u.m.ok(set, err, "reach someone by email only after a while")
 	}
 }
 

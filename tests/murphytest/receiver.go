@@ -105,11 +105,12 @@ type Phone struct {
 }
 
 type ReceivedPush struct {
-	ID       string `json:"id"`
-	Platform string `json:"platform"`
-	Token    string `json:"token"`
-	Category string `json:"category"`
-	Server   string `json:"server"`
+	At       time.Time `json:"-"`
+	ID       string    `json:"id"`
+	Platform string    `json:"platform"`
+	Token    string    `json:"token"`
+	Category string    `json:"category"`
+	Server   string    `json:"server"`
 	Subject  struct {
 		Type string `json:"type"`
 		ID   string `json:"id"`
@@ -123,16 +124,22 @@ func (p *Phone) pushes() *wiremock.Request {
 
 func (p *Phone) WaitForPushes(count int) []ReceivedPush {
 	p.receiver.t.Helper()
+	return p.AwaitPushes(count, Settle)
+}
+
+func (p *Phone) AwaitPushes(count int, within time.Duration) []ReceivedPush {
+	p.receiver.t.Helper()
 	require.EventuallyWithT(p.receiver.t, func(c *assert.CollectT) {
 		got, err := p.receiver.client.GetCountRequests(p.pushes())
 		assert.NoError(c, err)
 		assert.Equal(c, int64(count), got)
-	}, Settle, tick)
+	}, within, tick)
 	found, err := p.receiver.client.FindRequestsByCriteria(p.pushes())
 	require.NoError(p.receiver.t, err, "read what the relay received")
 	received := make([]ReceivedPush, len(found.Requests))
 	for i, request := range found.Requests {
 		require.NoError(p.receiver.t, json.Unmarshal([]byte(request.Body), &received[i]))
+		received[i].At = time.UnixMilli(request.LoggedDate)
 	}
 	return received
 }
