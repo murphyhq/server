@@ -141,16 +141,23 @@ func teamNames() []string {
 	return slices.Compact(names)
 }
 
-func signInEveryone(ctx context.Context, api *client.ClientWithResponses, apiURL string, users map[string]string) (map[string]*client.ClientWithResponses, error) {
-	own := make(map[string]*client.ClientWithResponses, len(seededUsers))
+func signInEveryone(ctx context.Context, api *client.ClientWithResponses, apiURL string, users map[string]string) (*client.ClientWithResponses, map[string]*client.ClientWithResponses, error) {
+	admin, err := signInAs(ctx, api, apiURL, users[murphytest.Ana], murphytest.Ana)
+	if err != nil {
+		return nil, nil, err
+	}
+	own := map[string]*client.ClientWithResponses{murphytest.Ana: admin}
 	for _, user := range seededUsers {
-		signedIn, err := signInAs(ctx, api, apiURL, users[user.email], user.email)
+		if user.email == murphytest.Ana {
+			continue
+		}
+		signedIn, err := signInAs(ctx, admin, apiURL, users[user.email], user.email)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		own[user.email] = signedIn
 	}
-	return own, nil
+	return admin, own, nil
 }
 
 func seedWebhooks(ctx context.Context, own map[string]*client.ClientWithResponses, receiver string) error {

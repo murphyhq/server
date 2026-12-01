@@ -46,7 +46,7 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	own, err := signInEveryone(ctx, api, s.APIURL, users)
+	api, own, err := signInEveryone(ctx, api, s.APIURL, users)
 	if err != nil {
 		return err
 	}
