@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"embed"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -622,4 +623,64 @@ func (r *Repository) DeleteNotificationRule(ctx context.Context, userID string, 
 
 func deleteNotificationRule(ctx context.Context, queries *Queries, userID string, urgency murphy.Urgency) error {
 	return murphypostgres.Error("notification rule", queries.DeleteNotificationRules(ctx, DeleteNotificationRulesParams{UserID: userID, Urgency: urgency.Text()}))
+}
+
+func (r *Repository) ListNotificationPreferences(ctx context.Context, userID string) (_ []*murphy.NotificationPreference, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	rows, err := r.queries.ListNotificationPreferences(ctx, userID)
+	if err != nil {
+		return nil, murphypostgres.Error("notification preference", err)
+	}
+	return toNotificationPreferences(rows), nil
+}
+
+func (r *Repository) ListNotificationPreferencesOfUsers(ctx context.Context, userIDs []string, kind murphy.NotificationKind) (_ []*murphy.NotificationPreference, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	rows, err := r.queries.ListNotificationPreferencesOfUsers(ctx, ListNotificationPreferencesOfUsersParams{UserIds: userIDs, Kind: kind.Text()})
+	if err != nil {
+		return nil, murphypostgres.Error("notification preference", err)
+	}
+	return toNotificationPreferences(rows), nil
+}
+
+func (r *Repository) SetNotificationPreference(ctx context.Context, preference *murphy.NotificationPreference, at time.Time) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	return murphypostgres.Error("notification preference", r.queries.SetNotificationPreference(ctx, SetNotificationPreferenceParams{
+		ID: murphy.NewID(), UserID: preference.GetUserId(), Kind: preference.GetKind().Text(), At: at,
+		Push:    preference.Wants(murphy.ContactMethodType_CONTACT_METHOD_TYPE_PUSH),
+		Email:   preference.Wants(murphy.ContactMethodType_CONTACT_METHOD_TYPE_EMAIL),
+		Webhook: preference.Wants(murphy.ContactMethodType_CONTACT_METHOD_TYPE_WEBHOOK),
+	}))
+}
+
+func (r *Repository) DeleteNotificationPreference(ctx context.Context, userID string, kind murphy.NotificationKind) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	return murphypostgres.Error("notification preference", r.queries.DeleteNotificationPreference(ctx, DeleteNotificationPreferenceParams{UserID: userID, Kind: kind.Text()}))
+}
+
+func toNotificationPreferences(rows []NotificationPreference) []*murphy.NotificationPreference {
+	preferences := make([]*murphy.NotificationPreference, len(rows))
+	for i, row := range rows {
+		preference := &murphy.NotificationPreference{UserId: row.UserID, Kind: murphy.NotificationKindFromText(row.Kind), Custom: true}
+		for channel, wanted := range map[murphy.ContactMethodType]bool{
+			murphy.ContactMethodType_CONTACT_METHOD_TYPE_PUSH:    row.Push,
+			murphy.ContactMethodType_CONTACT_METHOD_TYPE_EMAIL:   row.Email,
+			murphy.ContactMethodType_CONTACT_METHOD_TYPE_WEBHOOK: row.Webhook,
+		} {
+			if wanted {
+				preference.Channels = append(preference.Channels, channel)
+			}
+		}
+		slices.Sort(preference.Channels)
+		preferences[i] = preference
+	}
+	return preferences
 }

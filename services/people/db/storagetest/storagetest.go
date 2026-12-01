@@ -83,6 +83,38 @@ func Run(t *testing.T, open func(t *testing.T) Storage) {
 		assert.Equal(t, hook.GetId(), after[0].GetSteps()[0].GetContactMethodId())
 	})
 
+	t.Run("keeps one choice of channels per kind, which can be none, until it's reset", func(t *testing.T) {
+		repo := open(t)
+		ana, bo := newUser("ana@example.com"), newUser("bo@example.com")
+		require.NoError(t, repo.CreateUser(t.Context(), ana))
+		require.NoError(t, repo.CreateUser(t.Context(), bo))
+		updates, covers := murphy.NotificationKind_NOTIFICATION_KIND_INCIDENT_UPDATES, murphy.NotificationKind_NOTIFICATION_KIND_COVERS
+		choose := func(user *murphy.User, kind murphy.NotificationKind, channels ...murphy.ContactMethodType) {
+			require.NoError(t, repo.SetNotificationPreference(t.Context(), &murphy.NotificationPreference{UserId: user.GetId(), Kind: kind, Channels: channels}, time.Now()))
+		}
+		choose(ana, updates, murphy.ContactMethodType_CONTACT_METHOD_TYPE_EMAIL)
+		choose(ana, updates, murphy.ContactMethodType_CONTACT_METHOD_TYPE_PUSH, murphy.ContactMethodType_CONTACT_METHOD_TYPE_WEBHOOK)
+		choose(ana, covers)
+		choose(bo, updates, murphy.ContactMethodType_CONTACT_METHOD_TYPE_EMAIL)
+
+		chosen, err := repo.ListNotificationPreferences(t.Context(), ana.GetId())
+		require.NoError(t, err)
+		everyone, err := repo.ListNotificationPreferencesOfUsers(t.Context(), []string{ana.GetId(), bo.GetId()}, updates)
+		require.NoError(t, err)
+		require.NoError(t, repo.DeleteNotificationPreference(t.Context(), ana.GetId(), covers))
+		reset, err := repo.ListNotificationPreferences(t.Context(), ana.GetId())
+		require.NoError(t, err)
+
+		require.Len(t, chosen, 2)
+		assert.Equal(t, covers, chosen[0].GetKind())
+		assert.Empty(t, chosen[0].GetChannels(), "covers turned off")
+		assert.Equal(t, []murphy.ContactMethodType{murphy.ContactMethodType_CONTACT_METHOD_TYPE_WEBHOOK, murphy.ContactMethodType_CONTACT_METHOD_TYPE_PUSH}, chosen[1].GetChannels(), "the latest choice replaced the first")
+		assert.True(t, chosen[1].GetCustom())
+		assert.Len(t, everyone, 2)
+		require.Len(t, reset, 1)
+		assert.Equal(t, updates, reset[0].GetKind())
+	})
+
 	t.Run("hands a sign-in out once", func(t *testing.T) {
 		repo := open(t)
 		now := time.Now().UTC()

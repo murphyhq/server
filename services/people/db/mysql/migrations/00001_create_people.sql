@@ -48,6 +48,21 @@ CREATE TABLE notification_rules (
   CONSTRAINT notification_rules_user_id_urgency_position_key UNIQUE (user_id, urgency, position)
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
 
+CREATE TABLE notification_preferences (
+  id CHAR(36) NOT NULL,
+  user_id CHAR(36) NOT NULL,
+  kind VARCHAR(32) NOT NULL,
+  push BOOLEAN NOT NULL,
+  email BOOLEAN NOT NULL,
+  webhook BOOLEAN NOT NULL,
+  created_at DATETIME(6) NOT NULL,
+  updated_at DATETIME(6) NOT NULL,
+  CONSTRAINT notification_preferences_pkey PRIMARY KEY (id),
+  CONSTRAINT notification_preferences_user_id_fkey FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT notification_preferences_kind_check CHECK (kind IN ('incident_updates', 'shift_reminders', 'covers')),
+  CONSTRAINT notification_preferences_user_id_kind_key UNIQUE (user_id, kind)
+) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
+
 CREATE TABLE teams (
   id CHAR(36) NOT NULL,
   name VARCHAR(255) NOT NULL,

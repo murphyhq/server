@@ -111,7 +111,7 @@ func TestSomeoneOnCallIsPagedThroughTheirSchedule(t *testing.T) {
 
 func TestAcknowledgingAndResolvingTellEveryonePaged(t *testing.T) {
 	m := murphytest.New(t)
-	ana := m.User(murphytest.WithWebhook())
+	ana := m.User(murphytest.WithWebhook(), murphytest.WantsUpdatesBy(client.Webhook))
 	service := m.Service(murphytest.Pages(ana.Target()))
 	incident := service.Fire("disk-full")
 	ana.Webhook().WaitForWebhooks(1)
@@ -181,7 +181,7 @@ func TestALevelThatReachesNobodyMovesOnAtOnce(t *testing.T) {
 
 func TestResolvingThroughTheAlertTellsEveryonePaged(t *testing.T) {
 	m := murphytest.New(t)
-	ana := m.User(murphytest.WithWebhook())
+	ana := m.User(murphytest.WithWebhook(), murphytest.WantsUpdatesBy(client.Webhook))
 	service := m.Service(murphytest.Pages(ana.Target()))
 	service.Fire("disk-full").WaitFor(murphytest.Notified(ana, client.Webhook))
 
@@ -369,7 +369,7 @@ func TestNobodyRoutesTheirPagesToSomeoneElsesContactMethod(t *testing.T) {
 func TestAcknowledgingStopsTheStepsStillWaiting(t *testing.T) {
 	m := murphytest.New(t)
 	m.EmailThroughMailpit()
-	ana := m.User(murphytest.WithWebhook())
+	ana := m.User(murphytest.WithWebhook(), murphytest.WantsUpdatesBy(client.Email))
 	set, err := ana.Own().SetNotificationRuleWithResponse(t.Context(), client.High, client.NotificationRuleInput{Steps: []client.NotificationStep{
 		{ContactMethod: client.Reference{Id: ana.Webhook().ContactMethodID}, DelaySeconds: 0},
 		{ContactMethod: client.Reference{Id: ana.ContactMethodOf(client.Email).Id}, DelaySeconds: 10},
@@ -384,6 +384,47 @@ func TestAcknowledgingStopsTheStepsStillWaiting(t *testing.T) {
 	told := ana.Mailbox().WaitForMail(1)
 	assert.True(t, strings.HasPrefix(told[0].Subject, "[Murphy] Acknowledged:"), "only the acknowledgement reaches her by email: %s", told[0].Subject)
 	ana.Mailbox().GetsNoMoreFor(1, 15*time.Second)
+}
+
+func TestByDefaultAnUpdateArrivesOnlyByPush(t *testing.T) {
+	m := murphytest.New(t)
+	m.EmailThroughMailpit()
+	ana := m.User(murphytest.WithPhone(), murphytest.WithWebhook(), murphytest.ReachedAtOnce())
+	incident := m.Service(murphytest.Pages(ana.Target())).Fire("disk-full")
+	ana.Phone().WaitForPushes(1)
+	ana.Mailbox().WaitForMail(1)
+
+	incident.Acknowledge()
+
+	pushes := ana.Phone().WaitForPushes(2)
+	assert.Equal(t, "update", pushes[1].Category)
+	ana.Mailbox().GetsNoMoreFor(1, 5*time.Second)
+	assert.Len(t, ana.Webhook().Received(), 1, "only the page")
+}
+
+func TestSomeoneChoosesHowUpdatesReachThemAndCanGoBackToTheDefault(t *testing.T) {
+	m := murphytest.New(t)
+	ana := m.User()
+
+	before, err := ana.Own().ListNotificationPreferencesWithResponse(t.Context())
+	require.NoError(t, err)
+	off, err := ana.Own().SetNotificationPreferenceWithResponse(t.Context(), client.Covers, client.NotificationPreferenceInput{Channels: []client.ContactMethodType{}})
+	require.NoError(t, err)
+	reset, err := ana.Own().ResetNotificationPreferenceWithResponse(t.Context(), client.Covers)
+	require.NoError(t, err)
+	after, err := ana.Own().ListNotificationPreferencesWithResponse(t.Context())
+	require.NoError(t, err)
+
+	require.Equal(t, http.StatusOK, before.StatusCode())
+	assert.Equal(t, []client.NotificationPreference{
+		{Kind: client.IncidentUpdates, Channels: []client.ContactMethodType{client.Push}},
+		{Kind: client.ShiftReminders, Channels: []client.ContactMethodType{client.Email, client.Push}},
+		{Kind: client.Covers, Channels: []client.ContactMethodType{client.Email}},
+	}, before.JSON200.Items)
+	require.Equal(t, http.StatusOK, off.StatusCode())
+	assert.Equal(t, client.NotificationPreference{Kind: client.Covers, Custom: true, Channels: []client.ContactMethodType{}}, *off.JSON200, "turned off")
+	assert.Equal(t, http.StatusNoContent, reset.StatusCode())
+	assert.Equal(t, before.JSON200.Items, after.JSON200.Items)
 }
 
 func TestATestPageShowsWhetherEachContactMethodWasReached(t *testing.T) {

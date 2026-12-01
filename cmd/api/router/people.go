@@ -229,6 +229,54 @@ func (s *Server) ResetNotificationRule(ctx context.Context, request ResetNotific
 	return ResetNotificationRule204Response{}, nil
 }
 
+func (s *Server) ListNotificationPreferences(ctx context.Context, _ ListNotificationPreferencesRequestObject) (_ ListNotificationPreferencesResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	preferences, err := s.people.NotificationPreferences(ctx, sessionFrom(ctx).session.GetUserId())
+	if err != nil {
+		return nil, err
+	}
+	items := make([]NotificationPreference, len(preferences))
+	for i, preference := range preferences {
+		items[i] = toNotificationPreference(preference)
+	}
+	return ListNotificationPreferences200JSONResponse{Items: items}, nil
+}
+
+func (s *Server) SetNotificationPreference(ctx context.Context, request SetNotificationPreferenceRequestObject) (_ SetNotificationPreferenceResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	in := &murphy.NotificationPreference{UserId: sessionFrom(ctx).session.GetUserId(), Kind: murphy.NotificationKindFromText(string(request.Kind))}
+	for _, channel := range request.Body.Channels {
+		in.Channels = append(in.Channels, murphy.ContactMethodTypeFromText(string(channel)))
+	}
+	preference, err := s.people.SetNotificationPreference(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return SetNotificationPreference200JSONResponse(toNotificationPreference(preference)), nil
+}
+
+func (s *Server) ResetNotificationPreference(ctx context.Context, request ResetNotificationPreferenceRequestObject) (_ ResetNotificationPreferenceResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	if err := s.people.ResetNotificationPreference(ctx, sessionFrom(ctx).session.GetUserId(), murphy.NotificationKindFromText(string(request.Kind))); err != nil {
+		return nil, err
+	}
+	return ResetNotificationPreference204Response{}, nil
+}
+
+func toNotificationPreference(preference *murphy.NotificationPreference) NotificationPreference {
+	out := NotificationPreference{Kind: NotificationKind(preference.GetKind().Text()), Custom: preference.GetCustom(), Channels: make([]ContactMethodType, len(preference.GetChannels()))}
+	for i, channel := range preference.GetChannels() {
+		out.Channels[i] = ContactMethodType(channel.Text())
+	}
+	return out
+}
+
 func toNotificationRule(rule *murphy.NotificationRule) NotificationRule {
 	out := NotificationRule{Urgency: Urgency(rule.GetUrgency().Text()), Custom: rule.GetCustom(), Steps: make([]NotificationStep, len(rule.GetSteps()))}
 	for i, step := range rule.GetSteps() {

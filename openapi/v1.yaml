@@ -854,6 +854,62 @@ paths:
       responses:
         "204":
           description: The urgency uses the default again.
+  /v1/notification-preferences:
+    get:
+      operationId: listNotificationPreferences
+      security:
+        - session: [sessions:own]
+        - sessionCookie: [sessions:own]
+      summary: Which channels bring you each kind of informational notification
+      description: "Always lists every kind. If you haven't chosen for a kind, you get the default (`custom` is false): incident updates by push, shift reminders by push and email, covers by email. Pages don't follow preferences; they follow your paging rules."
+      tags: [people]
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationPreferenceList"
+  /v1/notification-preferences/{kind}:
+    parameters:
+      - name: kind
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/NotificationKind"
+    put:
+      operationId: setNotificationPreference
+      security:
+        - session: [sessions:own]
+        - sessionCookie: [sessions:own]
+      summary: Choose the channels for a kind of informational notification
+      description: "A channel means every working contact method of that type: `email` reaches all of your email addresses. No channels turns the kind off."
+      tags: [people]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationPreferenceInput"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationPreference"
+        "400":
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: resetNotificationPreference
+      security:
+        - session: [sessions:own]
+        - sessionCookie: [sessions:own]
+      summary: Go back to the default for a kind
+      tags: [people]
+      responses:
+        "204":
+          description: The kind uses the default again.
   /v1/test-pages:
     post:
       operationId: sendTestPage
@@ -2280,6 +2336,41 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/NotificationRule"
+    NotificationKind:
+      type: string
+      enum: [incident_updates, shift_reminders, covers]
+      description: "`incident_updates`: an incident you were paged for was acknowledged or resolved. `shift_reminders`: your on-call shift starts in an hour, or has ended. `covers`: someone covers your shift, or you cover someone's."
+    NotificationPreference:
+      type: object
+      required: [kind, custom, channels]
+      properties:
+        kind:
+          $ref: "#/components/schemas/NotificationKind"
+        custom:
+          type: boolean
+          description: "Whether you chose these channels; false for the default."
+        channels:
+          type: array
+          items:
+            $ref: "#/components/schemas/ContactMethodType"
+    NotificationPreferenceInput:
+      type: object
+      required: [channels]
+      properties:
+        channels:
+          type: array
+          maxItems: 3
+          description: "Any of `push`, `email` and `webhook`; empty turns the kind off."
+          items:
+            $ref: "#/components/schemas/ContactMethodType"
+    NotificationPreferenceList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/NotificationPreference"
     TestPageInput:
       type: object
       properties:

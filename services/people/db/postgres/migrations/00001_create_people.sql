@@ -48,6 +48,21 @@ CREATE TABLE notification_rules (
   CONSTRAINT notification_rules_user_id_urgency_position_key UNIQUE (user_id, urgency, position)
 );
 
+CREATE TABLE notification_preferences (
+  id uuid NOT NULL,
+  user_id uuid NOT NULL,
+  kind text NOT NULL,
+  push boolean NOT NULL,
+  email boolean NOT NULL,
+  webhook boolean NOT NULL,
+  created_at timestamptz NOT NULL,
+  updated_at timestamptz NOT NULL,
+  CONSTRAINT notification_preferences_pkey PRIMARY KEY (id),
+  CONSTRAINT notification_preferences_user_id_fkey FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT notification_preferences_kind_check CHECK (kind IN ('incident_updates', 'shift_reminders', 'covers')),
+  CONSTRAINT notification_preferences_user_id_kind_key UNIQUE (user_id, kind)
+);
+
 CREATE TABLE teams (
   id uuid NOT NULL,
   name text NOT NULL,

@@ -250,3 +250,23 @@ SELECT id, user_id, urgency, position, contact_method_id, delay_seconds, created
 FROM notification_rules
 WHERE user_id = ANY(@user_ids::uuid[]) AND urgency = @urgency
 ORDER BY user_id, position;
+
+-- name: ListNotificationPreferences :many
+SELECT id, user_id, kind, push, email, webhook, created_at, updated_at
+FROM notification_preferences
+WHERE user_id = @user_id
+ORDER BY kind;
+
+-- name: SetNotificationPreference :exec
+INSERT INTO notification_preferences (id, user_id, kind, push, email, webhook, created_at, updated_at)
+VALUES (@id, @user_id, @kind, @push, @email, @webhook, @at, @at)
+ON CONFLICT (user_id, kind) DO UPDATE SET push = EXCLUDED.push, email = EXCLUDED.email, webhook = EXCLUDED.webhook, updated_at = EXCLUDED.updated_at;
+
+-- name: DeleteNotificationPreference :exec
+DELETE FROM notification_preferences
+WHERE user_id = @user_id AND kind = @kind;
+
+-- name: ListNotificationPreferencesOfUsers :many
+SELECT id, user_id, kind, push, email, webhook, created_at, updated_at
+FROM notification_preferences
+WHERE user_id = ANY(@user_ids::uuid[]) AND kind = @kind;

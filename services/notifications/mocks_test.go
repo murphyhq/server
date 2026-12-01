@@ -1568,6 +1568,80 @@ func (_c *MockPeople_DisableContactMethod_Call) RunAndReturn(run func(ctx contex
 	return _c
 }
 
+// NotificationPreferencesOfUsers provides a mock function for the type MockPeople
+func (_mock *MockPeople) NotificationPreferencesOfUsers(ctx context.Context, userIDs []string, kind murphy.NotificationKind) (map[string]*murphy.NotificationPreference, error) {
+	ret := _mock.Called(ctx, userIDs, kind)
+
+	if len(ret) == 0 {
+		panic("no return value specified for NotificationPreferencesOfUsers")
+	}
+
+	var r0 map[string]*murphy.NotificationPreference
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, murphy.NotificationKind) (map[string]*murphy.NotificationPreference, error)); ok {
+		return returnFunc(ctx, userIDs, kind)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, murphy.NotificationKind) map[string]*murphy.NotificationPreference); ok {
+		r0 = returnFunc(ctx, userIDs, kind)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[string]*murphy.NotificationPreference)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []string, murphy.NotificationKind) error); ok {
+		r1 = returnFunc(ctx, userIDs, kind)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockPeople_NotificationPreferencesOfUsers_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'NotificationPreferencesOfUsers'
+type MockPeople_NotificationPreferencesOfUsers_Call struct {
+	*mock.Call
+}
+
+// NotificationPreferencesOfUsers is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userIDs []string
+//   - kind murphy.NotificationKind
+func (_e *MockPeople_Expecter) NotificationPreferencesOfUsers(ctx any, userIDs any, kind any) *MockPeople_NotificationPreferencesOfUsers_Call {
+	return &MockPeople_NotificationPreferencesOfUsers_Call{Call: _e.mock.On("NotificationPreferencesOfUsers", ctx, userIDs, kind)}
+}
+
+func (_c *MockPeople_NotificationPreferencesOfUsers_Call) Run(run func(ctx context.Context, userIDs []string, kind murphy.NotificationKind)) *MockPeople_NotificationPreferencesOfUsers_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []string
+		if args[1] != nil {
+			arg1 = args[1].([]string)
+		}
+		var arg2 murphy.NotificationKind
+		if args[2] != nil {
+			arg2 = args[2].(murphy.NotificationKind)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockPeople_NotificationPreferencesOfUsers_Call) Return(stringToNotificationPreference map[string]*murphy.NotificationPreference, err error) *MockPeople_NotificationPreferencesOfUsers_Call {
+	_c.Call.Return(stringToNotificationPreference, err)
+	return _c
+}
+
+func (_c *MockPeople_NotificationPreferencesOfUsers_Call) RunAndReturn(run func(ctx context.Context, userIDs []string, kind murphy.NotificationKind) (map[string]*murphy.NotificationPreference, error)) *MockPeople_NotificationPreferencesOfUsers_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // NotificationRulesOfUsers provides a mock function for the type MockPeople
 func (_mock *MockPeople) NotificationRulesOfUsers(ctx context.Context, userIDs []string, urgency murphy.Urgency) (map[string]*murphy.NotificationRule, error) {
 	ret := _mock.Called(ctx, userIDs, urgency)

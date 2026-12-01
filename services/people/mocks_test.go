@@ -2286,6 +2286,69 @@ func (_c *MockRepository_DeleteMembership_Call) RunAndReturn(run func(ctx contex
 	return _c
 }
 
+// DeleteNotificationPreference provides a mock function for the type MockRepository
+func (_mock *MockRepository) DeleteNotificationPreference(ctx context.Context, userID string, kind murphy.NotificationKind) error {
+	ret := _mock.Called(ctx, userID, kind)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteNotificationPreference")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, murphy.NotificationKind) error); ok {
+		r0 = returnFunc(ctx, userID, kind)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_DeleteNotificationPreference_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteNotificationPreference'
+type MockRepository_DeleteNotificationPreference_Call struct {
+	*mock.Call
+}
+
+// DeleteNotificationPreference is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID string
+//   - kind murphy.NotificationKind
+func (_e *MockRepository_Expecter) DeleteNotificationPreference(ctx any, userID any, kind any) *MockRepository_DeleteNotificationPreference_Call {
+	return &MockRepository_DeleteNotificationPreference_Call{Call: _e.mock.On("DeleteNotificationPreference", ctx, userID, kind)}
+}
+
+func (_c *MockRepository_DeleteNotificationPreference_Call) Run(run func(ctx context.Context, userID string, kind murphy.NotificationKind)) *MockRepository_DeleteNotificationPreference_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 murphy.NotificationKind
+		if args[2] != nil {
+			arg2 = args[2].(murphy.NotificationKind)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_DeleteNotificationPreference_Call) Return(err error) *MockRepository_DeleteNotificationPreference_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_DeleteNotificationPreference_Call) RunAndReturn(run func(ctx context.Context, userID string, kind murphy.NotificationKind) error) *MockRepository_DeleteNotificationPreference_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteNotificationRule provides a mock function for the type MockRepository
 func (_mock *MockRepository) DeleteNotificationRule(ctx context.Context, userID string, urgency murphy.Urgency) error {
 	ret := _mock.Called(ctx, userID, urgency)
@@ -3076,6 +3139,148 @@ func (_c *MockRepository_ListMembershipsOfUser_Call) RunAndReturn(run func(ctx c
 	return _c
 }
 
+// ListNotificationPreferences provides a mock function for the type MockRepository
+func (_mock *MockRepository) ListNotificationPreferences(ctx context.Context, userID string) ([]*murphy.NotificationPreference, error) {
+	ret := _mock.Called(ctx, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListNotificationPreferences")
+	}
+
+	var r0 []*murphy.NotificationPreference
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]*murphy.NotificationPreference, error)); ok {
+		return returnFunc(ctx, userID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []*murphy.NotificationPreference); ok {
+		r0 = returnFunc(ctx, userID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*murphy.NotificationPreference)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, userID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_ListNotificationPreferences_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListNotificationPreferences'
+type MockRepository_ListNotificationPreferences_Call struct {
+	*mock.Call
+}
+
+// ListNotificationPreferences is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID string
+func (_e *MockRepository_Expecter) ListNotificationPreferences(ctx any, userID any) *MockRepository_ListNotificationPreferences_Call {
+	return &MockRepository_ListNotificationPreferences_Call{Call: _e.mock.On("ListNotificationPreferences", ctx, userID)}
+}
+
+func (_c *MockRepository_ListNotificationPreferences_Call) Run(run func(ctx context.Context, userID string)) *MockRepository_ListNotificationPreferences_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_ListNotificationPreferences_Call) Return(notificationPreferences []*murphy.NotificationPreference, err error) *MockRepository_ListNotificationPreferences_Call {
+	_c.Call.Return(notificationPreferences, err)
+	return _c
+}
+
+func (_c *MockRepository_ListNotificationPreferences_Call) RunAndReturn(run func(ctx context.Context, userID string) ([]*murphy.NotificationPreference, error)) *MockRepository_ListNotificationPreferences_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListNotificationPreferencesOfUsers provides a mock function for the type MockRepository
+func (_mock *MockRepository) ListNotificationPreferencesOfUsers(ctx context.Context, userIDs []string, kind murphy.NotificationKind) ([]*murphy.NotificationPreference, error) {
+	ret := _mock.Called(ctx, userIDs, kind)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListNotificationPreferencesOfUsers")
+	}
+
+	var r0 []*murphy.NotificationPreference
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, murphy.NotificationKind) ([]*murphy.NotificationPreference, error)); ok {
+		return returnFunc(ctx, userIDs, kind)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, murphy.NotificationKind) []*murphy.NotificationPreference); ok {
+		r0 = returnFunc(ctx, userIDs, kind)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*murphy.NotificationPreference)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []string, murphy.NotificationKind) error); ok {
+		r1 = returnFunc(ctx, userIDs, kind)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_ListNotificationPreferencesOfUsers_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListNotificationPreferencesOfUsers'
+type MockRepository_ListNotificationPreferencesOfUsers_Call struct {
+	*mock.Call
+}
+
+// ListNotificationPreferencesOfUsers is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userIDs []string
+//   - kind murphy.NotificationKind
+func (_e *MockRepository_Expecter) ListNotificationPreferencesOfUsers(ctx any, userIDs any, kind any) *MockRepository_ListNotificationPreferencesOfUsers_Call {
+	return &MockRepository_ListNotificationPreferencesOfUsers_Call{Call: _e.mock.On("ListNotificationPreferencesOfUsers", ctx, userIDs, kind)}
+}
+
+func (_c *MockRepository_ListNotificationPreferencesOfUsers_Call) Run(run func(ctx context.Context, userIDs []string, kind murphy.NotificationKind)) *MockRepository_ListNotificationPreferencesOfUsers_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []string
+		if args[1] != nil {
+			arg1 = args[1].([]string)
+		}
+		var arg2 murphy.NotificationKind
+		if args[2] != nil {
+			arg2 = args[2].(murphy.NotificationKind)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_ListNotificationPreferencesOfUsers_Call) Return(notificationPreferences []*murphy.NotificationPreference, err error) *MockRepository_ListNotificationPreferencesOfUsers_Call {
+	_c.Call.Return(notificationPreferences, err)
+	return _c
+}
+
+func (_c *MockRepository_ListNotificationPreferencesOfUsers_Call) RunAndReturn(run func(ctx context.Context, userIDs []string, kind murphy.NotificationKind) ([]*murphy.NotificationPreference, error)) *MockRepository_ListNotificationPreferencesOfUsers_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListNotificationRules provides a mock function for the type MockRepository
 func (_mock *MockRepository) ListNotificationRules(ctx context.Context, userID string) ([]*murphy.NotificationRule, error) {
 	ret := _mock.Called(ctx, userID)
@@ -3482,6 +3687,69 @@ func (_c *MockRepository_SetMembership_Call) Return(err error) *MockRepository_S
 }
 
 func (_c *MockRepository_SetMembership_Call) RunAndReturn(run func(ctx context.Context, membership *murphy.TeamMembership) error) *MockRepository_SetMembership_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetNotificationPreference provides a mock function for the type MockRepository
+func (_mock *MockRepository) SetNotificationPreference(ctx context.Context, preference *murphy.NotificationPreference, at time.Time) error {
+	ret := _mock.Called(ctx, preference, at)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetNotificationPreference")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *murphy.NotificationPreference, time.Time) error); ok {
+		r0 = returnFunc(ctx, preference, at)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_SetNotificationPreference_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetNotificationPreference'
+type MockRepository_SetNotificationPreference_Call struct {
+	*mock.Call
+}
+
+// SetNotificationPreference is a helper method to define mock.On call
+//   - ctx context.Context
+//   - preference *murphy.NotificationPreference
+//   - at time.Time
+func (_e *MockRepository_Expecter) SetNotificationPreference(ctx any, preference any, at any) *MockRepository_SetNotificationPreference_Call {
+	return &MockRepository_SetNotificationPreference_Call{Call: _e.mock.On("SetNotificationPreference", ctx, preference, at)}
+}
+
+func (_c *MockRepository_SetNotificationPreference_Call) Run(run func(ctx context.Context, preference *murphy.NotificationPreference, at time.Time)) *MockRepository_SetNotificationPreference_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *murphy.NotificationPreference
+		if args[1] != nil {
+			arg1 = args[1].(*murphy.NotificationPreference)
+		}
+		var arg2 time.Time
+		if args[2] != nil {
+			arg2 = args[2].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_SetNotificationPreference_Call) Return(err error) *MockRepository_SetNotificationPreference_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_SetNotificationPreference_Call) RunAndReturn(run func(ctx context.Context, preference *murphy.NotificationPreference, at time.Time) error) *MockRepository_SetNotificationPreference_Call {
 	_c.Call.Return(run)
 	return _c
 }
