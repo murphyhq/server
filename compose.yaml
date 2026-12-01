@@ -110,7 +110,7 @@ services:
       - ./tests/provision/local/grafana/dashboards:/otel-lgtm/murphy-dashboards:ro
 
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.165.0
+    image: otel/opentelemetry-collector-contrib:0.166.0
     user: "0"
     command: ["--config=/etc/otelcol/config.yaml"]
     volumes:
