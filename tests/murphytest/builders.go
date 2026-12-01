@@ -75,13 +75,11 @@ type userSpec struct {
 
 	withoutEmail bool
 	atOnce       bool
+	deactivated  bool
 }
 
 func Deactivated() UserOption {
-	return func(s *userSpec) {
-		status := client.UserStatusDeactivated
-		s.input.Status = &status
-	}
+	return func(s *userSpec) { s.deactivated = true }
 }
 
 func WithWebhook(options ...WebhookOption) UserOption {
@@ -140,7 +138,17 @@ func (m *Murphy) User(options ...UserOption) *User {
 	if spec.atOnce {
 		user.reachAtOnce()
 	}
+	if spec.deactivated {
+		user.deactivate()
+	}
 	return user
+}
+
+func (u *User) deactivate() {
+	u.m.t.Helper()
+	status := client.UserStatusDeactivated
+	updated, err := u.m.API.UpdateUserWithResponse(u.m.t.Context(), u.ID, client.UserInput{Name: u.Name, Email: u.Email, Status: &status})
+	u.m.ok(updated, err, "deactivate "+u.Email)
 }
 
 func (u *User) Own() *client.ClientWithResponses {
