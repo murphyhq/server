@@ -75,12 +75,12 @@ func TestWithoutAProviderAnEmailFailsAtOnce(t *testing.T) {
 
 func TestATestPageSaysWhatItIs(t *testing.T) {
 	test := page("", murphy.NotificationReason_NOTIFICATION_REASON_TEST)
-	test.Incident = nil
+	test.Incident, test.TestId = nil, "test-1"
 
 	message, subject := read(t, test)
 
 	body, err := io.ReadAll(message.Body)
 	require.NoError(t, err)
 	assert.Equal(t, "[Murphy] Test page", subject)
-	assert.Contains(t, string(body), "Murphy can reach you at this address")
+	assert.Contains(t, string(body), "Murphy can reach you here")
 }

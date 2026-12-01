@@ -77,29 +77,8 @@ func (e *Emails) Send(ctx context.Context, notification *murphy.Notification) (e
 }
 
 func Message(from, to *mail.Address, notification *murphy.Notification, at time.Time) []byte {
-	incident := notification.GetIncident()
-	title := strings.Join(strings.Fields(incident.GetTitle()), " ")
-	headline := fmt.Sprintf("#%d %s", incident.GetNumber(), title)
-	subject := "[Murphy] " + headline
-	switch notification.GetReason() {
-	case murphy.NotificationReason_NOTIFICATION_REASON_ACKNOWLEDGED:
-		subject = "[Murphy] Acknowledged: " + headline
-	case murphy.NotificationReason_NOTIFICATION_REASON_RESOLVED:
-		subject = "[Murphy] Resolved: " + headline
-	}
-	lines := []string{
-		headline,
-		"",
-		"Status: " + incident.GetStatus().Text(),
-		"Urgency: " + incident.GetUrgency().Text(),
-	}
-	if notification.GetReason() == murphy.NotificationReason_NOTIFICATION_REASON_PAGED {
-		lines = append(lines, "", "Acknowledge it in the Murphy app to stop the escalation.")
-	}
-	if notification.GetReason() == murphy.NotificationReason_NOTIFICATION_REASON_TEST {
-		subject = "[Murphy] Test page"
-		lines = []string{"This is a test page from Murphy.", "", "If you're reading this, Murphy can reach you at this address when you're paged."}
-	}
+	words := notifications.WordsFor(notification)
+	subject := "[Murphy] " + words.Title
 	_, domain, _ := strings.Cut(from.Address, "@")
 
 	var out bytes.Buffer
@@ -116,7 +95,7 @@ func Message(from, to *mail.Address, notification *murphy.Notification, at time.
 	out.WriteString("\r\n")
 
 	body := quotedprintable.NewWriter(&out)
-	_, _ = body.Write([]byte(strings.Join(lines, "\r\n") + "\r\n"))
+	_, _ = body.Write([]byte(strings.Join(words.Lines, "\r\n") + "\r\n"))
 	_ = body.Close()
 	return out.Bytes()
 }
