@@ -265,3 +265,8 @@ WHERE user_id = sqlc.arg(user_id) AND kind = sqlc.arg(kind);
 SELECT id, user_id, kind, push, email, webhook, created_at, updated_at
 FROM notification_preferences
 WHERE user_id IN (sqlc.slice(user_ids)) AND kind = sqlc.arg(kind);
+
+-- name: ActiveUserTimeZones :many
+SELECT id, time_zone
+FROM users
+WHERE id IN (sqlc.slice(ids)) AND status = 'active';

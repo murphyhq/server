@@ -194,6 +194,41 @@ func (q *Queries) GetSchedules(ctx context.Context, ids []string) ([]Schedule, e
 	return items, nil
 }
 
+const listAllSchedules = `-- name: ListAllSchedules :many
+SELECT id, name, time_zone, created_at, updated_at
+FROM schedules
+ORDER BY id
+`
+
+func (q *Queries) ListAllSchedules(ctx context.Context) ([]Schedule, error) {
+	rows, err := q.db.QueryContext(ctx, listAllSchedules)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Schedule
+	for rows.Next() {
+		var i Schedule
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.TimeZone,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLayerParticipants = `-- name: ListLayerParticipants :many
 SELECT lp.layer_id, lp.user_id
 FROM layer_participants AS lp

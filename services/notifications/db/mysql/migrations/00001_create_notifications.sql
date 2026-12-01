@@ -43,8 +43,8 @@ CREATE TABLE notifications (
   CONSTRAINT notifications_pkey PRIMARY KEY (id),
   CONSTRAINT notifications_page_id_fkey FOREIGN KEY (page_id) REFERENCES pages (id) ON DELETE CASCADE,
   CONSTRAINT notifications_channel_check CHECK (channel IN ('email', 'sms', 'voice', 'webhook', 'push')),
-  CONSTRAINT notifications_reason_check CHECK (reason IN ('paged', 'acknowledged', 'resolved', 'test')),
-  CONSTRAINT notifications_subject_check CHECK (subject IN ('incident', 'test')),
+  CONSTRAINT notifications_reason_check CHECK (reason IN ('paged', 'acknowledged', 'resolved', 'test', 'shift_starting', 'shift_ended')),
+  CONSTRAINT notifications_subject_check CHECK (subject IN ('incident', 'test', 'schedule')),
   CONSTRAINT notifications_status_check CHECK (status IN ('created', 'sent', 'failed', 'cancelled'))
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
 
@@ -89,4 +89,12 @@ CREATE TABLE email_provider (
   CONSTRAINT email_provider_singleton_check CHECK (singleton = TRUE),
   CONSTRAINT email_provider_type_check CHECK (type IN ('smtp')),
   CONSTRAINT email_provider_status_check CHECK (status IN ('pending', 'ready', 'failing'))
+) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
+
+CREATE TABLE shift_check (
+  singleton BOOLEAN NOT NULL DEFAULT TRUE,
+  checked_until DATETIME(6) NOT NULL,
+  updated_at DATETIME(6) NOT NULL,
+  CONSTRAINT shift_check_pkey PRIMARY KEY (singleton),
+  CONSTRAINT shift_check_singleton_check CHECK (singleton = TRUE)
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;

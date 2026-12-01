@@ -69,6 +69,8 @@ const (
 	IncidentAcknowledged WebhookType = "incident.acknowledged"
 	IncidentPaged        WebhookType = "incident.paged"
 	IncidentResolved     WebhookType = "incident.resolved"
+	ShiftEnded           WebhookType = "shift.ended"
+	ShiftStarting        WebhookType = "shift.starting"
 	TestPage             WebhookType = "test.page"
 )
 
@@ -80,6 +82,10 @@ func (e WebhookType) Valid() bool {
 	case IncidentPaged:
 		return true
 	case IncidentResolved:
+		return true
+	case ShiftEnded:
+		return true
+	case ShiftStarting:
 		return true
 	case TestPage:
 		return true
@@ -107,7 +113,7 @@ type Webhook struct {
 	Data      WebhookData `json:"data"`
 	Timestamp time.Time   `json:"timestamp"`
 
-	// Type `test.page` is a test someone sent to check their contact methods reach them; it carries no incident.
+	// Type `test.page` is a test someone sent to check their contact methods reach them; it carries no incident. `shift.starting` and `shift.ended` carry the shift instead of an incident.
 	Type WebhookType `json:"type"`
 }
 
@@ -119,8 +125,11 @@ type WebhookData struct {
 	// Escalation Why this person was paged. Only on `incident.paged`.
 	Escalation *WebhookEscalation `json:"escalation,omitempty"`
 
-	// Incident Present for every type except `test.page`.
+	// Incident Present for the `incident.*` types.
 	Incident *WebhookIncident `json:"incident,omitempty"`
+
+	// Shift Present for the `shift.*` types.
+	Shift *WebhookShift `json:"shift,omitempty"`
 
 	// User Points at another resource.
 	User Reference `json:"user"`
@@ -152,7 +161,19 @@ type WebhookIncidentStatus string
 // WebhookIncidentUrgency defines model for WebhookIncident.Urgency.
 type WebhookIncidentUrgency string
 
-// WebhookType `test.page` is a test someone sent to check their contact methods reach them; it carries no incident.
+// WebhookShift defines model for WebhookShift.
+type WebhookShift struct {
+	// EndsAt When the shift ends. For `shift.starting`, a shift longer than a week is said to end a week after it starts.
+	EndsAt time.Time `json:"ends_at"`
+
+	// Schedule Points at another resource.
+	Schedule Reference `json:"schedule"`
+
+	// StartsAt When the shift starts. For `shift.ended`, a shift longer than a week is said to start a week before it ended.
+	StartsAt time.Time `json:"starts_at"`
+}
+
+// WebhookType `test.page` is a test someone sent to check their contact methods reach them; it carries no incident. `shift.starting` and `shift.ended` carry the shift instead of an incident.
 type WebhookType string
 
 // WebhookID defines model for WebhookID.
@@ -200,6 +221,30 @@ type IncidentResolvedParams struct {
 	WebhookSignature WebhookSignature `json:"webhook-signature"`
 }
 
+// ShiftEndedParams defines parameters for ShiftEnded.
+type ShiftEndedParams struct {
+	// WebhookId The notification's ID. Retries of the same notification carry the same one.
+	WebhookId WebhookID `json:"webhook-id"`
+
+	// WebhookTimestamp When the webhook was sent, in seconds since the Unix epoch.
+	WebhookTimestamp WebhookTimestamp `json:"webhook-timestamp"`
+
+	// WebhookSignature One `v1a,<base64 signature>` per signing key, separated by spaces.
+	WebhookSignature WebhookSignature `json:"webhook-signature"`
+}
+
+// ShiftStartingParams defines parameters for ShiftStarting.
+type ShiftStartingParams struct {
+	// WebhookId The notification's ID. Retries of the same notification carry the same one.
+	WebhookId WebhookID `json:"webhook-id"`
+
+	// WebhookTimestamp When the webhook was sent, in seconds since the Unix epoch.
+	WebhookTimestamp WebhookTimestamp `json:"webhook-timestamp"`
+
+	// WebhookSignature One `v1a,<base64 signature>` per signing key, separated by spaces.
+	WebhookSignature WebhookSignature `json:"webhook-signature"`
+}
+
 // IncidentAcknowledgedJSONRequestBody defines body for IncidentAcknowledged for application/json ContentType.
 type IncidentAcknowledgedJSONRequestBody = Webhook
 
@@ -208,3 +253,9 @@ type IncidentPagedJSONRequestBody = Webhook
 
 // IncidentResolvedJSONRequestBody defines body for IncidentResolved for application/json ContentType.
 type IncidentResolvedJSONRequestBody = Webhook
+
+// ShiftEndedJSONRequestBody defines body for ShiftEnded for application/json ContentType.
+type ShiftEndedJSONRequestBody = Webhook
+
+// ShiftStartingJSONRequestBody defines body for ShiftStarting for application/json ContentType.
+type ShiftStartingJSONRequestBody = Webhook

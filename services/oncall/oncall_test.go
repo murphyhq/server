@@ -105,12 +105,12 @@ type span struct {
 	from, to string
 }
 
-func spans(t *testing.T, found []Shift) []span {
+func spans(t *testing.T, found []*murphy.Shift) []span {
 	t.Helper()
 	zone := malta(t, "2026-01-01 00:00").Location()
 	out := make([]span, len(found))
 	for i, shift := range found {
-		out[i] = span{shift.UserID, shift.StartsAt.In(zone).Format("01-02 15:04"), shift.EndsAt.In(zone).Format("01-02 15:04")}
+		out[i] = span{shift.GetUserId(), shift.GetStartsAt().AsTime().In(zone).Format("01-02 15:04"), shift.GetEndsAt().AsTime().In(zone).Format("01-02 15:04")}
 	}
 	return out
 }

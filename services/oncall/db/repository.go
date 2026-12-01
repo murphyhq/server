@@ -22,6 +22,7 @@ type Tx interface {
 type Engine[T Tx] interface {
 	GetScheduleRow(ctx context.Context, id string) (*murphy.Schedule, error)
 	GetScheduleRows(ctx context.Context, ids []string) ([]*murphy.Schedule, error)
+	AllScheduleRows(ctx context.Context) ([]*murphy.Schedule, error)
 	ListOverridesDuring(ctx context.Context, scheduleIDs []string, since, until time.Time) (map[string][]*murphy.Override, error)
 	ListScheduleRows(ctx context.Context, teamID string, before string, limit int) ([]*murphy.Schedule, error)
 	ListScheduleTeams(ctx context.Context, scheduleIDs []string) (map[string][]string, error)
@@ -159,6 +160,20 @@ func (r *Repository[T]) GetSchedules(ctx context.Context, ids []string) (_ []*mu
 	schedules, err := r.GetScheduleRows(ctx, ids)
 	if err != nil {
 		return nil, err
+	}
+	if err := r.complete(ctx, schedules); err != nil {
+		return nil, err
+	}
+	return schedules, nil
+}
+
+func (r *Repository[T]) AllSchedules(ctx context.Context) (_ []*murphy.Schedule, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	schedules, err := r.AllScheduleRows(ctx)
+	if err != nil || len(schedules) == 0 {
+		return schedules, err
 	}
 	if err := r.complete(ctx, schedules); err != nil {
 		return nil, err

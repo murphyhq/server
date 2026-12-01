@@ -10,6 +10,37 @@ import (
 	"time"
 )
 
+const activeUserTimeZones = `-- name: ActiveUserTimeZones :many
+SELECT id, time_zone
+FROM users
+WHERE id = ANY($1::uuid[]) AND status = 'active'
+`
+
+type ActiveUserTimeZonesRow struct {
+	ID       string
+	TimeZone string
+}
+
+func (q *Queries) ActiveUserTimeZones(ctx context.Context, ids []string) ([]ActiveUserTimeZonesRow, error) {
+	rows, err := q.db.Query(ctx, activeUserTimeZones, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ActiveUserTimeZonesRow
+	for rows.Next() {
+		var i ActiveUserTimeZonesRow
+		if err := rows.Scan(&i.ID, &i.TimeZone); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const activeUsers = `-- name: ActiveUsers :many
 SELECT id
 FROM users

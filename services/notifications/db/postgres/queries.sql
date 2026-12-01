@@ -17,7 +17,7 @@ SELECT unnest(@ids::uuid[]), @page_id::uuid, @incident_id::uuid, unnest(@user_id
 
 -- name: CreateNotifications :exec
 INSERT INTO notifications (id, subject, subject_id, page_id, user_id, contact_method_id, channel, reason, status, created_at, updated_at)
-SELECT unnest(@ids::uuid[]), @subject::text, @subject_id::uuid, sqlc.narg(page_id)::uuid, unnest(@user_ids::uuid[]), unnest(@contact_method_ids::uuid[]), unnest(@channels::text[]), @reason::text, 'created', @created_at::timestamptz, @created_at::timestamptz;
+SELECT unnest(@ids::uuid[]), unnest(@subjects::text[]), unnest(@subject_ids::uuid[]), sqlc.narg(page_id)::uuid, unnest(@user_ids::uuid[]), unnest(@contact_method_ids::uuid[]), unnest(@channels::text[]), unnest(@reasons::text[]), 'created', @created_at::timestamptz, @created_at::timestamptz;
 
 -- name: UpdateNotificationOutcome :exec
 UPDATE notifications
@@ -130,3 +130,17 @@ SELECT id, contact_method_id, channel, status, failure, created_at
 FROM notifications
 WHERE subject = 'test' AND subject_id = @test_id AND user_id = @user_id
 ORDER BY id;
+
+-- name: StartShiftCheck :exec
+INSERT INTO shift_check (checked_until, updated_at)
+VALUES (@at, @at)
+ON CONFLICT (singleton) DO NOTHING;
+
+-- name: GetShiftCheck :one
+SELECT checked_until
+FROM shift_check;
+
+-- name: AdvanceShiftCheck :execrows
+UPDATE shift_check
+SET checked_until = @checked_until, updated_at = @checked_until
+WHERE checked_until = @previously;

@@ -114,3 +114,8 @@ FROM overrides AS o
 WHERE o.user_id = ANY(@user_ids::uuid[]) AND o.starts_at <= @starts_by AND o.ends_at > @ends_after AND o.schedule_id < @before
 ORDER BY schedule_id DESC
 LIMIT @max_rows;
+
+-- name: ListAllSchedules :many
+SELECT id, name, time_zone, created_at, updated_at
+FROM schedules
+ORDER BY id;

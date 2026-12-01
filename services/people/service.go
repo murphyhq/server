@@ -47,6 +47,7 @@ type Store interface {
 	UserNames(ctx context.Context, ids []string) (map[string]string, error)
 	TeamNames(ctx context.Context, ids []string) (map[string]string, error)
 	ActiveUsers(ctx context.Context, ids []string) ([]string, error)
+	ActiveUserTimeZones(ctx context.Context, ids []string) (map[string]string, error)
 	ListMembershipsOfUser(ctx context.Context, userID string) ([]*murphy.TeamMembership, error)
 	ListNotificationRules(ctx context.Context, userID string) ([]*murphy.NotificationRule, error)
 	ListNotificationRulesOfUsers(ctx context.Context, userIDs []string, urgency murphy.Urgency) ([]*murphy.NotificationRule, error)
@@ -444,6 +445,16 @@ func (s *Service) TeamNames(ctx context.Context, ids []string) (_ map[string]str
 	return s.repo.TeamNames(ctx, ids)
 }
 
+func (s *Service) ActiveUserTimeZones(ctx context.Context, ids []string) (_ map[string]string, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	if len(ids) == 0 {
+		return map[string]string{}, nil
+	}
+	return s.repo.ActiveUserTimeZones(ctx, ids)
+}
+
 func (s *Service) ActiveUsers(ctx context.Context, ids []string) (_ map[string]bool, err error) {
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
@@ -759,6 +770,24 @@ func (s *Service) NotificationPreferencesOfUsers(ctx context.Context, userIDs []
 		preferences[preference.GetUserId()] = preference
 	}
 	return preferences, nil
+}
+
+func (s *Service) ContactMethodsFor(ctx context.Context, userIDs []string, kind murphy.NotificationKind) (_ map[string][]*murphy.ContactMethod, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	methods, err := s.ContactMethodsOfUsers(ctx, userIDs)
+	if err != nil {
+		return nil, err
+	}
+	preferences, err := s.NotificationPreferencesOfUsers(ctx, userIDs, kind)
+	if err != nil {
+		return nil, err
+	}
+	for user, list := range methods {
+		methods[user] = slices.DeleteFunc(list, func(method *murphy.ContactMethod) bool { return !preferences[user].Wants(method.GetType()) })
+	}
+	return methods, nil
 }
 
 func DefaultNotificationPreference(userID string, kind murphy.NotificationKind) *murphy.NotificationPreference {

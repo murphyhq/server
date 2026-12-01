@@ -27,6 +27,7 @@ type Repository interface {
 	DeleteEmailProvider(ctx context.Context) error
 	RecordEmailProviderCheck(ctx context.Context, provider *murphy.EmailProvider) error
 	GetTestPage(ctx context.Context, id, userID string) (*TestPage, error)
+	ShiftCheckedUntil(ctx context.Context, now time.Time) (time.Time, error)
 }
 
 type Policies interface {
@@ -35,13 +36,15 @@ type Policies interface {
 
 type OnCall interface {
 	WhoIsOnCall(ctx context.Context, scheduleIDs []string, at time.Time) (map[string]string, error)
+	AllShifts(ctx context.Context, from, to time.Time) ([]*murphy.Shift, error)
 }
 
 type People interface {
 	ActiveUsers(ctx context.Context, ids []string) (map[string]bool, error)
+	ActiveUserTimeZones(ctx context.Context, ids []string) (map[string]string, error)
 	ContactMethodsOfUsers(ctx context.Context, userIDs []string) (map[string][]*murphy.ContactMethod, error)
 	NotificationRulesOfUsers(ctx context.Context, userIDs []string, urgency murphy.Urgency) (map[string]*murphy.NotificationRule, error)
-	NotificationPreferencesOfUsers(ctx context.Context, userIDs []string, kind murphy.NotificationKind) (map[string]*murphy.NotificationPreference, error)
+	ContactMethodsFor(ctx context.Context, userIDs []string, kind murphy.NotificationKind) (map[string][]*murphy.ContactMethod, error)
 	DisableContactMethod(ctx context.Context, method *murphy.ContactMethod, reason string, at time.Time) error
 }
 
@@ -56,6 +59,12 @@ type Change struct {
 	Outcome       *murphy.Notification
 	Messages      []*ScheduledMessage
 	StopWaiting   string
+	ShiftCheck    *ShiftCheck
+}
+
+type ShiftCheck struct {
+	Previously time.Time
+	Until      time.Time
 }
 
 type ScheduledMessage struct {
@@ -66,9 +75,12 @@ type ScheduledMessage struct {
 }
 
 const (
-	HandledRetention = 7 * 24 * time.Hour
-	FollowUpDeadline = 5 * time.Minute
-	TestPageInterval = time.Minute
+	HandledRetention  = 7 * 24 * time.Hour
+	FollowUpDeadline  = 5 * time.Minute
+	TestPageInterval  = time.Minute
+	ShiftReminderLead = time.Hour
+	ShiftCatchUp      = 10 * time.Minute
+	shiftLookAround   = 7 * 24 * time.Hour
 )
 
 type Service struct {
@@ -199,22 +211,16 @@ func (s *Service) followUp(ctx context.Context, messageID string, incident *murp
 	if err != nil {
 		return fmt.Errorf("find who was paged: %w", err)
 	}
-	methods, err := s.people.ContactMethodsOfUsers(ctx, users)
+	methods, err := s.people.ContactMethodsFor(ctx, users, murphy.NotificationKind_NOTIFICATION_KIND_INCIDENT_UPDATES)
 	if err != nil {
-		return fmt.Errorf("find contact methods: %w", err)
-	}
-	preferences, err := s.people.NotificationPreferencesOfUsers(ctx, users, murphy.NotificationKind_NOTIFICATION_KIND_INCIDENT_UPDATES)
-	if err != nil {
-		return fmt.Errorf("find who wants incident updates, and how: %w", err)
+		return fmt.Errorf("find how people want incident updates: %w", err)
 	}
 	now := murphy.Now()
 	deadline := timestamppb.New(now.AsTime().Add(FollowUpDeadline))
 	var created []*murphy.Notification
 	for _, user := range users {
 		for _, method := range methods[user] {
-			if preferences[user].Wants(method.GetType()) {
-				created = append(created, newNotification(incident, reason, method, now, deadline))
-			}
+			created = append(created, newNotification(incident, reason, method, now, deadline))
 		}
 	}
 	messages, err := notificationsCreated(ctx, created)
@@ -337,6 +343,81 @@ func (s *Service) policyVersion(ctx context.Context, id string, version int32) (
 	}
 	s.versions.Store(key, policy)
 	return policy, nil
+}
+
+func (s *Service) RemindShifts(ctx context.Context) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	now := time.Now().UTC().Truncate(time.Second)
+	checked, err := s.repo.ShiftCheckedUntil(ctx, now)
+	if err != nil || !now.After(checked) {
+		return err
+	}
+	since := checked
+	if oldest := now.Add(-ShiftCatchUp); since.Before(oldest) {
+		since = oldest
+	}
+	shifts, err := s.oncall.AllShifts(ctx, since.Add(-shiftLookAround), now.Add(ShiftReminderLead+shiftLookAround))
+	if err != nil {
+		return fmt.Errorf("find shifts: %w", err)
+	}
+	var due []*murphy.Notification
+	for _, shift := range shifts {
+		if within(shift.GetStartsAt(), since.Add(ShiftReminderLead), now.Add(ShiftReminderLead)) {
+			due = append(due, &murphy.Notification{Reason: murphy.NotificationReason_NOTIFICATION_REASON_SHIFT_STARTING, UserId: shift.GetUserId(), ShiftReminder: &murphy.ShiftReminder{Shift: shift}})
+		}
+		if within(shift.GetEndsAt(), since, now) {
+			due = append(due, &murphy.Notification{Reason: murphy.NotificationReason_NOTIFICATION_REASON_SHIFT_ENDED, UserId: shift.GetUserId(), ShiftReminder: &murphy.ShiftReminder{Shift: shift}})
+		}
+	}
+	created, err := s.remind(ctx, due)
+	if err != nil {
+		return err
+	}
+	messages, err := notificationsCreated(ctx, created)
+	if err != nil {
+		return err
+	}
+	_, err = s.repo.Record(ctx, &Change{Notifications: created, Messages: messages, ShiftCheck: &ShiftCheck{Previously: checked, Until: now}})
+	return err
+}
+
+func within(at *timestamppb.Timestamp, after, until time.Time) bool {
+	return at.AsTime().After(after) && !at.AsTime().After(until)
+}
+
+func (s *Service) remind(ctx context.Context, due []*murphy.Notification) ([]*murphy.Notification, error) {
+	if len(due) == 0 {
+		return nil, nil
+	}
+	users := make([]string, len(due))
+	for i, notification := range due {
+		users[i] = notification.GetUserId()
+	}
+	zones, err := s.people.ActiveUserTimeZones(ctx, users)
+	if err != nil {
+		return nil, fmt.Errorf("find who is still here, and their time zones: %w", err)
+	}
+	methods, err := s.people.ContactMethodsFor(ctx, users, murphy.NotificationKind_NOTIFICATION_KIND_SHIFT_REMINDERS)
+	if err != nil {
+		return nil, fmt.Errorf("find how people want shift reminders: %w", err)
+	}
+	now := murphy.Now()
+	deadline := timestamppb.New(now.AsTime().Add(FollowUpDeadline))
+	var created []*murphy.Notification
+	for _, notification := range due {
+		zone, active := zones[notification.GetUserId()]
+		if !active {
+			continue
+		}
+		for _, method := range methods[notification.GetUserId()] {
+			reminder := newNotification(nil, notification.GetReason(), method, now, deadline)
+			reminder.ShiftReminder = &murphy.ShiftReminder{Shift: notification.GetShiftReminder().GetShift(), TimeZone: zone}
+			created = append(created, reminder)
+		}
+	}
+	return created, nil
 }
 
 func newNotification(incident *murphy.Incident, reason murphy.NotificationReason, method *murphy.ContactMethod, now, deadline *timestamppb.Timestamp) *murphy.Notification {

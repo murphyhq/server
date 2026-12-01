@@ -70,3 +70,9 @@ type ScheduledMessage struct {
 	WaitingIncidentID     *string
 	WaitingNotificationID *string
 }
+
+type ShiftCheck struct {
+	Singleton    bool
+	CheckedUntil time.Time
+	UpdatedAt    time.Time
+}

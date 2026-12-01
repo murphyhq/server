@@ -11,6 +11,50 @@ import (
 	"time"
 )
 
+const activeUserTimeZones = `-- name: ActiveUserTimeZones :many
+SELECT id, time_zone
+FROM users
+WHERE id IN (/*SLICE:ids*/?) AND status = 'active'
+`
+
+type ActiveUserTimeZonesRow struct {
+	ID       string
+	TimeZone string
+}
+
+func (q *Queries) ActiveUserTimeZones(ctx context.Context, ids []string) ([]ActiveUserTimeZonesRow, error) {
+	query := activeUserTimeZones
+	var queryParams []interface{}
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ActiveUserTimeZonesRow
+	for rows.Next() {
+		var i ActiveUserTimeZonesRow
+		if err := rows.Scan(&i.ID, &i.TimeZone); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const activeUsers = `-- name: ActiveUsers :many
 SELECT id
 FROM users

@@ -160,6 +160,41 @@ func Run(t *testing.T, open func(t *testing.T) notifications.Repository) {
 		}
 	})
 
+	t.Run("checks each minute of shifts once, recording its reminders only with it", func(t *testing.T) {
+		repo := open(t)
+		started := time.Now().UTC().Truncate(time.Second)
+		checked, err := repo.ShiftCheckedUntil(t.Context(), started)
+		require.NoError(t, err)
+		again, err := repo.ShiftCheckedUntil(t.Context(), started.Add(time.Hour))
+		require.NoError(t, err)
+		reminder := func(schedule string) *murphy.Notification {
+			n := newNotification(nil, nil, murphy.NewID())
+			n.Reason = murphy.NotificationReason_NOTIFICATION_REASON_SHIFT_STARTING
+			n.ShiftReminder = &murphy.ShiftReminder{Shift: &murphy.Shift{ScheduleId: schedule}}
+			return n
+		}
+		next := started.Add(time.Minute)
+
+		first, err := repo.Record(t.Context(), &notifications.Change{
+			Notifications: []*murphy.Notification{reminder(murphy.NewID()), reminder(murphy.NewID())},
+			ShiftCheck:    &notifications.ShiftCheck{Previously: checked, Until: next},
+		})
+		require.NoError(t, err)
+		second, err := repo.Record(t.Context(), &notifications.Change{
+			Notifications: []*murphy.Notification{reminder(murphy.NewID())},
+			ShiftCheck:    &notifications.ShiftCheck{Previously: checked, Until: next},
+		})
+		require.NoError(t, err)
+		now, err := repo.ShiftCheckedUntil(t.Context(), next.Add(time.Hour))
+		require.NoError(t, err)
+
+		assert.Equal(t, started, checked, "the first check starts now")
+		assert.Equal(t, started, again, "and later calls don't move it")
+		assert.True(t, first, "two reminders on different schedules, in one go")
+		assert.False(t, second, "another notifier checked these minutes already")
+		assert.Equal(t, next, now)
+	})
+
 	t.Run("keeps a test page's deliveries for the person who sent it, and counts their tests", func(t *testing.T) {
 		repo := open(t)
 		ana, test := murphy.NewID(), murphy.NewID()

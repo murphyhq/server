@@ -102,3 +102,8 @@ FROM overrides AS o
 WHERE o.user_id IN (sqlc.slice(covering)) AND o.starts_at <= sqlc.arg(starts_by) AND o.ends_at > sqlc.arg(ends_after) AND o.schedule_id < sqlc.arg(before)
 ORDER BY schedule_id DESC
 LIMIT ?;
+
+-- name: ListAllSchedules :many
+SELECT id, name, time_zone, created_at, updated_at
+FROM schedules
+ORDER BY id;

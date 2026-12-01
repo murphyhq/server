@@ -77,6 +77,7 @@ type userSpec struct {
 	atOnce       bool
 	deactivated  bool
 	updates      []client.ContactMethodType
+	reminders    []client.ContactMethodType
 	emailAfter   time.Duration
 }
 
@@ -94,6 +95,10 @@ func ReachedAtOnce() UserOption {
 
 func WantsUpdatesBy(channels ...client.ContactMethodType) UserOption {
 	return func(s *userSpec) { s.updates = channels }
+}
+
+func WantsShiftRemindersBy(channels ...client.ContactMethodType) UserOption {
+	return func(s *userSpec) { s.reminders = channels }
 }
 
 func EmailAfter(delay time.Duration) UserOption {
@@ -152,7 +157,10 @@ func (m *Murphy) User(options ...UserOption) *User {
 		user.emailAfter(spec.emailAfter)
 	}
 	if spec.updates != nil {
-		user.wantUpdatesBy(spec.updates)
+		user.wants(client.IncidentUpdates, spec.updates)
+	}
+	if spec.reminders != nil {
+		user.wants(client.ShiftReminders, spec.reminders)
 	}
 	if spec.deactivated {
 		user.deactivate()
@@ -160,10 +168,10 @@ func (m *Murphy) User(options ...UserOption) *User {
 	return user
 }
 
-func (u *User) wantUpdatesBy(channels []client.ContactMethodType) {
+func (u *User) wants(kind client.NotificationKind, channels []client.ContactMethodType) {
 	u.m.t.Helper()
-	set, err := u.Own().SetNotificationPreferenceWithResponse(u.m.t.Context(), client.IncidentUpdates, client.NotificationPreferenceInput{Channels: channels})
-	u.m.ok(set, err, "choose how incident updates reach "+u.Email)
+	set, err := u.Own().SetNotificationPreferenceWithResponse(u.m.t.Context(), kind, client.NotificationPreferenceInput{Channels: channels})
+	u.m.ok(set, err, "choose how "+string(kind)+" reach "+u.Email)
 }
 
 func (u *User) deactivate() {

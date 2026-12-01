@@ -10,6 +10,25 @@ import (
 	"time"
 )
 
+const advanceShiftCheck = `-- name: AdvanceShiftCheck :execrows
+UPDATE shift_check
+SET checked_until = $1, updated_at = $1
+WHERE checked_until = $2
+`
+
+type AdvanceShiftCheckParams struct {
+	CheckedUntil time.Time
+	Previously   time.Time
+}
+
+func (q *Queries) AdvanceShiftCheck(ctx context.Context, arg AdvanceShiftCheckParams) (int64, error) {
+	result, err := q.db.Exec(ctx, advanceShiftCheck, arg.CheckedUntil, arg.Previously)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const cancelWaitingNotifications = `-- name: CancelWaitingNotifications :exec
 UPDATE notifications
 SET status = 'cancelled', updated_at = $1
@@ -47,31 +66,31 @@ func (q *Queries) ClaimMessages(ctx context.Context, arg ClaimMessagesParams) er
 
 const createNotifications = `-- name: CreateNotifications :exec
 INSERT INTO notifications (id, subject, subject_id, page_id, user_id, contact_method_id, channel, reason, status, created_at, updated_at)
-SELECT unnest($1::uuid[]), $2::text, $3::uuid, $4::uuid, unnest($5::uuid[]), unnest($6::uuid[]), unnest($7::text[]), $8::text, 'created', $9::timestamptz, $9::timestamptz
+SELECT unnest($1::uuid[]), unnest($2::text[]), unnest($3::uuid[]), $4::uuid, unnest($5::uuid[]), unnest($6::uuid[]), unnest($7::text[]), unnest($8::text[]), 'created', $9::timestamptz, $9::timestamptz
 `
 
 type CreateNotificationsParams struct {
 	Ids              []string
-	Subject          string
-	SubjectID        string
+	Subjects         []string
+	SubjectIds       []string
 	PageID           *string
 	UserIds          []string
 	ContactMethodIds []string
 	Channels         []string
-	Reason           string
+	Reasons          []string
 	CreatedAt        time.Time
 }
 
 func (q *Queries) CreateNotifications(ctx context.Context, arg CreateNotificationsParams) error {
 	_, err := q.db.Exec(ctx, createNotifications,
 		arg.Ids,
-		arg.Subject,
-		arg.SubjectID,
+		arg.Subjects,
+		arg.SubjectIds,
 		arg.PageID,
 		arg.UserIds,
 		arg.ContactMethodIds,
 		arg.Channels,
-		arg.Reason,
+		arg.Reasons,
 		arg.CreatedAt,
 	)
 	return err
@@ -224,6 +243,18 @@ func (q *Queries) GetEmailProvider(ctx context.Context) (GetEmailProviderRow, er
 		&i.CheckedAt,
 	)
 	return i, err
+}
+
+const getShiftCheck = `-- name: GetShiftCheck :one
+SELECT checked_until
+FROM shift_check
+`
+
+func (q *Queries) GetShiftCheck(ctx context.Context) (time.Time, error) {
+	row := q.db.QueryRow(ctx, getShiftCheck)
+	var checked_until time.Time
+	err := row.Scan(&checked_until)
+	return checked_until, err
 }
 
 const listTestNotifications = `-- name: ListTestNotifications :many
@@ -546,6 +577,17 @@ func (q *Queries) SetEmailProvider(ctx context.Context, arg SetEmailProviderPara
 		arg.Secret,
 		arg.UpdatedAt,
 	)
+	return err
+}
+
+const startShiftCheck = `-- name: StartShiftCheck :exec
+INSERT INTO shift_check (checked_until, updated_at)
+VALUES ($1, $1)
+ON CONFLICT (singleton) DO NOTHING
+`
+
+func (q *Queries) StartShiftCheck(ctx context.Context, at time.Time) error {
+	_, err := q.db.Exec(ctx, startShiftCheck, at)
 	return err
 }
 

@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/murphyhq/server/client"
+	"github.com/murphyhq/server/services/notifications/providers/webhook"
 	"github.com/murphyhq/server/tests/murphytest"
 )
 
@@ -176,4 +177,21 @@ func shiftsSinceTheRotationStarted(items []client.Shift) []shift {
 		shifts[i] = shift{item.User.Id, item.StartsAt.Sub(rotationStart), item.EndsAt.Sub(rotationStart)}
 	}
 	return shifts
+}
+
+func TestSomeoneHearsTheirShiftEndedAndThatTheNextStartsInAnHour(t *testing.T) {
+	m := murphytest.New(t)
+	ana := m.User(murphytest.WithWebhook(), murphytest.WantsShiftRemindersBy(client.Webhook))
+	bo := m.User()
+	handoff := time.Now().Add(10 * time.Second).Truncate(time.Second)
+	schedule := createSchedule(t, m, client.ScheduleInput{
+		Name:   m.Name("schedule"),
+		Layers: []client.Layer{{TurnLengthSeconds: 60 * 60, StartsAt: handoff.Add(-time.Hour), Participants: references(ana.ID, bo.ID)}},
+	})
+
+	received := ana.Webhook().WaitForWebhooks(2)
+
+	assert.ElementsMatch(t, []webhook.WebhookType{webhook.ShiftEnded, webhook.ShiftStarting}, []webhook.WebhookType{received[0].Body.Type, received[1].Body.Type})
+	assert.Equal(t, schedule, received[0].Body.Data.Shift.Schedule.Id)
+	assert.True(t, received[0].Verified)
 }

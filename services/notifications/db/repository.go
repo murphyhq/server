@@ -19,6 +19,7 @@ type Tx interface {
 	DeleteWaitingMessages(ctx context.Context, incidentID string, at time.Time) error
 	LockDueMessages(ctx context.Context, now time.Time, limit int) ([]*notifications.ScheduledMessage, error)
 	ClaimMessages(ctx context.Context, ids []string, until time.Time) error
+	AdvanceShiftCheck(ctx context.Context, previously, until time.Time) (bool, error)
 }
 
 type Engine[T Tx] interface {
@@ -30,6 +31,7 @@ type Engine[T Tx] interface {
 	SetEmailProvider(ctx context.Context, provider *murphy.EmailProvider) error
 	DeleteEmailProvider(ctx context.Context) error
 	RecordEmailProviderCheck(ctx context.Context, provider *murphy.EmailProvider) error
+	ShiftCheckedUntil(ctx context.Context, now time.Time) (time.Time, error)
 	Transaction(ctx context.Context, work func(tx T) error) error
 	Migrate(ctx context.Context) error
 	Ping(ctx context.Context) error
@@ -67,6 +69,12 @@ func (r *Repository[T]) Record(ctx context.Context, change *notifications.Change
 		if change.MessageID != "" {
 			first, err := tx.MarkHandled(ctx, change.MessageID, now)
 			if err != nil || !first {
+				return err
+			}
+		}
+		if check := change.ShiftCheck; check != nil {
+			advanced, err := tx.AdvanceShiftCheck(ctx, check.Previously, check.Until)
+			if err != nil || !advanced {
 				return err
 			}
 		}

@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"io"
 	"mime"
+	"mime/quotedprintable"
 	"net/mail"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/murphyhq/server"
 	"github.com/murphyhq/server/services/notifications"
@@ -83,4 +85,20 @@ func TestATestPageSaysWhatItIs(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "[Murphy] Test page", subject)
 	assert.Contains(t, string(body), "Murphy can reach you here")
+}
+
+func TestAShiftReminderSaysWhenInThePersonsOwnTime(t *testing.T) {
+	reminder := page("", murphy.NotificationReason_NOTIFICATION_REASON_SHIFT_STARTING)
+	reminder.Incident = nil
+	reminder.ShiftReminder = &murphy.ShiftReminder{
+		Shift:    &murphy.Shift{ScheduleId: "schedule-1", ScheduleName: "platform", StartsAt: timestamppb.New(time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC))},
+		TimeZone: "America/Sao_Paulo",
+	}
+
+	message, subject := read(t, reminder)
+
+	body, err := io.ReadAll(quotedprintable.NewReader(message.Body))
+	require.NoError(t, err)
+	assert.Equal(t, "[Murphy] Your on-call shift on platform starts at 06:00", subject)
+	assert.Contains(t, string(body), "starts Monday 30 November at 06:00, Sao Paulo time.")
 }

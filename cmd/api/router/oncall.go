@@ -236,7 +236,7 @@ func (s *Server) ListShifts(ctx context.Context, request ListShiftsRequestObject
 	n := newNames()
 	items := make([]Shift, len(found))
 	for i, shift := range found {
-		items[i] = Shift{Schedule: n.schedule(shift.ScheduleID), User: n.user(shift.UserID), StartsAt: shift.StartsAt, EndsAt: shift.EndsAt}
+		items[i] = Shift{Schedule: n.schedule(shift.GetScheduleId()), User: n.user(shift.GetUserId()), StartsAt: shift.GetStartsAt().AsTime(), EndsAt: shift.GetEndsAt().AsTime()}
 	}
 	return ListShifts200JSONResponse{Items: items, NextCursor: next}, s.name(ctx, n)
 }

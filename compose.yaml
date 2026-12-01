@@ -319,6 +319,7 @@ services:
       MURPHY_WEBHOOK_ALLOWED_NETWORKS: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
       MURPHY_EMAIL_CA_FILE: /src/.murphy/mail/ca.crt
       MURPHY_EMAIL_CHECK_INTERVAL: 5s
+      MURPHY_SHIFT_CHECK_INTERVAL: 2s
       MURPHY_SECRET_SMTP_PASSWORD: murphy-local
     depends_on:
       lgtm:

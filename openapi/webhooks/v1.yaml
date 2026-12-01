@@ -28,7 +28,7 @@ webhooks:
   incident.acknowledged:
     post:
       summary: An incident someone was paged for is acknowledged
-      description: Sent to every contact method of everyone already paged for the incident.
+      description: Sent to everyone already paged for the incident who chose webhooks for incident updates.
       parameters:
         - $ref: "#/components/parameters/WebhookID"
         - $ref: "#/components/parameters/WebhookTimestamp"
@@ -45,7 +45,41 @@ webhooks:
   incident.resolved:
     post:
       summary: An incident someone was paged for is resolved
-      description: Sent to every contact method of everyone already paged for the incident.
+      description: Sent to everyone already paged for the incident who chose webhooks for incident updates.
+      parameters:
+        - $ref: "#/components/parameters/WebhookID"
+        - $ref: "#/components/parameters/WebhookTimestamp"
+        - $ref: "#/components/parameters/WebhookSignature"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Webhook"
+      responses:
+        "200":
+          description: Received.
+  shift.starting:
+    post:
+      summary: Someone's on-call shift starts in an hour
+      description: Sent an hour before a shift starts, to the person on call, if they chose webhooks for shift reminders.
+      parameters:
+        - $ref: "#/components/parameters/WebhookID"
+        - $ref: "#/components/parameters/WebhookTimestamp"
+        - $ref: "#/components/parameters/WebhookSignature"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Webhook"
+      responses:
+        "200":
+          description: Received.
+  shift.ended:
+    post:
+      summary: Someone's on-call shift has ended
+      description: Sent when a shift ends, to the person who was on call, if they chose webhooks for shift reminders.
       parameters:
         - $ref: "#/components/parameters/WebhookID"
         - $ref: "#/components/parameters/WebhookTimestamp"
@@ -96,21 +130,38 @@ components:
           $ref: "#/components/schemas/WebhookData"
     WebhookType:
       type: string
-      enum: [incident.paged, incident.acknowledged, incident.resolved, test.page]
-      description: "`test.page` is a test someone sent to check their contact methods reach them; it carries no incident."
+      enum: [incident.paged, incident.acknowledged, incident.resolved, test.page, shift.starting, shift.ended]
+      description: "`test.page` is a test someone sent to check their contact methods reach them; it carries no incident. `shift.starting` and `shift.ended` carry the shift instead of an incident."
     WebhookData:
       type: object
       required: [user, contact_method]
       properties:
         incident:
           $ref: "#/components/schemas/WebhookIncident"
-          description: Present for every type except `test.page`.
+          description: Present for the `incident.*` types.
         user:
           $ref: "#/components/schemas/Reference"
         contact_method:
           $ref: "#/components/schemas/Reference"
         escalation:
           $ref: "#/components/schemas/WebhookEscalation"
+        shift:
+          $ref: "#/components/schemas/WebhookShift"
+          description: Present for the `shift.*` types.
+    WebhookShift:
+      type: object
+      required: [schedule, starts_at, ends_at]
+      properties:
+        schedule:
+          $ref: "#/components/schemas/Reference"
+        starts_at:
+          type: string
+          format: date-time
+          description: When the shift starts. For `shift.ended`, a shift longer than a week is said to start a week before it ended.
+        ends_at:
+          type: string
+          format: date-time
+          description: When the shift ends. For `shift.starting`, a shift longer than a week is said to end a week after it starts.
     WebhookIncident:
       type: object
       required: [id, number, service, title, status, urgency, created_at]
