@@ -141,13 +141,21 @@ func teamNames() []string {
 	return slices.Compact(names)
 }
 
-func seedWebhooks(ctx context.Context, api *client.ClientWithResponses, apiURL string, users map[string]string, receiver string) error {
+func signInEveryone(ctx context.Context, api *client.ClientWithResponses, apiURL string, users map[string]string) (map[string]*client.ClientWithResponses, error) {
+	own := make(map[string]*client.ClientWithResponses, len(seededUsers))
 	for _, user := range seededUsers {
-		own, err := signInAs(ctx, api, apiURL, users[user.email], user.email)
+		signedIn, err := signInAs(ctx, api, apiURL, users[user.email], user.email)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		methods, err := own.ListContactMethodsWithResponse(ctx)
+		own[user.email] = signedIn
+	}
+	return own, nil
+}
+
+func seedWebhooks(ctx context.Context, own map[string]*client.ClientWithResponses, receiver string) error {
+	for _, user := range seededUsers {
+		methods, err := own[user.email].ListContactMethodsWithResponse(ctx)
 		if err := expect(methods, err, http.StatusOK, "list contact methods of "+user.email); err != nil {
 			return err
 		}
@@ -155,8 +163,34 @@ func seedWebhooks(ctx context.Context, api *client.ClientWithResponses, apiURL s
 			continue
 		}
 		local, _, _ := strings.Cut(user.email, "@")
-		created, err := own.CreateContactMethodWithResponse(ctx, nil, client.ContactMethodInput{Type: client.Webhook, Address: receiver + failingWebhooks[local] + "/" + local})
+		created, err := own[user.email].CreateContactMethodWithResponse(ctx, nil, client.ContactMethodInput{Type: client.Webhook, Address: receiver + failingWebhooks[local] + "/" + local})
 		if err := expect(created, err, http.StatusCreated, "create webhook for "+user.email); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type seededPreference struct {
+	email    string
+	kind     client.NotificationKind
+	channels []client.ContactMethodType
+}
+
+var seededPreferences = []seededPreference{
+	{"ana@murphy.test", client.IncidentUpdates, []client.ContactMethodType{client.Push, client.Email}},
+	{"bo@murphy.test", client.Covers, []client.ContactMethodType{}},
+	{"cy@murphy.test", client.IncidentUpdates, []client.ContactMethodType{client.Push, client.Webhook}},
+	{"dee@murphy.test", client.ShiftReminders, []client.ContactMethodType{client.Push}},
+	{"yara@murphy.test", client.IncidentUpdates, []client.ContactMethodType{client.Email}},
+	{"yara@murphy.test", client.ShiftReminders, []client.ContactMethodType{client.Email}},
+	{"leo@murphy.test", client.IncidentUpdates, []client.ContactMethodType{}},
+}
+
+func seedPreferences(ctx context.Context, own map[string]*client.ClientWithResponses) error {
+	for _, preference := range seededPreferences {
+		set, err := own[preference.email].SetNotificationPreferenceWithResponse(ctx, preference.kind, client.NotificationPreferenceInput{Channels: preference.channels})
+		if err := expect(set, err, http.StatusOK, "choose how "+preference.email+" gets "+string(preference.kind)); err != nil {
 			return err
 		}
 	}
