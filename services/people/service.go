@@ -679,6 +679,11 @@ var (
 		murphy.NotificationKind_NOTIFICATION_KIND_SHIFT_REMINDERS,
 		murphy.NotificationKind_NOTIFICATION_KIND_COVERS,
 	}
+	defaultChannels = map[murphy.NotificationKind][]murphy.ContactMethodType{
+		murphy.NotificationKind_NOTIFICATION_KIND_INCIDENT_UPDATES: {murphy.ContactMethodType_CONTACT_METHOD_TYPE_PUSH},
+		murphy.NotificationKind_NOTIFICATION_KIND_SHIFT_REMINDERS:  {murphy.ContactMethodType_CONTACT_METHOD_TYPE_EMAIL, murphy.ContactMethodType_CONTACT_METHOD_TYPE_PUSH},
+		murphy.NotificationKind_NOTIFICATION_KIND_COVERS:           {murphy.ContactMethodType_CONTACT_METHOD_TYPE_EMAIL},
+	}
 	preferenceChannels = []murphy.ContactMethodType{
 		murphy.ContactMethodType_CONTACT_METHOD_TYPE_PUSH,
 		murphy.ContactMethodType_CONTACT_METHOD_TYPE_EMAIL,
@@ -695,14 +700,13 @@ func (s *Service) NotificationPreferences(ctx context.Context, userID string) (_
 	if err != nil {
 		return nil, fmt.Errorf("list notification preferences: %w", err)
 	}
+	chosen := map[murphy.NotificationKind]*murphy.NotificationPreference{}
+	for _, preference := range custom {
+		chosen[preference.GetKind()] = preference
+	}
 	preferences := make([]*murphy.NotificationPreference, len(notificationKinds))
 	for i, kind := range notificationKinds {
-		preferences[i] = DefaultNotificationPreference(userID, kind)
-		for _, preference := range custom {
-			if preference.GetKind() == kind {
-				preferences[i] = preference
-			}
-		}
+		preferences[i] = cmp.Or(chosen[kind], DefaultNotificationPreference(userID, kind))
 	}
 	return preferences, nil
 }
@@ -715,7 +719,7 @@ func (s *Service) SetNotificationPreference(ctx context.Context, in *murphy.Noti
 	if err := validPreference(in); err != nil {
 		return nil, err
 	}
-	preference := &murphy.NotificationPreference{UserId: in.GetUserId(), Kind: in.GetKind(), Channels: slices.Compact(slices.Sorted(slices.Values(in.GetChannels()))), Custom: true}
+	preference := &murphy.NotificationPreference{UserId: in.GetUserId(), Kind: in.GetKind(), Channels: in.GetChannels(), Custom: true}
 	if err := s.repo.SetNotificationPreference(ctx, preference, time.Now().UTC()); err != nil {
 		return nil, fmt.Errorf("set notification preference: %w", err)
 	}
@@ -727,8 +731,8 @@ func (s *Service) ResetNotificationPreference(ctx context.Context, userID string
 	ctx = span.Set(ctx, telemetry.WithField("user.id", userID))
 	defer span.End(&err)
 
-	if !slices.Contains(notificationKinds, kind) {
-		return &murphy.FieldError{Field: "kind", Reason: "must be incident_updates, shift_reminders or covers"}
+	if _, known := defaultChannels[kind]; !known {
+		return errUnknownKind
 	}
 	if err := s.repo.DeleteNotificationPreference(ctx, userID, kind); err != nil {
 		return fmt.Errorf("reset notification preference: %w", err)
@@ -758,26 +762,23 @@ func (s *Service) NotificationPreferencesOfUsers(ctx context.Context, userIDs []
 }
 
 func DefaultNotificationPreference(userID string, kind murphy.NotificationKind) *murphy.NotificationPreference {
-	preference := &murphy.NotificationPreference{UserId: userID, Kind: kind}
-	switch kind {
-	case murphy.NotificationKind_NOTIFICATION_KIND_INCIDENT_UPDATES:
-		preference.Channels = []murphy.ContactMethodType{murphy.ContactMethodType_CONTACT_METHOD_TYPE_PUSH}
-	case murphy.NotificationKind_NOTIFICATION_KIND_SHIFT_REMINDERS:
-		preference.Channels = []murphy.ContactMethodType{murphy.ContactMethodType_CONTACT_METHOD_TYPE_EMAIL, murphy.ContactMethodType_CONTACT_METHOD_TYPE_PUSH}
-	case murphy.NotificationKind_NOTIFICATION_KIND_COVERS:
-		preference.Channels = []murphy.ContactMethodType{murphy.ContactMethodType_CONTACT_METHOD_TYPE_EMAIL}
-	}
-	return preference
+	return &murphy.NotificationPreference{UserId: userID, Kind: kind, Channels: slices.Clone(defaultChannels[kind])}
 }
+
+var errUnknownKind = &murphy.FieldError{Field: "kind", Reason: "must be incident_updates, shift_reminders or covers"}
 
 func validPreference(preference *murphy.NotificationPreference) error {
 	var errs []error
-	if !slices.Contains(notificationKinds, preference.GetKind()) {
-		errs = append(errs, &murphy.FieldError{Field: "kind", Reason: "must be incident_updates, shift_reminders or covers"})
+	if _, known := defaultChannels[preference.GetKind()]; !known {
+		errs = append(errs, errUnknownKind)
 	}
 	for i, channel := range preference.GetChannels() {
-		if !slices.Contains(preferenceChannels, channel) {
-			errs = append(errs, &murphy.FieldError{Field: fmt.Sprintf("channels[%d]", i), Reason: "must be push, email or webhook"})
+		field := fmt.Sprintf("channels[%d]", i)
+		switch {
+		case !slices.Contains(preferenceChannels, channel):
+			errs = append(errs, &murphy.FieldError{Field: field, Reason: "must be push, email or webhook"})
+		case slices.Contains(preference.GetChannels()[:i], channel):
+			errs = append(errs, &murphy.FieldError{Field: field, Reason: "repeats an earlier channel"})
 		}
 	}
 	return errors.Join(errs...)

@@ -1,9 +1,7 @@
 package people_test
 
 import (
-	"context"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -53,19 +51,14 @@ func TestAChoiceReplacesTheDefaultForThatKindOnly(t *testing.T) {
 	assert.False(t, preferences[2].GetCustom())
 }
 
-func TestChoosingChannelsSavesEachOnce(t *testing.T) {
+func TestAChannelChosenTwiceIsRefused(t *testing.T) {
 	repo := NewMockRepository(t)
-	var saved *murphy.NotificationPreference
-	repo.EXPECT().SetNotificationPreference(mock.Anything, mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, preference *murphy.NotificationPreference, _ time.Time) error {
-		saved = preference
-		return nil
-	})
 
 	_, err := people.New(repo).SetNotificationPreference(t.Context(), &murphy.NotificationPreference{UserId: dina, Kind: covers, Channels: []murphy.ContactMethodType{webhook, push, webhook}})
 
-	require.NoError(t, err)
-	assert.Equal(t, []murphy.ContactMethodType{webhook, push}, saved.GetChannels())
-	assert.True(t, saved.GetCustom())
+	require.ErrorIs(t, err, murphy.ErrInvalid)
+	assert.Contains(t, err.Error(), "channels[2] repeats an earlier channel")
+	repo.AssertNotCalled(t, "SetNotificationPreference", mock.Anything, mock.Anything, mock.Anything)
 }
 
 func TestOnlyChannelsMurphyCanSendInformationOnAreAccepted(t *testing.T) {
