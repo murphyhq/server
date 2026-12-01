@@ -20,7 +20,6 @@ import (
 
 type TeamRoles interface {
 	TeamRolesOf(ctx context.Context, userID string) (map[string]murphy.TeamRole, error)
-	GetContactMethod(ctx context.Context, id string) (*murphy.ContactMethod, error)
 }
 
 type PolicyOwners interface {
@@ -53,7 +52,6 @@ var rules = map[string]rule{
 	"sessions:own":        {anyone: true},
 	"install:manage":      {adminOnly: true},
 	"users:self":          {check: (*access).isSelf},
-	"contact-methods:own": {check: (*access).ownsContactMethod},
 	"incidents:respond":   {check: (*access).respondsTo},
 	"teams:manage":        {owner: (*access).theTeam},
 	"policies:manage":     {owner: (*access).teamOfPolicy},
@@ -149,14 +147,6 @@ func (a *access) isSelf(_ context.Context, c caller, id string) error {
 		return nil
 	}
 	return &murphy.ForbiddenError{Reason: "only admins can do this for someone else"}
-}
-
-func (a *access) ownsContactMethod(ctx context.Context, c caller, id string) error {
-	method, err := a.people.GetContactMethod(ctx, id)
-	if err != nil {
-		return err
-	}
-	return a.isSelf(ctx, c, method.GetUserId())
 }
 
 func (a *access) respondsTo(ctx context.Context, c caller, id string) error {

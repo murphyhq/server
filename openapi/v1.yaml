@@ -749,15 +749,13 @@ paths:
           $ref: "#/components/responses/Problem"
         "404":
           $ref: "#/components/responses/Problem"
-  /v1/users/{id}/contact-methods:
-    parameters:
-      - $ref: "#/components/parameters/ID"
+  /v1/contact-methods:
     get:
       operationId: listContactMethods
       security:
-        - session: [users:self]
-        - sessionCookie: [users:self]
-      summary: List a user's contact methods
+        - session: [sessions:own]
+        - sessionCookie: [sessions:own]
+      summary: List your contact methods
       tags: [people]
       responses:
         "200":
@@ -766,14 +764,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContactMethodList"
-        "404":
-          $ref: "#/components/responses/Problem"
     post:
       operationId: createContactMethod
       security:
-        - session: [users:self]
-        - sessionCookie: [users:self]
-      summary: Add a contact method to a user
+        - session: [sessions:own]
+        - sessionCookie: [sessions:own]
+      summary: Add a contact method
       tags: [people]
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -792,22 +788,18 @@ paths:
                 $ref: "#/components/schemas/ContactMethod"
         "400":
           $ref: "#/components/responses/Problem"
-        "404":
-          $ref: "#/components/responses/Problem"
         "409":
           $ref: "#/components/responses/Problem"
         "422":
           $ref: "#/components/responses/Problem"
-  /v1/users/{id}/notification-rules:
-    parameters:
-      - $ref: "#/components/parameters/ID"
+  /v1/notification-rules:
     get:
       operationId: listNotificationRules
       security:
-        - session: [users:self]
-        - sessionCookie: [users:self]
-      summary: How a person is paged, for each urgency
-      description: "Always lists both urgencies. A person who hasn't set their own steps for an urgency gets the default (`custom` is false), worked out from their working contact methods: pushes at once, everything else 2 minutes later, or everything at once when they have no push."
+        - session: [sessions:own]
+        - sessionCookie: [sessions:own]
+      summary: How you're paged, for each urgency
+      description: "Always lists both urgencies. If you haven't set your own steps for an urgency you get the default (`custom` is false), worked out from your working contact methods: pushes at once, everything else 2 minutes later, or everything at once when they have no push."
       tags: [people]
       responses:
         "200":
@@ -816,11 +808,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/NotificationRuleList"
-        "404":
-          $ref: "#/components/responses/Problem"
-  /v1/users/{id}/notification-rules/{urgency}:
+  /v1/notification-rules/{urgency}:
     parameters:
-      - $ref: "#/components/parameters/ID"
       - name: urgency
         in: path
         required: true
@@ -829,10 +818,10 @@ paths:
     put:
       operationId: setNotificationRule
       security:
-        - session: [users:self]
-        - sessionCookie: [users:self]
-      summary: Set how a person is paged for an urgency
-      description: "Replaces all of the urgency's steps. A page starts every step whose delay has passed, counted from when the person was paged, and acknowledging or resolving the incident cancels the steps still waiting. One step must have a delay of 0, so a page always reaches someone at once."
+        - session: [sessions:own]
+        - sessionCookie: [sessions:own]
+      summary: Set how you're paged for an urgency
+      description: "Replaces all of the urgency's steps. A page starts every step whose delay has passed, counted from when you were paged, and acknowledging or resolving the incident cancels the steps still waiting. One step must have a delay of 0, so a page always reaches someone at once."
       tags: [people]
       requestBody:
         required: true
@@ -849,20 +838,16 @@ paths:
                 $ref: "#/components/schemas/NotificationRule"
         "400":
           $ref: "#/components/responses/Problem"
-        "404":
-          $ref: "#/components/responses/Problem"
     delete:
       operationId: resetNotificationRule
       security:
-        - session: [users:self]
-        - sessionCookie: [users:self]
+        - session: [sessions:own]
+        - sessionCookie: [sessions:own]
       summary: Go back to the default for an urgency
       tags: [people]
       responses:
         "204":
           description: The urgency uses the default again.
-        "404":
-          $ref: "#/components/responses/Problem"
   /v1/test-pages:
     post:
       operationId: sendTestPage
@@ -921,8 +906,8 @@ paths:
     get:
       operationId: getContactMethod
       security:
-        - session: [contact-methods:own]
-        - sessionCookie: [contact-methods:own]
+        - session: [sessions:own]
+        - sessionCookie: [sessions:own]
       summary: Get a contact method
       tags: [people]
       responses:
@@ -937,8 +922,8 @@ paths:
     put:
       operationId: updateContactMethod
       security:
-        - session: [contact-methods:own]
-        - sessionCookie: [contact-methods:own]
+        - session: [sessions:own]
+        - sessionCookie: [sessions:own]
       summary: Update a contact method
       tags: [people]
       requestBody:
@@ -961,8 +946,8 @@ paths:
     delete:
       operationId: deleteContactMethod
       security:
-        - session: [contact-methods:own]
-        - sessionCookie: [contact-methods:own]
+        - session: [sessions:own]
+        - sessionCookie: [sessions:own]
       summary: Delete a contact method
       tags: [people]
       responses:

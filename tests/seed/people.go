@@ -4,11 +4,15 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 
 	"github.com/murphyhq/server/client"
+	"github.com/murphyhq/server/tests/murphytest"
 )
+
+const seededPassword = "murphy password"
 
 type seededUser struct {
 	name, email, timeZone string
@@ -137,10 +141,13 @@ func teamNames() []string {
 	return slices.Compact(names)
 }
 
-func seedWebhooks(ctx context.Context, api *client.ClientWithResponses, users map[string]string, receiver string) error {
+func seedWebhooks(ctx context.Context, api *client.ClientWithResponses, apiURL string, users map[string]string, receiver string) error {
 	for _, user := range seededUsers {
-		id := users[user.email]
-		methods, err := api.ListContactMethodsWithResponse(ctx, id)
+		own, err := signInAs(ctx, api, apiURL, users[user.email], user.email)
+		if err != nil {
+			return err
+		}
+		methods, err := own.ListContactMethodsWithResponse(ctx)
 		if err := expect(methods, err, http.StatusOK, "list contact methods of "+user.email); err != nil {
 			return err
 		}
@@ -148,10 +155,35 @@ func seedWebhooks(ctx context.Context, api *client.ClientWithResponses, users ma
 			continue
 		}
 		local, _, _ := strings.Cut(user.email, "@")
-		created, err := api.CreateContactMethodWithResponse(ctx, id, nil, client.ContactMethodInput{Type: client.Webhook, Address: receiver + failingWebhooks[local] + "/" + local})
+		created, err := own.CreateContactMethodWithResponse(ctx, nil, client.ContactMethodInput{Type: client.Webhook, Address: receiver + failingWebhooks[local] + "/" + local})
 		if err := expect(created, err, http.StatusCreated, "create webhook for "+user.email); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func signInAs(ctx context.Context, api *client.ClientWithResponses, apiURL, id, email string) (*client.ClientWithResponses, error) {
+	link, err := api.CreatePasswordLinkWithResponse(ctx, id)
+	if err := expect(link, err, http.StatusCreated, "create a set-password link for "+email); err != nil {
+		return nil, err
+	}
+	parsed, err := url.Parse(link.JSON201.Link)
+	if err != nil {
+		return nil, fmt.Errorf("read the set-password link for %s: %w", email, err)
+	}
+	anonymous, err := client.NewClientWithResponses(apiURL)
+	if err != nil {
+		return nil, err
+	}
+	password := seededPassword
+	set, err := anonymous.SetPasswordWithResponse(ctx, client.PasswordInput{Code: parsed.Query().Get("code"), Password: password})
+	if err := expect(set, err, http.StatusNoContent, "set the password of "+email); err != nil {
+		return nil, err
+	}
+	session, err := anonymous.CreateSessionWithResponse(ctx, client.SessionInput{Email: &email, Password: &password})
+	if err := expect(session, err, http.StatusCreated, "sign in as "+email); err != nil {
+		return nil, err
+	}
+	return murphytest.Authenticated(apiURL, session.JSON201.Token)
 }

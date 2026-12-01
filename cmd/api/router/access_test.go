@@ -52,9 +52,6 @@ func newInstall(t *testing.T) *install {
 		i.roleLookups++
 		return i.roles[userID], nil
 	}).Maybe()
-	people.EXPECT().GetContactMethod(mock.Anything, "bo-webhook").Return(&murphy.ContactMethod{Id: "bo-webhook", UserId: "bo"}, nil).Maybe()
-	people.EXPECT().GetContactMethod(mock.Anything, "cy-webhook").Return(&murphy.ContactMethod{Id: "cy-webhook", UserId: "cy"}, nil).Maybe()
-	people.EXPECT().GetContactMethod(mock.Anything, missing).Return(nil, notFound).Maybe()
 	policies.EXPECT().GetPolicyRecord(mock.Anything, policy).Return(&murphy.EscalationPolicy{Id: policy, TeamId: payments}, nil).Maybe()
 	policies.EXPECT().GetPolicyRecord(mock.Anything, missing).Return(nil, notFound).Maybe()
 	services.EXPECT().GetService(mock.Anything, service).Return(&murphy.Service{Id: service, EscalationPolicyId: policy}, nil).Maybe()
@@ -297,30 +294,6 @@ func TestMembersDontSetUpTheInstall(t *testing.T) {
 	err := i.access.allows(t.Context(), i.access.caller(t.Context(), i.member("bo", payments, murphy.TeamRole_TEAM_ROLE_MANAGER)), "install:manage", nil)
 
 	assert.ErrorIs(t, err, murphy.ErrForbidden)
-}
-
-func TestYourOwnContactMethodsAreYours(t *testing.T) {
-	i := newInstall(t)
-
-	err := i.access.allows(t.Context(), i.access.caller(t.Context(), "bo"), "contact-methods:own", []string{"bo-webhook"})
-
-	assert.NoError(t, err)
-}
-
-func TestNobodyChangesSomeoneElsesContactMethods(t *testing.T) {
-	i := newInstall(t)
-
-	err := i.access.allows(t.Context(), i.access.caller(t.Context(), "bo"), "contact-methods:own", []string{"cy-webhook"})
-
-	assert.ErrorIs(t, err, murphy.ErrForbidden)
-}
-
-func TestAMissingContactMethodIsNotFound(t *testing.T) {
-	i := newInstall(t)
-
-	err := i.access.allows(t.Context(), i.access.caller(t.Context(), "bo"), "contact-methods:own", []string{missing})
-
-	assert.ErrorIs(t, err, murphy.ErrNotFound)
 }
 
 func TestATeamsManagerManagesTheTeam(t *testing.T) {

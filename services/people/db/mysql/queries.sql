@@ -30,7 +30,7 @@ VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(type), sqlc.arg(address), sqlc
 -- name: GetContactMethod :one
 SELECT id, user_id, type, address, push_platform, created_at, updated_at, disabled_at, disabled_reason
 FROM contact_methods
-WHERE id = sqlc.arg(id);
+WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id);
 
 -- name: ListContactMethods :many
 SELECT id, user_id, type, address, push_platform, created_at, updated_at, disabled_at, disabled_reason
@@ -47,7 +47,7 @@ ORDER BY user_id, id;
 -- name: UpdateContactMethod :execrows
 UPDATE contact_methods
 SET type = sqlc.arg(type), address = sqlc.arg(address), updated_at = sqlc.arg(updated_at), disabled_at = sqlc.narg(disabled_at), disabled_reason = sqlc.narg(disabled_reason)
-WHERE id = sqlc.arg(id);
+WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id);
 
 -- name: DisableContactMethod :exec
 UPDATE contact_methods
@@ -56,7 +56,7 @@ WHERE id = sqlc.arg(id) AND address = sqlc.arg(address) AND disabled_at IS NULL;
 
 -- name: DeleteContactMethod :execrows
 DELETE FROM contact_methods
-WHERE id = sqlc.arg(id);
+WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id);
 
 -- name: CreateTeam :exec
 INSERT INTO teams (id, name, created_at, updated_at)

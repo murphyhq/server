@@ -373,15 +373,19 @@ func TestSomeonePagedDirectlyAcknowledgesFromOutsideTheTeam(t *testing.T) {
 	assert.Equal(t, http.StatusOK, got.StatusCode())
 }
 
-func TestNobodyChangesSomeoneElsesContactMethods(t *testing.T) {
+func TestOnlyItsOwnerReachesAContactMethod(t *testing.T) {
 	m := murphytest.New(t)
+	cy := m.User(murphytest.WithWebhook())
 	bo := m.Member(murphytest.Bo)
-	cy := m.Member(murphytest.Cy)
+	hook := cy.Webhook().ContactMethodID
 
-	got, err := bo.API.CreateContactMethodWithResponse(t.Context(), cy.ID, nil, client.ContactMethodInput{Type: client.Webhook, Address: "https://example.com/hook"})
-
+	byBo, err := bo.API.DeleteContactMethodWithResponse(t.Context(), hook)
 	require.NoError(t, err)
-	assert.Equal(t, http.StatusForbidden, got.StatusCode())
+	byAnAdmin, err := m.API.DeleteContactMethodWithResponse(t.Context(), hook)
+	require.NoError(t, err)
+
+	assert.Equal(t, http.StatusNotFound, byBo.StatusCode())
+	assert.Equal(t, http.StatusNotFound, byAnAdmin.StatusCode(), "not even an admin")
 }
 
 func TestWritesSignedInWithTheCookieMustSendJSON(t *testing.T) {

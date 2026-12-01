@@ -68,7 +68,7 @@ func Run(t *testing.T, open func(t *testing.T) Storage) {
 		require.NoError(t, repo.ReplaceNotificationRule(t.Context(), high(step(phone, 0), step(hook, 2*time.Minute)), time.Now()))
 		replaced, err := repo.ListNotificationRules(t.Context(), ana.GetId())
 		require.NoError(t, err)
-		require.NoError(t, repo.DeleteContactMethod(t.Context(), phone.GetId()))
+		require.NoError(t, repo.DeleteContactMethod(t.Context(), ana.GetId(), phone.GetId()))
 		require.NoError(t, repo.DeleteNotificationRule(t.Context(), ana.GetId(), murphy.Urgency_URGENCY_LOW))
 		after, err := repo.ListNotificationRules(t.Context(), ana.GetId())
 		require.NoError(t, err)
@@ -447,7 +447,7 @@ func Run(t *testing.T, open func(t *testing.T) Storage) {
 
 		require.NoError(t, repo.DisableContactMethod(t.Context(), &murphy.ContactMethod{Id: dead.GetId(), Address: dead.GetAddress(), DisabledAt: timestamppb.New(at), DisabledReason: "gone"}))
 
-		got, err := repo.GetContactMethod(t.Context(), dead.GetId())
+		got, err := repo.GetContactMethod(t.Context(), ana.GetId(), dead.GetId())
 		require.NoError(t, err)
 		assert.WithinDuration(t, at, got.GetDisabledAt().AsTime(), time.Millisecond)
 		assert.Equal(t, "gone", got.GetDisabledReason())
@@ -463,6 +463,27 @@ func Run(t *testing.T, open func(t *testing.T) Storage) {
 		assert.ElementsMatch(t, []string{"ana@example.com", working.GetAddress()}, addresses)
 	})
 
+	t.Run("someone else's contact method is never found, changed or deleted", func(t *testing.T) {
+		repo := open(t)
+		ana, bo := newUser("ana@example.com"), newUser("bo@example.com")
+		require.NoError(t, repo.CreateUser(t.Context(), ana))
+		require.NoError(t, repo.CreateUser(t.Context(), bo))
+		method := newContactMethod(ana, murphy.ContactMethodType_CONTACT_METHOD_TYPE_WEBHOOK)
+		require.NoError(t, repo.CreateContactMethod(t.Context(), method))
+		changed := &murphy.ContactMethod{Id: method.GetId(), UserId: bo.GetId(), Type: method.GetType(), Address: "https://example.com/bo", UpdatedAt: murphy.Now()}
+
+		_, read := repo.GetContactMethod(t.Context(), bo.GetId(), method.GetId())
+		update := repo.UpdateContactMethod(t.Context(), changed)
+		deleted := repo.DeleteContactMethod(t.Context(), bo.GetId(), method.GetId())
+
+		assert.ErrorIs(t, read, murphy.ErrNotFound)
+		assert.ErrorIs(t, update, murphy.ErrNotFound)
+		assert.ErrorIs(t, deleted, murphy.ErrNotFound)
+		kept, err := repo.GetContactMethod(t.Context(), ana.GetId(), method.GetId())
+		require.NoError(t, err)
+		assert.Equal(t, method.GetAddress(), kept.GetAddress())
+	})
+
 	t.Run("disabling leaves a contact method alone once its address has changed", func(t *testing.T) {
 		repo := open(t)
 		ana := newUser("ana@example.com")
@@ -475,7 +496,7 @@ func Run(t *testing.T, open func(t *testing.T) Storage) {
 
 		require.NoError(t, repo.DisableContactMethod(t.Context(), &murphy.ContactMethod{Id: method.GetId(), Address: dead, DisabledAt: murphy.Now(), DisabledReason: "gone"}))
 
-		got, err := repo.GetContactMethod(t.Context(), method.GetId())
+		got, err := repo.GetContactMethod(t.Context(), ana.GetId(), method.GetId())
 		require.NoError(t, err)
 		assert.Nil(t, got.GetDisabledAt())
 	})
@@ -491,7 +512,7 @@ func Run(t *testing.T, open func(t *testing.T) Storage) {
 		method.Address, method.UpdatedAt = "https://example.com/new", murphy.Now()
 		require.NoError(t, repo.UpdateContactMethod(t.Context(), method))
 
-		got, err := repo.GetContactMethod(t.Context(), method.GetId())
+		got, err := repo.GetContactMethod(t.Context(), ana.GetId(), method.GetId())
 		require.NoError(t, err)
 		assert.Nil(t, got.GetDisabledAt())
 		assert.Empty(t, got.GetDisabledReason())

@@ -75,7 +75,7 @@ func TestANewTokenEnablesADisabledPhone(t *testing.T) {
 	phone := ana.WaitForDisabledPhone()
 	ios := client.Ios
 
-	updated, err := m.API.UpdateContactMethodWithResponse(t.Context(), phone.Id, client.ContactMethodInput{Type: client.Push, Address: m.Name("device"), Platform: &ios})
+	updated, err := ana.Own().UpdateContactMethodWithResponse(t.Context(), phone.Id, client.ContactMethodInput{Type: client.Push, Address: m.Name("device"), Platform: &ios})
 
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, updated.StatusCode())
@@ -90,7 +90,7 @@ func TestTheSameDeadTokenKeepsAPhoneDisabled(t *testing.T) {
 	phone := ana.WaitForDisabledPhone()
 	ios := client.Ios
 
-	updated, err := m.API.UpdateContactMethodWithResponse(t.Context(), phone.Id, client.ContactMethodInput{Type: client.Push, Address: phone.Address, Platform: &ios})
+	updated, err := ana.Own().UpdateContactMethodWithResponse(t.Context(), phone.Id, client.ContactMethodInput{Type: client.Push, Address: phone.Address, Platform: &ios})
 
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, updated.StatusCode())
@@ -233,7 +233,7 @@ func TestAContactMethodMurphyCantSendToYetIsRefused(t *testing.T) {
 	m := murphytest.New(t)
 	ana := m.User()
 
-	created, err := m.API.CreateContactMethodWithResponse(t.Context(), ana.ID, nil, client.ContactMethodInput{Type: client.Sms, Address: "+14155550100"})
+	created, err := ana.Own().CreateContactMethodWithResponse(t.Context(), nil, client.ContactMethodInput{Type: client.Sms, Address: "+14155550100"})
 
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusBadRequest, created.StatusCode())
@@ -317,13 +317,13 @@ func TestSomeoneChoosesHowTheyArePagedAndCanGoBackToTheDefault(t *testing.T) {
 		{ContactMethod: client.Reference{Id: hook.Id}, DelaySeconds: 0},
 	}}
 
-	before, err := m.API.ListNotificationRulesWithResponse(t.Context(), ana.ID)
+	before, err := ana.Own().ListNotificationRulesWithResponse(t.Context())
 	require.NoError(t, err)
-	set, err := m.API.SetNotificationRuleWithResponse(t.Context(), ana.ID, client.High, steps)
+	set, err := ana.Own().SetNotificationRuleWithResponse(t.Context(), client.High, steps)
 	require.NoError(t, err)
-	reset, err := m.API.ResetNotificationRuleWithResponse(t.Context(), ana.ID, client.High)
+	reset, err := ana.Own().ResetNotificationRuleWithResponse(t.Context(), client.High)
 	require.NoError(t, err)
-	after, err := m.API.ListNotificationRulesWithResponse(t.Context(), ana.ID)
+	after, err := ana.Own().ListNotificationRulesWithResponse(t.Context())
 	require.NoError(t, err)
 
 	require.Equal(t, http.StatusOK, before.StatusCode())
@@ -345,7 +345,7 @@ func TestRulesThatWouldDelayEveryNotificationAreRefused(t *testing.T) {
 	ana := m.User()
 	email := ana.ContactMethodOf(client.Email)
 
-	set, err := m.API.SetNotificationRuleWithResponse(t.Context(), ana.ID, client.High, client.NotificationRuleInput{Steps: []client.NotificationStep{
+	set, err := ana.Own().SetNotificationRuleWithResponse(t.Context(), client.High, client.NotificationRuleInput{Steps: []client.NotificationStep{
 		{ContactMethod: client.Reference{Id: email.Id}, DelaySeconds: 300},
 	}})
 
@@ -353,25 +353,24 @@ func TestRulesThatWouldDelayEveryNotificationAreRefused(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, set.StatusCode())
 }
 
-func TestNobodyChangesHowSomeoneElseIsPaged(t *testing.T) {
+func TestNobodyRoutesTheirPagesToSomeoneElsesContactMethod(t *testing.T) {
 	m := murphytest.New(t)
 	ana := m.User()
 	bo := m.Member(murphytest.Bo)
 
-	read, err := bo.API.ListNotificationRulesWithResponse(t.Context(), ana.ID)
-	require.NoError(t, err)
-	reset, err := bo.API.ResetNotificationRuleWithResponse(t.Context(), ana.ID, client.High)
-	require.NoError(t, err)
+	set, err := bo.API.SetNotificationRuleWithResponse(t.Context(), client.High, client.NotificationRuleInput{Steps: []client.NotificationStep{
+		{ContactMethod: client.Reference{Id: ana.ContactMethodOf(client.Email).Id}, DelaySeconds: 0},
+	}})
 
-	assert.Equal(t, http.StatusForbidden, read.StatusCode())
-	assert.Equal(t, http.StatusForbidden, reset.StatusCode())
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusBadRequest, set.StatusCode())
 }
 
 func TestAcknowledgingStopsTheStepsStillWaiting(t *testing.T) {
 	m := murphytest.New(t)
 	m.EmailThroughMailpit()
 	ana := m.User(murphytest.WithWebhook())
-	set, err := m.API.SetNotificationRuleWithResponse(t.Context(), ana.ID, client.High, client.NotificationRuleInput{Steps: []client.NotificationStep{
+	set, err := ana.Own().SetNotificationRuleWithResponse(t.Context(), client.High, client.NotificationRuleInput{Steps: []client.NotificationStep{
 		{ContactMethod: client.Reference{Id: ana.Webhook().ContactMethodID}, DelaySeconds: 0},
 		{ContactMethod: client.Reference{Id: ana.ContactMethodOf(client.Email).Id}, DelaySeconds: 10},
 	}})

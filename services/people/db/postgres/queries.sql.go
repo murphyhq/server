@@ -275,11 +275,16 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) error {
 
 const deleteContactMethod = `-- name: DeleteContactMethod :execrows
 DELETE FROM contact_methods
-WHERE id = $1
+WHERE id = $1 AND user_id = $2
 `
 
-func (q *Queries) DeleteContactMethod(ctx context.Context, id string) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteContactMethod, id)
+type DeleteContactMethodParams struct {
+	ID     string
+	UserID string
+}
+
+func (q *Queries) DeleteContactMethod(ctx context.Context, arg DeleteContactMethodParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteContactMethod, arg.ID, arg.UserID)
 	if err != nil {
 		return 0, err
 	}
@@ -449,11 +454,16 @@ func (q *Queries) GetActiveSession(ctx context.Context, arg GetActiveSessionPara
 const getContactMethod = `-- name: GetContactMethod :one
 SELECT id, user_id, type, address, push_platform, created_at, updated_at, disabled_at, disabled_reason
 FROM contact_methods
-WHERE id = $1
+WHERE id = $1 AND user_id = $2
 `
 
-func (q *Queries) GetContactMethod(ctx context.Context, id string) (ContactMethod, error) {
-	row := q.db.QueryRow(ctx, getContactMethod, id)
+type GetContactMethodParams struct {
+	ID     string
+	UserID string
+}
+
+func (q *Queries) GetContactMethod(ctx context.Context, arg GetContactMethodParams) (ContactMethod, error) {
+	row := q.db.QueryRow(ctx, getContactMethod, arg.ID, arg.UserID)
 	var i ContactMethod
 	err := row.Scan(
 		&i.ID,
@@ -1176,7 +1186,7 @@ func (q *Queries) TeamNames(ctx context.Context, ids []string) ([]TeamNamesRow, 
 const updateContactMethod = `-- name: UpdateContactMethod :execrows
 UPDATE contact_methods
 SET type = $1, address = $2, updated_at = $3, disabled_at = $4, disabled_reason = $5
-WHERE id = $6
+WHERE id = $6 AND user_id = $7
 `
 
 type UpdateContactMethodParams struct {
@@ -1186,6 +1196,7 @@ type UpdateContactMethodParams struct {
 	DisabledAt     *time.Time
 	DisabledReason *string
 	ID             string
+	UserID         string
 }
 
 func (q *Queries) UpdateContactMethod(ctx context.Context, arg UpdateContactMethodParams) (int64, error) {
@@ -1196,6 +1207,7 @@ func (q *Queries) UpdateContactMethod(ctx context.Context, arg UpdateContactMeth
 		arg.DisabledAt,
 		arg.DisabledReason,
 		arg.ID,
+		arg.UserID,
 	)
 	if err != nil {
 		return 0, err

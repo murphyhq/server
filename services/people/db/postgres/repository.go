@@ -123,11 +123,11 @@ func insertContactMethod(ctx context.Context, queries *Queries, method *murphy.C
 	}))
 }
 
-func (r *Repository) GetContactMethod(ctx context.Context, id string) (_ *murphy.ContactMethod, err error) {
+func (r *Repository) GetContactMethod(ctx context.Context, userID, id string) (_ *murphy.ContactMethod, err error) {
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	row, err := r.queries.GetContactMethod(ctx, id)
+	row, err := r.queries.GetContactMethod(ctx, GetContactMethodParams{ID: id, UserID: userID})
 	if err != nil {
 		return nil, murphypostgres.Error("contact method", err)
 	}
@@ -169,7 +169,7 @@ func (r *Repository) UpdateContactMethod(ctx context.Context, method *murphy.Con
 	defer span.End(&err)
 
 	rows, err := r.queries.UpdateContactMethod(ctx, UpdateContactMethodParams{
-		ID: method.GetId(), Type: method.GetType().Text(), Address: method.GetAddress(), UpdatedAt: method.GetUpdatedAt().AsTime(),
+		ID: method.GetId(), UserID: method.GetUserId(), Type: method.GetType().Text(), Address: method.GetAddress(), UpdatedAt: method.GetUpdatedAt().AsTime(),
 		DisabledAt: database.Time(method.GetDisabledAt()), DisabledReason: database.Text(method.GetDisabledReason()),
 	})
 	return murphypostgres.Changed("contact method", rows, err)
@@ -185,11 +185,11 @@ func (r *Repository) DisableContactMethod(ctx context.Context, method *murphy.Co
 	}))
 }
 
-func (r *Repository) DeleteContactMethod(ctx context.Context, id string) (err error) {
+func (r *Repository) DeleteContactMethod(ctx context.Context, userID, id string) (err error) {
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	rows, err := r.queries.DeleteContactMethod(ctx, id)
+	rows, err := r.queries.DeleteContactMethod(ctx, DeleteContactMethodParams{ID: id, UserID: userID})
 	return murphypostgres.Changed("contact method", rows, err)
 }
 

@@ -46,7 +46,7 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := seedWebhooks(ctx, api, users, s.WebhookURL); err != nil {
+	if err := seedWebhooks(ctx, api, s.APIURL, users, s.WebhookURL); err != nil {
 		return err
 	}
 	if err := seedEmail(ctx, api, s.MailServer); err != nil {
