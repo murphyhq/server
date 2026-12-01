@@ -16,14 +16,11 @@ import (
 func (d *domain) shiftsAre(checked time.Time, shifts ...*murphy.Shift) {
 	d.repo.EXPECT().ShiftCheckedUntil(mock.Anything, mock.Anything).Return(checked, nil)
 	d.oncall.EXPECT().AllShifts(mock.Anything, mock.Anything, mock.Anything).Return(shifts, nil)
-	d.oncall.EXPECT().ScheduleNames(mock.Anything, mock.Anything).Return(map[string]string{primary: "platform"}, nil).Maybe()
-	d.people.EXPECT().NotificationPreferencesOfUsers(mock.Anything, mock.Anything, murphy.NotificationKind_NOTIFICATION_KIND_SHIFT_REMINDERS).Return(map[string]*murphy.NotificationPreference{
-		ana: {UserId: ana, Kind: murphy.NotificationKind_NOTIFICATION_KIND_SHIFT_REMINDERS, Channels: []murphy.ContactMethodType{murphy.ContactMethodType_CONTACT_METHOD_TYPE_EMAIL}},
-	}, nil).Maybe()
+	d.wants[murphy.NotificationKind_NOTIFICATION_KIND_SHIFT_REMINDERS] = map[string][]murphy.ContactMethodType{ana: {murphy.ContactMethodType_CONTACT_METHOD_TYPE_EMAIL}}
 }
 
 func shift(user string, from, to time.Time) *murphy.Shift {
-	return &murphy.Shift{ScheduleId: primary, UserId: user, StartsAt: timestamppb.New(from), EndsAt: timestamppb.New(to)}
+	return &murphy.Shift{ScheduleId: primary, ScheduleName: "platform", UserId: user, StartsAt: timestamppb.New(from), EndsAt: timestamppb.New(to)}
 }
 
 func TestAShiftStartingInAnHourRemindsThePersonOnTheChannelsTheyChose(t *testing.T) {
@@ -39,7 +36,7 @@ func TestAShiftStartingInAnHourRemindsThePersonOnTheChannelsTheyChose(t *testing
 	reminder := d.recorded.Notifications[0]
 	assert.Equal(t, murphy.NotificationReason_NOTIFICATION_REASON_SHIFT_STARTING, reminder.GetReason())
 	assert.Equal(t, murphy.ContactMethodType_CONTACT_METHOD_TYPE_EMAIL, reminder.GetContactMethod().GetType())
-	assert.Equal(t, "platform", reminder.GetShiftReminder().GetScheduleName())
+	assert.Equal(t, "platform", reminder.GetShiftReminder().GetShift().GetScheduleName())
 	assert.Equal(t, "Europe/Lisbon", reminder.GetShiftReminder().GetTimeZone())
 	assert.Nil(t, reminder.GetIncident())
 	assert.Equal(t, checked, d.recorded.ShiftCheck.Previously, "only if nobody else checked these minutes first")
@@ -80,6 +77,6 @@ func TestAfterAnOutageOnlyTheLastTenMinutesAreCaughtUp(t *testing.T) {
 
 	require.NoError(t, d.service.RemindShifts(t.Context()))
 
-	require.Len(t, windows, 2)
-	assert.WithinDuration(t, time.Now().Add(-10*time.Minute+time.Hour), windows[0], 2*time.Second, "shifts starting within the hour, from ten minutes ago")
+	require.Len(t, windows, 1, "one lookup for shifts starting and ending")
+	assert.WithinDuration(t, time.Now().Add(-10*time.Minute-7*24*time.Hour), windows[0], 2*time.Second, "from ten minutes ago, with a week either side for each shift's true start and end")
 }

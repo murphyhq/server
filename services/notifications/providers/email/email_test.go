@@ -91,8 +91,8 @@ func TestAShiftReminderSaysWhenInThePersonsOwnTime(t *testing.T) {
 	reminder := page("", murphy.NotificationReason_NOTIFICATION_REASON_SHIFT_STARTING)
 	reminder.Incident = nil
 	reminder.ShiftReminder = &murphy.ShiftReminder{
-		Shift:        &murphy.Shift{ScheduleId: "schedule-1", StartsAt: timestamppb.New(time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC))},
-		ScheduleName: "platform", TimeZone: "America/Sao_Paulo",
+		Shift:    &murphy.Shift{ScheduleId: "schedule-1", ScheduleName: "platform", StartsAt: timestamppb.New(time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC))},
+		TimeZone: "America/Sao_Paulo",
 	}
 
 	message, subject := read(t, reminder)

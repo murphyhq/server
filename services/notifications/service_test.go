@@ -34,7 +34,7 @@ type domain struct {
 	active     map[string]bool
 	methods    map[string][]*murphy.ContactMethod
 	delays     map[string]time.Duration
-	updates    map[string][]murphy.ContactMethodType
+	wants      map[murphy.NotificationKind]map[string][]murphy.ContactMethodType
 	recipients []string
 	recorded   *notifications.Change
 	people     *MockPeople
@@ -65,10 +65,10 @@ func newDomain(t *testing.T) *domain {
 				target(murphy.EscalationTargetType_ESCALATION_TARGET_TYPE_USER, bo),
 			},
 		}}},
-		onCall:  map[string]string{primary: ana},
-		active:  map[string]bool{ana: true, bo: true},
-		delays:  map[string]time.Duration{},
-		updates: map[string][]murphy.ContactMethodType{},
+		onCall: map[string]string{primary: ana},
+		active: map[string]bool{ana: true, bo: true},
+		delays: map[string]time.Duration{},
+		wants:  map[murphy.NotificationKind]map[string][]murphy.ContactMethodType{},
 		methods: map[string][]*murphy.ContactMethod{
 			ana: {contactMethod(ana, murphy.ContactMethodType_CONTACT_METHOD_TYPE_WEBHOOK), contactMethod(ana, murphy.ContactMethodType_CONTACT_METHOD_TYPE_EMAIL)},
 			bo:  {contactMethod(bo, murphy.ContactMethodType_CONTACT_METHOD_TYPE_WEBHOOK)},
@@ -103,10 +103,15 @@ func newDomain(t *testing.T) *domain {
 		}
 		return found, nil
 	}).Maybe()
-	people.EXPECT().NotificationPreferencesOfUsers(mock.Anything, mock.Anything, murphy.NotificationKind_NOTIFICATION_KIND_INCIDENT_UPDATES).RunAndReturn(func(_ context.Context, ids []string, kind murphy.NotificationKind) (map[string]*murphy.NotificationPreference, error) {
-		found := map[string]*murphy.NotificationPreference{}
+	people.EXPECT().ContactMethodsFor(mock.Anything, mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, ids []string, kind murphy.NotificationKind) (map[string][]*murphy.ContactMethod, error) {
+		found := map[string][]*murphy.ContactMethod{}
 		for _, id := range ids {
-			found[id] = &murphy.NotificationPreference{UserId: id, Kind: kind, Channels: d.updates[id]}
+			wanted := &murphy.NotificationPreference{Channels: d.wants[kind][id]}
+			for _, method := range d.methods[id] {
+				if wanted.Wants(method.GetType()) {
+					found[id] = append(found[id], method)
+				}
+			}
 		}
 		return found, nil
 	}).Maybe()
@@ -260,7 +265,7 @@ func TestALevelThatReachesNobodyStillAnnouncesItsPage(t *testing.T) {
 func TestAcknowledgingTellsEveryoneAlreadyPagedOnTheChannelsTheyChose(t *testing.T) {
 	d := newDomain(t)
 	d.recipients = []string{ana, bo}
-	d.updates[ana] = []murphy.ContactMethodType{murphy.ContactMethodType_CONTACT_METHOD_TYPE_EMAIL}
+	d.wants[murphy.NotificationKind_NOTIFICATION_KIND_INCIDENT_UPDATES] = map[string][]murphy.ContactMethodType{ana: {murphy.ContactMethodType_CONTACT_METHOD_TYPE_EMAIL}}
 	incident := d.escalated(2)
 	incident.Status = murphy.IncidentStatus_INCIDENT_STATUS_ACKNOWLEDGED
 

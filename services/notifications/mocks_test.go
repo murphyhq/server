@@ -1393,74 +1393,6 @@ func (_c *MockOnCall_AllShifts_Call) RunAndReturn(run func(ctx context.Context, 
 	return _c
 }
 
-// ScheduleNames provides a mock function for the type MockOnCall
-func (_mock *MockOnCall) ScheduleNames(ctx context.Context, ids []string) (map[string]string, error) {
-	ret := _mock.Called(ctx, ids)
-
-	if len(ret) == 0 {
-		panic("no return value specified for ScheduleNames")
-	}
-
-	var r0 map[string]string
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) (map[string]string, error)); ok {
-		return returnFunc(ctx, ids)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) map[string]string); ok {
-		r0 = returnFunc(ctx, ids)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(map[string]string)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, []string) error); ok {
-		r1 = returnFunc(ctx, ids)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockOnCall_ScheduleNames_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ScheduleNames'
-type MockOnCall_ScheduleNames_Call struct {
-	*mock.Call
-}
-
-// ScheduleNames is a helper method to define mock.On call
-//   - ctx context.Context
-//   - ids []string
-func (_e *MockOnCall_Expecter) ScheduleNames(ctx any, ids any) *MockOnCall_ScheduleNames_Call {
-	return &MockOnCall_ScheduleNames_Call{Call: _e.mock.On("ScheduleNames", ctx, ids)}
-}
-
-func (_c *MockOnCall_ScheduleNames_Call) Run(run func(ctx context.Context, ids []string)) *MockOnCall_ScheduleNames_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 []string
-		if args[1] != nil {
-			arg1 = args[1].([]string)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *MockOnCall_ScheduleNames_Call) Return(stringToString map[string]string, err error) *MockOnCall_ScheduleNames_Call {
-	_c.Call.Return(stringToString, err)
-	return _c
-}
-
-func (_c *MockOnCall_ScheduleNames_Call) RunAndReturn(run func(ctx context.Context, ids []string) (map[string]string, error)) *MockOnCall_ScheduleNames_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // WhoIsOnCall provides a mock function for the type MockOnCall
 func (_mock *MockOnCall) WhoIsOnCall(ctx context.Context, scheduleIDs []string, at time.Time) (map[string]string, error) {
 	ret := _mock.Called(ctx, scheduleIDs, at)
@@ -1707,6 +1639,80 @@ func (_c *MockPeople_ActiveUsers_Call) RunAndReturn(run func(ctx context.Context
 	return _c
 }
 
+// ContactMethodsFor provides a mock function for the type MockPeople
+func (_mock *MockPeople) ContactMethodsFor(ctx context.Context, userIDs []string, kind murphy.NotificationKind) (map[string][]*murphy.ContactMethod, error) {
+	ret := _mock.Called(ctx, userIDs, kind)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ContactMethodsFor")
+	}
+
+	var r0 map[string][]*murphy.ContactMethod
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, murphy.NotificationKind) (map[string][]*murphy.ContactMethod, error)); ok {
+		return returnFunc(ctx, userIDs, kind)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, murphy.NotificationKind) map[string][]*murphy.ContactMethod); ok {
+		r0 = returnFunc(ctx, userIDs, kind)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[string][]*murphy.ContactMethod)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []string, murphy.NotificationKind) error); ok {
+		r1 = returnFunc(ctx, userIDs, kind)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockPeople_ContactMethodsFor_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ContactMethodsFor'
+type MockPeople_ContactMethodsFor_Call struct {
+	*mock.Call
+}
+
+// ContactMethodsFor is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userIDs []string
+//   - kind murphy.NotificationKind
+func (_e *MockPeople_Expecter) ContactMethodsFor(ctx any, userIDs any, kind any) *MockPeople_ContactMethodsFor_Call {
+	return &MockPeople_ContactMethodsFor_Call{Call: _e.mock.On("ContactMethodsFor", ctx, userIDs, kind)}
+}
+
+func (_c *MockPeople_ContactMethodsFor_Call) Run(run func(ctx context.Context, userIDs []string, kind murphy.NotificationKind)) *MockPeople_ContactMethodsFor_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []string
+		if args[1] != nil {
+			arg1 = args[1].([]string)
+		}
+		var arg2 murphy.NotificationKind
+		if args[2] != nil {
+			arg2 = args[2].(murphy.NotificationKind)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockPeople_ContactMethodsFor_Call) Return(stringToContactMethods map[string][]*murphy.ContactMethod, err error) *MockPeople_ContactMethodsFor_Call {
+	_c.Call.Return(stringToContactMethods, err)
+	return _c
+}
+
+func (_c *MockPeople_ContactMethodsFor_Call) RunAndReturn(run func(ctx context.Context, userIDs []string, kind murphy.NotificationKind) (map[string][]*murphy.ContactMethod, error)) *MockPeople_ContactMethodsFor_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ContactMethodsOfUsers provides a mock function for the type MockPeople
 func (_mock *MockPeople) ContactMethodsOfUsers(ctx context.Context, userIDs []string) (map[string][]*murphy.ContactMethod, error) {
 	ret := _mock.Called(ctx, userIDs)
@@ -1840,80 +1846,6 @@ func (_c *MockPeople_DisableContactMethod_Call) Return(err error) *MockPeople_Di
 }
 
 func (_c *MockPeople_DisableContactMethod_Call) RunAndReturn(run func(ctx context.Context, method *murphy.ContactMethod, reason string, at time.Time) error) *MockPeople_DisableContactMethod_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// NotificationPreferencesOfUsers provides a mock function for the type MockPeople
-func (_mock *MockPeople) NotificationPreferencesOfUsers(ctx context.Context, userIDs []string, kind murphy.NotificationKind) (map[string]*murphy.NotificationPreference, error) {
-	ret := _mock.Called(ctx, userIDs, kind)
-
-	if len(ret) == 0 {
-		panic("no return value specified for NotificationPreferencesOfUsers")
-	}
-
-	var r0 map[string]*murphy.NotificationPreference
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, murphy.NotificationKind) (map[string]*murphy.NotificationPreference, error)); ok {
-		return returnFunc(ctx, userIDs, kind)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, murphy.NotificationKind) map[string]*murphy.NotificationPreference); ok {
-		r0 = returnFunc(ctx, userIDs, kind)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(map[string]*murphy.NotificationPreference)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, []string, murphy.NotificationKind) error); ok {
-		r1 = returnFunc(ctx, userIDs, kind)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockPeople_NotificationPreferencesOfUsers_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'NotificationPreferencesOfUsers'
-type MockPeople_NotificationPreferencesOfUsers_Call struct {
-	*mock.Call
-}
-
-// NotificationPreferencesOfUsers is a helper method to define mock.On call
-//   - ctx context.Context
-//   - userIDs []string
-//   - kind murphy.NotificationKind
-func (_e *MockPeople_Expecter) NotificationPreferencesOfUsers(ctx any, userIDs any, kind any) *MockPeople_NotificationPreferencesOfUsers_Call {
-	return &MockPeople_NotificationPreferencesOfUsers_Call{Call: _e.mock.On("NotificationPreferencesOfUsers", ctx, userIDs, kind)}
-}
-
-func (_c *MockPeople_NotificationPreferencesOfUsers_Call) Run(run func(ctx context.Context, userIDs []string, kind murphy.NotificationKind)) *MockPeople_NotificationPreferencesOfUsers_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 []string
-		if args[1] != nil {
-			arg1 = args[1].([]string)
-		}
-		var arg2 murphy.NotificationKind
-		if args[2] != nil {
-			arg2 = args[2].(murphy.NotificationKind)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *MockPeople_NotificationPreferencesOfUsers_Call) Return(stringToNotificationPreference map[string]*murphy.NotificationPreference, err error) *MockPeople_NotificationPreferencesOfUsers_Call {
-	_c.Call.Return(stringToNotificationPreference, err)
-	return _c
-}
-
-func (_c *MockPeople_NotificationPreferencesOfUsers_Call) RunAndReturn(run func(ctx context.Context, userIDs []string, kind murphy.NotificationKind) (map[string]*murphy.NotificationPreference, error)) *MockPeople_NotificationPreferencesOfUsers_Call {
 	_c.Call.Return(run)
 	return _c
 }

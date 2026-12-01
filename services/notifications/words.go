@@ -48,7 +48,7 @@ func shiftWords(reason murphy.NotificationReason, reminder *murphy.ShiftReminder
 	if err != nil {
 		zone = time.UTC
 	}
-	schedule := strings.Join(strings.Fields(reminder.GetScheduleName()), " ")
+	schedule := strings.Join(strings.Fields(reminder.GetShift().GetScheduleName()), " ")
 	if reason == murphy.NotificationReason_NOTIFICATION_REASON_SHIFT_ENDED {
 		ended := reminder.GetShift().GetEndsAt().AsTime().In(zone)
 		return Words{Title: "Your on-call shift on " + schedule + " has ended", Lines: []string{

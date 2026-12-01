@@ -605,8 +605,7 @@ func (x *Notification) GetShiftReminder() *ShiftReminder {
 type ShiftReminder struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Shift         *Shift                 `protobuf:"bytes,1,opt,name=shift,proto3" json:"shift,omitempty"`
-	ScheduleName  string                 `protobuf:"bytes,2,opt,name=schedule_name,json=scheduleName,proto3" json:"schedule_name,omitempty"`
-	TimeZone      string                 `protobuf:"bytes,3,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	TimeZone      string                 `protobuf:"bytes,2,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -646,13 +645,6 @@ func (x *ShiftReminder) GetShift() *Shift {
 		return x.Shift
 	}
 	return nil
-}
-
-func (x *ShiftReminder) GetScheduleName() string {
-	if x != nil {
-		return x.ScheduleName
-	}
-	return ""
 }
 
 func (x *ShiftReminder) GetTimeZone() string {
@@ -879,11 +871,10 @@ const file_murphy_v1_notifications_proto_rawDesc = "" +
 	"\x13contact_method_gone\x18\x0e \x01(\bR\x11contactMethodGone\x121\n" +
 	"\x06due_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\x05dueAt\x12\x17\n" +
 	"\atest_id\x18\x10 \x01(\tR\x06testId\x12?\n" +
-	"\x0eshift_reminder\x18\x11 \x01(\v2\x18.murphy.v1.ShiftReminderR\rshiftReminder\"y\n" +
+	"\x0eshift_reminder\x18\x11 \x01(\v2\x18.murphy.v1.ShiftReminderR\rshiftReminder\"T\n" +
 	"\rShiftReminder\x12&\n" +
-	"\x05shift\x18\x01 \x01(\v2\x10.murphy.v1.ShiftR\x05shift\x12#\n" +
-	"\rschedule_name\x18\x02 \x01(\tR\fscheduleName\x12\x1b\n" +
-	"\ttime_zone\x18\x03 \x01(\tR\btimeZone\"\xac\x01\n" +
+	"\x05shift\x18\x01 \x01(\v2\x10.murphy.v1.ShiftR\x05shift\x12\x1b\n" +
+	"\ttime_zone\x18\x02 \x01(\tR\btimeZone\"\xac\x01\n" +
 	"\x11NotificationEvent\x12/\n" +
 	"\x04verb\x18\x01 \x01(\x0e2\x1b.murphy.v1.NotificationVerbR\x04verb\x123\n" +
 	"\bprevious\x18\x02 \x01(\v2\x17.murphy.v1.NotificationR\bprevious\x121\n" +

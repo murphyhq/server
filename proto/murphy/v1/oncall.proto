@@ -40,4 +40,5 @@ message Shift {
   string user_id = 2;
   google.protobuf.Timestamp starts_at = 3;
   google.protobuf.Timestamp ends_at = 4;
+  string schedule_name = 5;
 }

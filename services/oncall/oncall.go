@@ -75,7 +75,7 @@ func shifts(schedule *murphy.Schedule, overrides []*murphy.Override, from, to ti
 			continue
 		}
 		if user != "" {
-			found = append(found, &murphy.Shift{ScheduleId: schedule.GetId(), UserId: user, StartsAt: timestamppb.New(start), EndsAt: timestamppb.New(change)})
+			found = append(found, &murphy.Shift{ScheduleId: schedule.GetId(), ScheduleName: schedule.GetName(), UserId: user, StartsAt: timestamppb.New(start), EndsAt: timestamppb.New(change)})
 		}
 		start, user = change, next
 	}

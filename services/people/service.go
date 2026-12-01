@@ -772,6 +772,24 @@ func (s *Service) NotificationPreferencesOfUsers(ctx context.Context, userIDs []
 	return preferences, nil
 }
 
+func (s *Service) ContactMethodsFor(ctx context.Context, userIDs []string, kind murphy.NotificationKind) (_ map[string][]*murphy.ContactMethod, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	methods, err := s.ContactMethodsOfUsers(ctx, userIDs)
+	if err != nil {
+		return nil, err
+	}
+	preferences, err := s.NotificationPreferencesOfUsers(ctx, userIDs, kind)
+	if err != nil {
+		return nil, err
+	}
+	for user, list := range methods {
+		methods[user] = slices.DeleteFunc(list, func(method *murphy.ContactMethod) bool { return !preferences[user].Wants(method.GetType()) })
+	}
+	return methods, nil
+}
+
 func DefaultNotificationPreference(userID string, kind murphy.NotificationKind) *murphy.NotificationPreference {
 	return &murphy.NotificationPreference{UserId: userID, Kind: kind, Channels: slices.Clone(defaultChannels[kind])}
 }

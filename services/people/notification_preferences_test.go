@@ -82,3 +82,17 @@ func TestEveryonesPreferencesAreReadInOneQuery(t *testing.T) {
 	assert.Equal(t, []murphy.ContactMethodType{push}, preferences[dina].GetChannels(), "the default")
 	assert.Same(t, chosen, preferences[eve])
 }
+
+func TestOnlyTheContactMethodsAPreferenceWantsAreReached(t *testing.T) {
+	repo := NewMockRepository(t)
+	inboxOf, hookOf := method(inbox, email), method(hook, webhook)
+	repo.EXPECT().ListContactMethodsOfUsers(mock.Anything, []string{dina}).Return([]*murphy.ContactMethod{inboxOf, hookOf}, nil)
+	repo.EXPECT().ListNotificationPreferencesOfUsers(mock.Anything, []string{dina}, covers).Return([]*murphy.NotificationPreference{
+		{UserId: dina, Kind: covers, Channels: []murphy.ContactMethodType{webhook}, Custom: true},
+	}, nil)
+
+	methods, err := people.New(repo).ContactMethodsFor(t.Context(), []string{dina}, covers)
+
+	require.NoError(t, err)
+	assert.Equal(t, []*murphy.ContactMethod{hookOf}, methods[dina])
+}

@@ -60,8 +60,7 @@ message Notification {
 
 message ShiftReminder {
   Shift shift = 1;
-  string schedule_name = 2;
-  string time_zone = 3;
+  string time_zone = 2;
 }
 
 message NotificationEvent {
