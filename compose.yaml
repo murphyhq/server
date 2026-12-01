@@ -54,7 +54,7 @@ services:
       retries: 30
 
   mysql:
-    image: mysql:8.4.13
+    image: mysql:26.10.0.1
     environment:
       MYSQL_ROOT_PASSWORD: murphy
       MYSQL_USER: murphy
@@ -91,7 +91,7 @@ services:
       retries: 30
 
   redis:
-    image: redis:8.10.3-alpine
+    image: redis:8.12.0-alpine
     ports:
       - "6379:6379"
     healthcheck:
@@ -110,7 +110,7 @@ services:
       - ./tests/provision/local/grafana/dashboards:/otel-lgtm/murphy-dashboards:ro
 
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.165.0
+    image: otel/opentelemetry-collector-contrib:0.166.0
     user: "0"
     command: ["--config=/etc/otelcol/config.yaml"]
     volumes:
@@ -393,7 +393,7 @@ services:
       - ./.murphy/mail:/certs
 
   mailpit:
-    image: axllent/mailpit:v1.33.1
+    image: axllent/mailpit:v1.34.0
     ports:
       - "1025:1025"
       - "8025:8025"
@@ -439,7 +439,7 @@ services:
       - ./openapi:/usr/share/nginx/html:ro
 
   db-viewer:
-    image: dbgate/dbgate:7.3.4
+    image: dbgate/dbgate:7.3.6
     environment:
       CONNECTIONS: postgres,mysql
       LABEL_postgres: PostgreSQL
