@@ -322,6 +322,21 @@ func (q *Queries) DeleteMembership(ctx context.Context, arg DeleteMembershipPara
 	return result.RowsAffected(), nil
 }
 
+const deleteNotificationPreference = `-- name: DeleteNotificationPreference :exec
+DELETE FROM notification_preferences
+WHERE user_id = $1 AND kind = $2
+`
+
+type DeleteNotificationPreferenceParams struct {
+	UserID string
+	Kind   string
+}
+
+func (q *Queries) DeleteNotificationPreference(ctx context.Context, arg DeleteNotificationPreferenceParams) error {
+	_, err := q.db.Exec(ctx, deleteNotificationPreference, arg.UserID, arg.Kind)
+	return err
+}
+
 const deleteNotificationRules = `-- name: DeleteNotificationRules :exec
 DELETE FROM notification_rules
 WHERE user_id = $1 AND urgency = $2
@@ -843,6 +858,82 @@ func (q *Queries) ListMembershipsOfUser(ctx context.Context, userID string) ([]T
 	return items, nil
 }
 
+const listNotificationPreferences = `-- name: ListNotificationPreferences :many
+SELECT id, user_id, kind, push, email, webhook, created_at, updated_at
+FROM notification_preferences
+WHERE user_id = $1
+ORDER BY kind
+`
+
+func (q *Queries) ListNotificationPreferences(ctx context.Context, userID string) ([]NotificationPreference, error) {
+	rows, err := q.db.Query(ctx, listNotificationPreferences, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []NotificationPreference
+	for rows.Next() {
+		var i NotificationPreference
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Kind,
+			&i.Push,
+			&i.Email,
+			&i.Webhook,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listNotificationPreferencesOfUsers = `-- name: ListNotificationPreferencesOfUsers :many
+SELECT id, user_id, kind, push, email, webhook, created_at, updated_at
+FROM notification_preferences
+WHERE user_id = ANY($1::uuid[]) AND kind = $2
+`
+
+type ListNotificationPreferencesOfUsersParams struct {
+	UserIds []string
+	Kind    string
+}
+
+func (q *Queries) ListNotificationPreferencesOfUsers(ctx context.Context, arg ListNotificationPreferencesOfUsersParams) ([]NotificationPreference, error) {
+	rows, err := q.db.Query(ctx, listNotificationPreferencesOfUsers, arg.UserIds, arg.Kind)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []NotificationPreference
+	for rows.Next() {
+		var i NotificationPreference
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Kind,
+			&i.Push,
+			&i.Email,
+			&i.Webhook,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNotificationRules = `-- name: ListNotificationRules :many
 SELECT id, user_id, urgency, position, contact_method_id, delay_seconds, created_at
 FROM notification_rules
@@ -1105,6 +1196,35 @@ func (q *Queries) SetMembership(ctx context.Context, arg SetMembershipParams) er
 		arg.Role,
 		arg.CreatedAt,
 		arg.UpdatedAt,
+	)
+	return err
+}
+
+const setNotificationPreference = `-- name: SetNotificationPreference :exec
+INSERT INTO notification_preferences (id, user_id, kind, push, email, webhook, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+ON CONFLICT (user_id, kind) DO UPDATE SET push = EXCLUDED.push, email = EXCLUDED.email, webhook = EXCLUDED.webhook, updated_at = EXCLUDED.updated_at
+`
+
+type SetNotificationPreferenceParams struct {
+	ID      string
+	UserID  string
+	Kind    string
+	Push    bool
+	Email   bool
+	Webhook bool
+	At      time.Time
+}
+
+func (q *Queries) SetNotificationPreference(ctx context.Context, arg SetNotificationPreferenceParams) error {
+	_, err := q.db.Exec(ctx, setNotificationPreference,
+		arg.ID,
+		arg.UserID,
+		arg.Kind,
+		arg.Push,
+		arg.Email,
+		arg.Webhook,
+		arg.At,
 	)
 	return err
 }

@@ -33,6 +33,7 @@ type domain struct {
 	active     map[string]bool
 	methods    map[string][]*murphy.ContactMethod
 	delays     map[string]time.Duration
+	updates    map[string][]murphy.ContactMethodType
 	recipients []string
 	recorded   *notifications.Change
 	people     *MockPeople
@@ -62,9 +63,10 @@ func newDomain(t *testing.T) *domain {
 				target(murphy.EscalationTargetType_ESCALATION_TARGET_TYPE_USER, bo),
 			},
 		}}},
-		onCall: map[string]string{primary: ana},
-		active: map[string]bool{ana: true, bo: true},
-		delays: map[string]time.Duration{},
+		onCall:  map[string]string{primary: ana},
+		active:  map[string]bool{ana: true, bo: true},
+		delays:  map[string]time.Duration{},
+		updates: map[string][]murphy.ContactMethodType{},
 		methods: map[string][]*murphy.ContactMethod{
 			ana: {contactMethod(ana, murphy.ContactMethodType_CONTACT_METHOD_TYPE_WEBHOOK), contactMethod(ana, murphy.ContactMethodType_CONTACT_METHOD_TYPE_EMAIL)},
 			bo:  {contactMethod(bo, murphy.ContactMethodType_CONTACT_METHOD_TYPE_WEBHOOK)},
@@ -96,6 +98,13 @@ func newDomain(t *testing.T) *domain {
 			if methods, ok := d.methods[id]; ok {
 				found[id] = methods
 			}
+		}
+		return found, nil
+	}).Maybe()
+	people.EXPECT().NotificationPreferencesOfUsers(mock.Anything, mock.Anything, murphy.NotificationKind_NOTIFICATION_KIND_INCIDENT_UPDATES).RunAndReturn(func(_ context.Context, ids []string, kind murphy.NotificationKind) (map[string]*murphy.NotificationPreference, error) {
+		found := map[string]*murphy.NotificationPreference{}
+		for _, id := range ids {
+			found[id] = &murphy.NotificationPreference{UserId: id, Kind: kind, Channels: d.updates[id]}
 		}
 		return found, nil
 	}).Maybe()
@@ -246,21 +255,21 @@ func TestALevelThatReachesNobodyStillAnnouncesItsPage(t *testing.T) {
 	assert.Equal(t, murphy.PageVerb_PAGE_VERB_CREATED, envelopes[0].GetPage().GetVerb())
 }
 
-func TestAcknowledgingTellsEveryoneAlreadyPagedOnEveryContactMethod(t *testing.T) {
+func TestAcknowledgingTellsEveryoneAlreadyPagedOnTheChannelsTheyChose(t *testing.T) {
 	d := newDomain(t)
 	d.recipients = []string{ana, bo}
+	d.updates[ana] = []murphy.ContactMethodType{murphy.ContactMethodType_CONTACT_METHOD_TYPE_EMAIL}
 	incident := d.escalated(2)
 	incident.Status = murphy.IncidentStatus_INCIDENT_STATUS_ACKNOWLEDGED
 
 	require.NoError(t, d.service.IncidentAcknowledged(t.Context(), "message-1", incident))
 
 	assert.Nil(t, d.recorded.Page)
-	require.Len(t, d.recorded.Notifications, 3)
-	for _, notification := range d.recorded.Notifications {
-		assert.Equal(t, murphy.NotificationReason_NOTIFICATION_REASON_ACKNOWLEDGED, notification.GetReason())
-		assert.Empty(t, notification.GetPageId())
-	}
-	assert.Len(t, d.recorded.Messages, 3)
+	require.Len(t, d.recorded.Notifications, 1, "Ana by email only, not her webhook; Bo turned updates off")
+	assert.Equal(t, murphy.ContactMethodType_CONTACT_METHOD_TYPE_EMAIL, d.recorded.Notifications[0].GetContactMethod().GetType())
+	assert.Equal(t, murphy.NotificationReason_NOTIFICATION_REASON_ACKNOWLEDGED, d.recorded.Notifications[0].GetReason())
+	assert.Empty(t, d.recorded.Notifications[0].GetPageId())
+	assert.Len(t, d.recorded.Messages, 1)
 }
 
 func TestResolvingAnIncidentNobodyWasPagedForSendsNothing(t *testing.T) {

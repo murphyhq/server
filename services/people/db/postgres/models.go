@@ -29,6 +29,17 @@ type Identity struct {
 	UpdatedAt time.Time
 }
 
+type NotificationPreference struct {
+	ID        string
+	UserID    string
+	Kind      string
+	Push      bool
+	Email     bool
+	Webhook   bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type NotificationRule struct {
 	ID              string
 	UserID          string

@@ -5,6 +5,7 @@ import (
 	"net/mail"
 	"net/url"
 	"regexp"
+	"slices"
 	"time"
 )
 
@@ -93,6 +94,18 @@ func (t ContactMethodType) Text() string {
 
 func ContactMethodTypeFromText(text string) ContactMethodType {
 	return enumFromText[ContactMethodType](ContactMethodType_value, "CONTACT_METHOD_TYPE_", text)
+}
+
+func (k NotificationKind) Text() string {
+	return enumText(k, "NOTIFICATION_KIND_")
+}
+
+func NotificationKindFromText(text string) NotificationKind {
+	return enumFromText[NotificationKind](NotificationKind_value, "NOTIFICATION_KIND_", text)
+}
+
+func (p *NotificationPreference) Wants(channel ContactMethodType) bool {
+	return slices.Contains(p.GetChannels(), channel)
 }
 
 func (t *Team) Validate() error {

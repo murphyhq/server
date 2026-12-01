@@ -384,6 +384,58 @@ func (OneTimeCodePurpose) EnumDescriptor() ([]byte, []int) {
 	return file_murphy_v1_people_proto_rawDescGZIP(), []int{6}
 }
 
+type NotificationKind int32
+
+const (
+	NotificationKind_NOTIFICATION_KIND_UNSPECIFIED      NotificationKind = 0
+	NotificationKind_NOTIFICATION_KIND_INCIDENT_UPDATES NotificationKind = 1
+	NotificationKind_NOTIFICATION_KIND_SHIFT_REMINDERS  NotificationKind = 2
+	NotificationKind_NOTIFICATION_KIND_COVERS           NotificationKind = 3
+)
+
+// Enum value maps for NotificationKind.
+var (
+	NotificationKind_name = map[int32]string{
+		0: "NOTIFICATION_KIND_UNSPECIFIED",
+		1: "NOTIFICATION_KIND_INCIDENT_UPDATES",
+		2: "NOTIFICATION_KIND_SHIFT_REMINDERS",
+		3: "NOTIFICATION_KIND_COVERS",
+	}
+	NotificationKind_value = map[string]int32{
+		"NOTIFICATION_KIND_UNSPECIFIED":      0,
+		"NOTIFICATION_KIND_INCIDENT_UPDATES": 1,
+		"NOTIFICATION_KIND_SHIFT_REMINDERS":  2,
+		"NOTIFICATION_KIND_COVERS":           3,
+	}
+)
+
+func (x NotificationKind) Enum() *NotificationKind {
+	p := new(NotificationKind)
+	*p = x
+	return p
+}
+
+func (x NotificationKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (NotificationKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_murphy_v1_people_proto_enumTypes[7].Descriptor()
+}
+
+func (NotificationKind) Type() protoreflect.EnumType {
+	return &file_murphy_v1_people_proto_enumTypes[7]
+}
+
+func (x NotificationKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use NotificationKind.Descriptor instead.
+func (NotificationKind) EnumDescriptor() ([]byte, []int) {
+	return file_murphy_v1_people_proto_rawDescGZIP(), []int{7}
+}
+
 type User struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1280,6 +1332,74 @@ func (x *NotificationStep) GetContactMethod() *ContactMethod {
 	return nil
 }
 
+type NotificationPreference struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Kind          NotificationKind       `protobuf:"varint,2,opt,name=kind,proto3,enum=murphy.v1.NotificationKind" json:"kind,omitempty"`
+	Channels      []ContactMethodType    `protobuf:"varint,3,rep,packed,name=channels,proto3,enum=murphy.v1.ContactMethodType" json:"channels,omitempty"`
+	Custom        bool                   `protobuf:"varint,4,opt,name=custom,proto3" json:"custom,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NotificationPreference) Reset() {
+	*x = NotificationPreference{}
+	mi := &file_murphy_v1_people_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NotificationPreference) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NotificationPreference) ProtoMessage() {}
+
+func (x *NotificationPreference) ProtoReflect() protoreflect.Message {
+	mi := &file_murphy_v1_people_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NotificationPreference.ProtoReflect.Descriptor instead.
+func (*NotificationPreference) Descriptor() ([]byte, []int) {
+	return file_murphy_v1_people_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *NotificationPreference) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *NotificationPreference) GetKind() NotificationKind {
+	if x != nil {
+		return x.Kind
+	}
+	return NotificationKind_NOTIFICATION_KIND_UNSPECIFIED
+}
+
+func (x *NotificationPreference) GetChannels() []ContactMethodType {
+	if x != nil {
+		return x.Channels
+	}
+	return nil
+}
+
+func (x *NotificationPreference) GetCustom() bool {
+	if x != nil {
+		return x.Custom
+	}
+	return false
+}
+
 var File_murphy_v1_people_proto protoreflect.FileDescriptor
 
 const file_murphy_v1_people_proto_rawDesc = "" +
@@ -1384,7 +1504,12 @@ const file_murphy_v1_people_proto_rawDesc = "" +
 	"\x10NotificationStep\x12*\n" +
 	"\x11contact_method_id\x18\x01 \x01(\tR\x0fcontactMethodId\x12/\n" +
 	"\x05delay\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\x05delay\x12?\n" +
-	"\x0econtact_method\x18\x03 \x01(\v2\x18.murphy.v1.ContactMethodR\rcontactMethod*P\n" +
+	"\x0econtact_method\x18\x03 \x01(\v2\x18.murphy.v1.ContactMethodR\rcontactMethod\"\xb4\x01\n" +
+	"\x16NotificationPreference\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12/\n" +
+	"\x04kind\x18\x02 \x01(\x0e2\x1b.murphy.v1.NotificationKindR\x04kind\x128\n" +
+	"\bchannels\x18\x03 \x03(\x0e2\x1c.murphy.v1.ContactMethodTypeR\bchannels\x12\x16\n" +
+	"\x06custom\x18\x04 \x01(\bR\x06custom*P\n" +
 	"\bUserRole\x12\x19\n" +
 	"\x15USER_ROLE_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fUSER_ROLE_ADMIN\x10\x01\x12\x14\n" +
@@ -1419,7 +1544,12 @@ const file_murphy_v1_people_proto_rawDesc = "" +
 	"!ONE_TIME_CODE_PURPOSE_UNSPECIFIED\x10\x00\x12%\n" +
 	"!ONE_TIME_CODE_PURPOSE_APP_SIGN_IN\x10\x01\x12!\n" +
 	"\x1dONE_TIME_CODE_PURPOSE_CONNECT\x10\x02\x12&\n" +
-	"\"ONE_TIME_CODE_PURPOSE_SET_PASSWORD\x10\x03B#Z!github.com/murphyhq/server;murphyb\x06proto3"
+	"\"ONE_TIME_CODE_PURPOSE_SET_PASSWORD\x10\x03*\xa2\x01\n" +
+	"\x10NotificationKind\x12!\n" +
+	"\x1dNOTIFICATION_KIND_UNSPECIFIED\x10\x00\x12&\n" +
+	"\"NOTIFICATION_KIND_INCIDENT_UPDATES\x10\x01\x12%\n" +
+	"!NOTIFICATION_KIND_SHIFT_REMINDERS\x10\x02\x12\x1c\n" +
+	"\x18NOTIFICATION_KIND_COVERS\x10\x03B#Z!github.com/murphyhq/server;murphyb\x06proto3"
 
 var (
 	file_murphy_v1_people_proto_rawDescOnce sync.Once
@@ -1433,70 +1563,74 @@ func file_murphy_v1_people_proto_rawDescGZIP() []byte {
 	return file_murphy_v1_people_proto_rawDescData
 }
 
-var file_murphy_v1_people_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_murphy_v1_people_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_murphy_v1_people_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
+var file_murphy_v1_people_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_murphy_v1_people_proto_goTypes = []any{
-	(UserRole)(0),                 // 0: murphy.v1.UserRole
-	(UserStatus)(0),               // 1: murphy.v1.UserStatus
-	(PushPlatform)(0),             // 2: murphy.v1.PushPlatform
-	(ContactMethodType)(0),        // 3: murphy.v1.ContactMethodType
-	(TeamRole)(0),                 // 4: murphy.v1.TeamRole
-	(SessionClient)(0),            // 5: murphy.v1.SessionClient
-	(OneTimeCodePurpose)(0),       // 6: murphy.v1.OneTimeCodePurpose
-	(*User)(nil),                  // 7: murphy.v1.User
-	(*ContactMethod)(nil),         // 8: murphy.v1.ContactMethod
-	(*Team)(nil),                  // 9: murphy.v1.Team
-	(*TeamMembership)(nil),        // 10: murphy.v1.TeamMembership
-	(*Identity)(nil),              // 11: murphy.v1.Identity
-	(*Session)(nil),               // 12: murphy.v1.Session
-	(*SignIn)(nil),                // 13: murphy.v1.SignIn
-	(*OneTimeCode)(nil),           // 14: murphy.v1.OneTimeCode
-	(*NotificationRule)(nil),      // 15: murphy.v1.NotificationRule
-	(*NotificationStep)(nil),      // 16: murphy.v1.NotificationStep
-	(*timestamppb.Timestamp)(nil), // 17: google.protobuf.Timestamp
-	(Urgency)(0),                  // 18: murphy.v1.Urgency
-	(*durationpb.Duration)(nil),   // 19: google.protobuf.Duration
+	(UserRole)(0),                  // 0: murphy.v1.UserRole
+	(UserStatus)(0),                // 1: murphy.v1.UserStatus
+	(PushPlatform)(0),              // 2: murphy.v1.PushPlatform
+	(ContactMethodType)(0),         // 3: murphy.v1.ContactMethodType
+	(TeamRole)(0),                  // 4: murphy.v1.TeamRole
+	(SessionClient)(0),             // 5: murphy.v1.SessionClient
+	(OneTimeCodePurpose)(0),        // 6: murphy.v1.OneTimeCodePurpose
+	(NotificationKind)(0),          // 7: murphy.v1.NotificationKind
+	(*User)(nil),                   // 8: murphy.v1.User
+	(*ContactMethod)(nil),          // 9: murphy.v1.ContactMethod
+	(*Team)(nil),                   // 10: murphy.v1.Team
+	(*TeamMembership)(nil),         // 11: murphy.v1.TeamMembership
+	(*Identity)(nil),               // 12: murphy.v1.Identity
+	(*Session)(nil),                // 13: murphy.v1.Session
+	(*SignIn)(nil),                 // 14: murphy.v1.SignIn
+	(*OneTimeCode)(nil),            // 15: murphy.v1.OneTimeCode
+	(*NotificationRule)(nil),       // 16: murphy.v1.NotificationRule
+	(*NotificationStep)(nil),       // 17: murphy.v1.NotificationStep
+	(*NotificationPreference)(nil), // 18: murphy.v1.NotificationPreference
+	(*timestamppb.Timestamp)(nil),  // 19: google.protobuf.Timestamp
+	(Urgency)(0),                   // 20: murphy.v1.Urgency
+	(*durationpb.Duration)(nil),    // 21: google.protobuf.Duration
 }
 var file_murphy_v1_people_proto_depIdxs = []int32{
 	1,  // 0: murphy.v1.User.status:type_name -> murphy.v1.UserStatus
-	17, // 1: murphy.v1.User.created_at:type_name -> google.protobuf.Timestamp
-	17, // 2: murphy.v1.User.updated_at:type_name -> google.protobuf.Timestamp
+	19, // 1: murphy.v1.User.created_at:type_name -> google.protobuf.Timestamp
+	19, // 2: murphy.v1.User.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 3: murphy.v1.User.role:type_name -> murphy.v1.UserRole
 	3,  // 4: murphy.v1.ContactMethod.type:type_name -> murphy.v1.ContactMethodType
-	17, // 5: murphy.v1.ContactMethod.created_at:type_name -> google.protobuf.Timestamp
-	17, // 6: murphy.v1.ContactMethod.updated_at:type_name -> google.protobuf.Timestamp
+	19, // 5: murphy.v1.ContactMethod.created_at:type_name -> google.protobuf.Timestamp
+	19, // 6: murphy.v1.ContactMethod.updated_at:type_name -> google.protobuf.Timestamp
 	2,  // 7: murphy.v1.ContactMethod.push_platform:type_name -> murphy.v1.PushPlatform
-	17, // 8: murphy.v1.ContactMethod.disabled_at:type_name -> google.protobuf.Timestamp
-	17, // 9: murphy.v1.Team.created_at:type_name -> google.protobuf.Timestamp
-	17, // 10: murphy.v1.Team.updated_at:type_name -> google.protobuf.Timestamp
+	19, // 8: murphy.v1.ContactMethod.disabled_at:type_name -> google.protobuf.Timestamp
+	19, // 9: murphy.v1.Team.created_at:type_name -> google.protobuf.Timestamp
+	19, // 10: murphy.v1.Team.updated_at:type_name -> google.protobuf.Timestamp
 	4,  // 11: murphy.v1.TeamMembership.role:type_name -> murphy.v1.TeamRole
-	17, // 12: murphy.v1.TeamMembership.created_at:type_name -> google.protobuf.Timestamp
-	17, // 13: murphy.v1.TeamMembership.updated_at:type_name -> google.protobuf.Timestamp
-	17, // 14: murphy.v1.Identity.created_at:type_name -> google.protobuf.Timestamp
-	17, // 15: murphy.v1.Identity.updated_at:type_name -> google.protobuf.Timestamp
-	17, // 16: murphy.v1.Session.expires_at:type_name -> google.protobuf.Timestamp
-	17, // 17: murphy.v1.Session.revoked_at:type_name -> google.protobuf.Timestamp
-	17, // 18: murphy.v1.Session.created_at:type_name -> google.protobuf.Timestamp
-	17, // 19: murphy.v1.Session.updated_at:type_name -> google.protobuf.Timestamp
+	19, // 12: murphy.v1.TeamMembership.created_at:type_name -> google.protobuf.Timestamp
+	19, // 13: murphy.v1.TeamMembership.updated_at:type_name -> google.protobuf.Timestamp
+	19, // 14: murphy.v1.Identity.created_at:type_name -> google.protobuf.Timestamp
+	19, // 15: murphy.v1.Identity.updated_at:type_name -> google.protobuf.Timestamp
+	19, // 16: murphy.v1.Session.expires_at:type_name -> google.protobuf.Timestamp
+	19, // 17: murphy.v1.Session.revoked_at:type_name -> google.protobuf.Timestamp
+	19, // 18: murphy.v1.Session.created_at:type_name -> google.protobuf.Timestamp
+	19, // 19: murphy.v1.Session.updated_at:type_name -> google.protobuf.Timestamp
 	5,  // 20: murphy.v1.Session.client:type_name -> murphy.v1.SessionClient
-	17, // 21: murphy.v1.Session.renewable_until:type_name -> google.protobuf.Timestamp
-	17, // 22: murphy.v1.SignIn.expires_at:type_name -> google.protobuf.Timestamp
-	17, // 23: murphy.v1.SignIn.created_at:type_name -> google.protobuf.Timestamp
-	17, // 24: murphy.v1.SignIn.updated_at:type_name -> google.protobuf.Timestamp
+	19, // 21: murphy.v1.Session.renewable_until:type_name -> google.protobuf.Timestamp
+	19, // 22: murphy.v1.SignIn.expires_at:type_name -> google.protobuf.Timestamp
+	19, // 23: murphy.v1.SignIn.created_at:type_name -> google.protobuf.Timestamp
+	19, // 24: murphy.v1.SignIn.updated_at:type_name -> google.protobuf.Timestamp
 	6,  // 25: murphy.v1.OneTimeCode.purpose:type_name -> murphy.v1.OneTimeCodePurpose
-	17, // 26: murphy.v1.OneTimeCode.expires_at:type_name -> google.protobuf.Timestamp
-	17, // 27: murphy.v1.OneTimeCode.used_at:type_name -> google.protobuf.Timestamp
-	17, // 28: murphy.v1.OneTimeCode.created_at:type_name -> google.protobuf.Timestamp
-	17, // 29: murphy.v1.OneTimeCode.updated_at:type_name -> google.protobuf.Timestamp
-	18, // 30: murphy.v1.NotificationRule.urgency:type_name -> murphy.v1.Urgency
-	16, // 31: murphy.v1.NotificationRule.steps:type_name -> murphy.v1.NotificationStep
-	19, // 32: murphy.v1.NotificationStep.delay:type_name -> google.protobuf.Duration
-	8,  // 33: murphy.v1.NotificationStep.contact_method:type_name -> murphy.v1.ContactMethod
-	34, // [34:34] is the sub-list for method output_type
-	34, // [34:34] is the sub-list for method input_type
-	34, // [34:34] is the sub-list for extension type_name
-	34, // [34:34] is the sub-list for extension extendee
-	0,  // [0:34] is the sub-list for field type_name
+	19, // 26: murphy.v1.OneTimeCode.expires_at:type_name -> google.protobuf.Timestamp
+	19, // 27: murphy.v1.OneTimeCode.used_at:type_name -> google.protobuf.Timestamp
+	19, // 28: murphy.v1.OneTimeCode.created_at:type_name -> google.protobuf.Timestamp
+	19, // 29: murphy.v1.OneTimeCode.updated_at:type_name -> google.protobuf.Timestamp
+	20, // 30: murphy.v1.NotificationRule.urgency:type_name -> murphy.v1.Urgency
+	17, // 31: murphy.v1.NotificationRule.steps:type_name -> murphy.v1.NotificationStep
+	21, // 32: murphy.v1.NotificationStep.delay:type_name -> google.protobuf.Duration
+	9,  // 33: murphy.v1.NotificationStep.contact_method:type_name -> murphy.v1.ContactMethod
+	7,  // 34: murphy.v1.NotificationPreference.kind:type_name -> murphy.v1.NotificationKind
+	3,  // 35: murphy.v1.NotificationPreference.channels:type_name -> murphy.v1.ContactMethodType
+	36, // [36:36] is the sub-list for method output_type
+	36, // [36:36] is the sub-list for method input_type
+	36, // [36:36] is the sub-list for extension type_name
+	36, // [36:36] is the sub-list for extension extendee
+	0,  // [0:36] is the sub-list for field type_name
 }
 
 func init() { file_murphy_v1_people_proto_init() }
@@ -1510,8 +1644,8 @@ func file_murphy_v1_people_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_murphy_v1_people_proto_rawDesc), len(file_murphy_v1_people_proto_rawDesc)),
-			NumEnums:      7,
-			NumMessages:   10,
+			NumEnums:      8,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

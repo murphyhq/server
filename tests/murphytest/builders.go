@@ -76,6 +76,7 @@ type userSpec struct {
 	withoutEmail bool
 	atOnce       bool
 	deactivated  bool
+	updates      []client.ContactMethodType
 }
 
 func Deactivated() UserOption {
@@ -88,6 +89,10 @@ func WithWebhook(options ...WebhookOption) UserOption {
 
 func ReachedAtOnce() UserOption {
 	return func(s *userSpec) { s.atOnce = true }
+}
+
+func WantsUpdatesBy(channels ...client.ContactMethodType) UserOption {
+	return func(s *userSpec) { s.updates = channels }
 }
 
 func WithoutEmail() UserOption {
@@ -138,10 +143,19 @@ func (m *Murphy) User(options ...UserOption) *User {
 	if spec.atOnce {
 		user.reachAtOnce()
 	}
+	if spec.updates != nil {
+		user.wantUpdatesBy(spec.updates)
+	}
 	if spec.deactivated {
 		user.deactivate()
 	}
 	return user
+}
+
+func (u *User) wantUpdatesBy(channels []client.ContactMethodType) {
+	u.m.t.Helper()
+	set, err := u.Own().SetNotificationPreferenceWithResponse(u.m.t.Context(), client.IncidentUpdates, client.NotificationPreferenceInput{Channels: channels})
+	u.m.ok(set, err, "choose how incident updates reach "+u.Email)
 }
 
 func (u *User) deactivate() {

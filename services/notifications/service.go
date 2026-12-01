@@ -41,6 +41,7 @@ type People interface {
 	ActiveUsers(ctx context.Context, ids []string) (map[string]bool, error)
 	ContactMethodsOfUsers(ctx context.Context, userIDs []string) (map[string][]*murphy.ContactMethod, error)
 	NotificationRulesOfUsers(ctx context.Context, userIDs []string, urgency murphy.Urgency) (map[string]*murphy.NotificationRule, error)
+	NotificationPreferencesOfUsers(ctx context.Context, userIDs []string, kind murphy.NotificationKind) (map[string]*murphy.NotificationPreference, error)
 	DisableContactMethod(ctx context.Context, method *murphy.ContactMethod, reason string, at time.Time) error
 }
 
@@ -202,12 +203,18 @@ func (s *Service) followUp(ctx context.Context, messageID string, incident *murp
 	if err != nil {
 		return fmt.Errorf("find contact methods: %w", err)
 	}
+	preferences, err := s.people.NotificationPreferencesOfUsers(ctx, users, murphy.NotificationKind_NOTIFICATION_KIND_INCIDENT_UPDATES)
+	if err != nil {
+		return fmt.Errorf("find who wants incident updates, and how: %w", err)
+	}
 	now := murphy.Now()
 	deadline := timestamppb.New(now.AsTime().Add(FollowUpDeadline))
 	var created []*murphy.Notification
 	for _, user := range users {
 		for _, method := range methods[user] {
-			created = append(created, newNotification(incident, reason, method, now, deadline))
+			if preferences[user].Wants(method.GetType()) {
+				created = append(created, newNotification(incident, reason, method, now, deadline))
+			}
 		}
 	}
 	messages, err := notificationsCreated(ctx, created)

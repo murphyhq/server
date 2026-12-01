@@ -245,3 +245,23 @@ SELECT id, user_id, urgency, position, contact_method_id, delay_seconds, created
 FROM notification_rules
 WHERE user_id IN (sqlc.slice(user_ids)) AND urgency = sqlc.arg(urgency)
 ORDER BY user_id, position;
+
+-- name: ListNotificationPreferences :many
+SELECT id, user_id, kind, push, email, webhook, created_at, updated_at
+FROM notification_preferences
+WHERE user_id = sqlc.arg(user_id)
+ORDER BY kind;
+
+-- name: SetNotificationPreference :exec
+INSERT INTO notification_preferences (id, user_id, kind, push, email, webhook, created_at, updated_at)
+VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(kind), sqlc.arg(push), sqlc.arg(email), sqlc.arg(webhook), sqlc.arg(at), sqlc.arg(at))
+ON DUPLICATE KEY UPDATE push = VALUES(push), email = VALUES(email), webhook = VALUES(webhook), updated_at = VALUES(updated_at);
+
+-- name: DeleteNotificationPreference :exec
+DELETE FROM notification_preferences
+WHERE user_id = sqlc.arg(user_id) AND kind = sqlc.arg(kind);
+
+-- name: ListNotificationPreferencesOfUsers :many
+SELECT id, user_id, kind, push, email, webhook, created_at, updated_at
+FROM notification_preferences
+WHERE user_id IN (sqlc.slice(user_ids)) AND kind = sqlc.arg(kind);

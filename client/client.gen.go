@@ -167,6 +167,27 @@ func (e IntegrationType) Valid() bool {
 	}
 }
 
+// Defines values for NotificationKind.
+const (
+	Covers          NotificationKind = "covers"
+	IncidentUpdates NotificationKind = "incident_updates"
+	ShiftReminders  NotificationKind = "shift_reminders"
+)
+
+// Valid indicates whether the value is a known member of the NotificationKind enum.
+func (e NotificationKind) Valid() bool {
+	switch e {
+	case Covers:
+		return true
+	case IncidentUpdates:
+		return true
+	case ShiftReminders:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PushPlatform.
 const (
 	Android PushPlatform = "android"
@@ -713,6 +734,31 @@ type Layer struct {
 
 	// TurnLengthSeconds How long each turn lasts. Whole days hand over at the same local time every day, in the schedule's time zone.
 	TurnLengthSeconds int64 `json:"turn_length_seconds"`
+}
+
+// NotificationKind `incident_updates`: an incident you were paged for was acknowledged or resolved. `shift_reminders`: your on-call shift starts in an hour, or has ended. `covers`: someone covers your shift, or you cover someone's.
+type NotificationKind string
+
+// NotificationPreference defines model for NotificationPreference.
+type NotificationPreference struct {
+	Channels []ContactMethodType `json:"channels"`
+
+	// Custom Whether you chose these channels; false for the default.
+	Custom bool `json:"custom"`
+
+	// Kind `incident_updates`: an incident you were paged for was acknowledged or resolved. `shift_reminders`: your on-call shift starts in an hour, or has ended. `covers`: someone covers your shift, or you cover someone's.
+	Kind NotificationKind `json:"kind"`
+}
+
+// NotificationPreferenceInput defines model for NotificationPreferenceInput.
+type NotificationPreferenceInput struct {
+	// Channels Any of `push`, `email` and `webhook`; empty turns the kind off.
+	Channels []ContactMethodType `json:"channels"`
+}
+
+// NotificationPreferenceList defines model for NotificationPreferenceList.
+type NotificationPreferenceList struct {
+	Items []NotificationPreference `json:"items"`
 }
 
 // NotificationRule defines model for NotificationRule.
@@ -1441,6 +1487,9 @@ type UpdateEscalationPolicyJSONRequestBody = EscalationPolicyInput
 // UpdateIntegrationJSONRequestBody defines body for UpdateIntegration for application/json ContentType.
 type UpdateIntegrationJSONRequestBody = IntegrationUpdate
 
+// SetNotificationPreferenceJSONRequestBody defines body for SetNotificationPreference for application/json ContentType.
+type SetNotificationPreferenceJSONRequestBody = NotificationPreferenceInput
+
 // SetNotificationRuleJSONRequestBody defines body for SetNotificationRule for application/json ContentType.
 type SetNotificationRuleJSONRequestBody = NotificationRuleInput
 
@@ -1794,6 +1843,36 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/integrations/{id}/key (the `RotateIntegrationKey` operationId).
 	RotateIntegrationKey(ctx context.Context, id ID, params *RotateIntegrationKeyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListNotificationPreferences Which channels bring you each kind of informational notification
+	//
+	// Always lists every kind. If you haven't chosen for a kind, you get the default (`custom` is false): incident updates by push, shift reminders by push and email, covers by email. Pages don't follow preferences; they follow your paging rules.
+	//
+	// Corresponds with GET /v1/notification-preferences (the `ListNotificationPreferences` operationId).
+	ListNotificationPreferences(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ResetNotificationPreference Go back to the default for a kind
+	//
+	// Corresponds with DELETE /v1/notification-preferences/{kind} (the `ResetNotificationPreference` operationId).
+	ResetNotificationPreference(ctx context.Context, kind NotificationKind, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetNotificationPreferenceWithBody Choose the channels for a kind of informational notification
+	//
+	// A channel means every working contact method of that type: `email` reaches all of your email addresses. No channels turns the kind off.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/notification-preferences/{kind} (the `SetNotificationPreference` operationId).
+	SetNotificationPreferenceWithBody(ctx context.Context, kind NotificationKind, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetNotificationPreference Choose the channels for a kind of informational notification
+	//
+	// A channel means every working contact method of that type: `email` reaches all of your email addresses. No channels turns the kind off.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/notification-preferences/{kind} (the `SetNotificationPreference` operationId).
+	SetNotificationPreference(ctx context.Context, kind NotificationKind, body SetNotificationPreferenceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListNotificationRules How you're paged, for each urgency
 	//
@@ -2750,6 +2829,76 @@ func (c *Client) UpdateIntegration(ctx context.Context, id ID, body UpdateIntegr
 // Corresponds with POST /v1/integrations/{id}/key (the `RotateIntegrationKey` operationId).
 func (c *Client) RotateIntegrationKey(ctx context.Context, id ID, params *RotateIntegrationKeyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRotateIntegrationKeyRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListNotificationPreferences Which channels bring you each kind of informational notification
+//
+// Always lists every kind. If you haven't chosen for a kind, you get the default (`custom` is false): incident updates by push, shift reminders by push and email, covers by email. Pages don't follow preferences; they follow your paging rules.
+//
+// Corresponds with GET /v1/notification-preferences (the `ListNotificationPreferences` operationId).
+func (c *Client) ListNotificationPreferences(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListNotificationPreferencesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ResetNotificationPreference Go back to the default for a kind
+//
+// Corresponds with DELETE /v1/notification-preferences/{kind} (the `ResetNotificationPreference` operationId).
+func (c *Client) ResetNotificationPreference(ctx context.Context, kind NotificationKind, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResetNotificationPreferenceRequest(c.Server, kind)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetNotificationPreferenceWithBody Choose the channels for a kind of informational notification
+//
+// A channel means every working contact method of that type: `email` reaches all of your email addresses. No channels turns the kind off.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/notification-preferences/{kind} (the `SetNotificationPreference` operationId).
+func (c *Client) SetNotificationPreferenceWithBody(ctx context.Context, kind NotificationKind, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetNotificationPreferenceRequestWithBody(c.Server, kind, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetNotificationPreference Choose the channels for a kind of informational notification
+//
+// A channel means every working contact method of that type: `email` reaches all of your email addresses. No channels turns the kind off.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/notification-preferences/{kind} (the `SetNotificationPreference` operationId).
+func (c *Client) SetNotificationPreference(ctx context.Context, kind NotificationKind, body SetNotificationPreferenceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetNotificationPreferenceRequest(c.Server, kind, body)
 	if err != nil {
 		return nil, err
 	}
@@ -5106,6 +5255,114 @@ func NewRotateIntegrationKeyRequest(server string, id ID, params *RotateIntegrat
 	return req, nil
 }
 
+// NewListNotificationPreferencesRequest constructs an http.Request for the ListNotificationPreferences method
+func NewListNotificationPreferencesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/notification-preferences")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewResetNotificationPreferenceRequest constructs an http.Request for the ResetNotificationPreference method
+func NewResetNotificationPreferenceRequest(server string, kind NotificationKind) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "kind", kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/notification-preferences/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetNotificationPreferenceRequest calls the generic SetNotificationPreference builder with application/json body
+func NewSetNotificationPreferenceRequest(server string, kind NotificationKind, body SetNotificationPreferenceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetNotificationPreferenceRequestWithBody(server, kind, "application/json", bodyReader)
+}
+
+// NewSetNotificationPreferenceRequestWithBody constructs an http.Request for the SetNotificationPreference method, with any body, and a specified content type
+func NewSetNotificationPreferenceRequestWithBody(server string, kind NotificationKind, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "kind", kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/notification-preferences/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListNotificationRulesRequest constructs an http.Request for the ListNotificationRules method
 func NewListNotificationRulesRequest(server string) (*http.Request, error) {
 	var err error
@@ -7380,6 +7637,40 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/integrations/{id}/key (the `RotateIntegrationKey` operationId).
 	RotateIntegrationKeyWithResponse(ctx context.Context, id ID, params *RotateIntegrationKeyParams, reqEditors ...RequestEditorFn) (*RotateIntegrationKeyResponse, error)
 
+	// ListNotificationPreferencesWithResponse Which channels bring you each kind of informational notification
+	//
+	// Always lists every kind. If you haven't chosen for a kind, you get the default (`custom` is false): incident updates by push, shift reminders by push and email, covers by email. Pages don't follow preferences; they follow your paging rules.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/notification-preferences (the `ListNotificationPreferences` operationId).
+	ListNotificationPreferencesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListNotificationPreferencesResponse, error)
+
+	// ResetNotificationPreferenceWithResponse Go back to the default for a kind
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/notification-preferences/{kind} (the `ResetNotificationPreference` operationId).
+	ResetNotificationPreferenceWithResponse(ctx context.Context, kind NotificationKind, reqEditors ...RequestEditorFn) (*ResetNotificationPreferenceResponse, error)
+
+	// SetNotificationPreferenceWithBodyWithResponse Choose the channels for a kind of informational notification
+	//
+	// A channel means every working contact method of that type: `email` reaches all of your email addresses. No channels turns the kind off.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/notification-preferences/{kind} (the `SetNotificationPreference` operationId).
+	SetNotificationPreferenceWithBodyWithResponse(ctx context.Context, kind NotificationKind, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetNotificationPreferenceResponse, error)
+
+	// SetNotificationPreferenceWithResponse Choose the channels for a kind of informational notification
+	//
+	// A channel means every working contact method of that type: `email` reaches all of your email addresses. No channels turns the kind off.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/notification-preferences/{kind} (the `SetNotificationPreference` operationId).
+	SetNotificationPreferenceWithResponse(ctx context.Context, kind NotificationKind, body SetNotificationPreferenceJSONRequestBody, reqEditors ...RequestEditorFn) (*SetNotificationPreferenceResponse, error)
+
 	// ListNotificationRulesWithResponse How you're paged, for each urgency
 	//
 	// Always lists both urgencies. If you haven't set your own steps for an urgency you get the default (`custom` is false), worked out from your working contact methods: pushes at once, everything else 2 minutes later, or everything at once when they have no push.
@@ -9254,6 +9545,129 @@ func (r RotateIntegrationKeyResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RotateIntegrationKeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListNotificationPreferencesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *NotificationPreferenceList
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListNotificationPreferencesResponse) GetJSON200() *NotificationPreferenceList {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r ListNotificationPreferencesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListNotificationPreferencesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListNotificationPreferencesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListNotificationPreferencesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ResetNotificationPreferenceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r ResetNotificationPreferenceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ResetNotificationPreferenceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ResetNotificationPreferenceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ResetNotificationPreferenceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetNotificationPreferenceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *NotificationPreference
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetNotificationPreferenceResponse) GetJSON200() *NotificationPreference {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SetNotificationPreferenceResponse) GetApplicationproblemJSON400() *Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetBody returns the raw response body bytes
+func (r SetNotificationPreferenceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetNotificationPreferenceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetNotificationPreferenceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetNotificationPreferenceResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -11879,6 +12293,64 @@ func (c *ClientWithResponses) RotateIntegrationKeyWithResponse(ctx context.Conte
 	return ParseRotateIntegrationKeyResponse(rsp)
 }
 
+// ListNotificationPreferencesWithResponse Which channels bring you each kind of informational notification
+//
+// Always lists every kind. If you haven't chosen for a kind, you get the default (`custom` is false): incident updates by push, shift reminders by push and email, covers by email. Pages don't follow preferences; they follow your paging rules.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/notification-preferences (the `ListNotificationPreferences` operationId).
+func (c *ClientWithResponses) ListNotificationPreferencesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListNotificationPreferencesResponse, error) {
+	rsp, err := c.ListNotificationPreferences(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListNotificationPreferencesResponse(rsp)
+}
+
+// ResetNotificationPreferenceWithResponse Go back to the default for a kind
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/notification-preferences/{kind} (the `ResetNotificationPreference` operationId).
+func (c *ClientWithResponses) ResetNotificationPreferenceWithResponse(ctx context.Context, kind NotificationKind, reqEditors ...RequestEditorFn) (*ResetNotificationPreferenceResponse, error) {
+	rsp, err := c.ResetNotificationPreference(ctx, kind, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseResetNotificationPreferenceResponse(rsp)
+}
+
+// SetNotificationPreferenceWithBodyWithResponse Choose the channels for a kind of informational notification
+//
+// A channel means every working contact method of that type: `email` reaches all of your email addresses. No channels turns the kind off.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/notification-preferences/{kind} (the `SetNotificationPreference` operationId).
+func (c *ClientWithResponses) SetNotificationPreferenceWithBodyWithResponse(ctx context.Context, kind NotificationKind, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetNotificationPreferenceResponse, error) {
+	rsp, err := c.SetNotificationPreferenceWithBody(ctx, kind, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetNotificationPreferenceResponse(rsp)
+}
+
+// SetNotificationPreferenceWithResponse Choose the channels for a kind of informational notification
+//
+// A channel means every working contact method of that type: `email` reaches all of your email addresses. No channels turns the kind off.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/notification-preferences/{kind} (the `SetNotificationPreference` operationId).
+func (c *ClientWithResponses) SetNotificationPreferenceWithResponse(ctx context.Context, kind NotificationKind, body SetNotificationPreferenceJSONRequestBody, reqEditors ...RequestEditorFn) (*SetNotificationPreferenceResponse, error) {
+	rsp, err := c.SetNotificationPreference(ctx, kind, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetNotificationPreferenceResponse(rsp)
+}
+
 // ListNotificationRulesWithResponse How you're paged, for each urgency
 //
 // Always lists both urgencies. If you haven't set your own steps for an urgency you get the default (`custom` is false), worked out from your working contact methods: pushes at once, everything else 2 minutes later, or everything at once when they have no push.
@@ -13707,6 +14179,81 @@ func ParseRotateIntegrationKeyResponse(rsp *http.Response) (*RotateIntegrationKe
 			return nil, err
 		}
 		response.ApplicationproblemJSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListNotificationPreferencesResponse parses an HTTP response from a ListNotificationPreferencesWithResponse call
+func ParseListNotificationPreferencesResponse(rsp *http.Response) (*ListNotificationPreferencesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListNotificationPreferencesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest NotificationPreferenceList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseResetNotificationPreferenceResponse parses an HTTP response from a ResetNotificationPreferenceWithResponse call
+func ParseResetNotificationPreferenceResponse(rsp *http.Response) (*ResetNotificationPreferenceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ResetNotificationPreferenceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseSetNotificationPreferenceResponse parses an HTTP response from a SetNotificationPreferenceWithResponse call
+func ParseSetNotificationPreferenceResponse(rsp *http.Response) (*SetNotificationPreferenceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetNotificationPreferenceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest NotificationPreference
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
 
 	}
 

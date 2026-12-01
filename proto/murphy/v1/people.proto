@@ -152,3 +152,17 @@ message NotificationStep {
   google.protobuf.Duration delay = 2;
   ContactMethod contact_method = 3;
 }
+
+enum NotificationKind {
+  NOTIFICATION_KIND_UNSPECIFIED = 0;
+  NOTIFICATION_KIND_INCIDENT_UPDATES = 1;
+  NOTIFICATION_KIND_SHIFT_REMINDERS = 2;
+  NOTIFICATION_KIND_COVERS = 3;
+}
+
+message NotificationPreference {
+  string user_id = 1;
+  NotificationKind kind = 2;
+  repeated ContactMethodType channels = 3;
+  bool custom = 4;
+}
