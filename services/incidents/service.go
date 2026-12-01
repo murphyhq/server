@@ -372,14 +372,12 @@ func validateFilter(filter Filter) error {
 	return nil
 }
 
-// OpenCount is the number of open incidents of one service in one status.
 type OpenCount struct {
 	ServiceID string
 	Status    murphy.IncidentStatus
 	Total     int64
 }
 
-// Counts are the open incidents matching a filter, in total per status and per service.
 type Counts struct {
 	ByStatus  map[murphy.IncidentStatus]int64
 	ByService map[string]int64
@@ -404,8 +402,6 @@ func (s *Service) ListIncidents(ctx context.Context, filter Filter, page paginat
 	return items, next, nil
 }
 
-// CountOpenIncidents counts the open incidents matching filter, in one query. The filter's
-// statuses are ignored: counts always cover triggered and acknowledged incidents.
 func (s *Service) CountOpenIncidents(ctx context.Context, filter Filter) (_ Counts, err error) {
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
