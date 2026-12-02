@@ -37,7 +37,7 @@ func TestAShiftStartingInAnHourRemindsThePersonOnTheChannelsTheyChose(t *testing
 	assert.Equal(t, murphy.NotificationReason_NOTIFICATION_REASON_SHIFT_STARTING, reminder.GetReason())
 	assert.Equal(t, murphy.ContactMethodType_CONTACT_METHOD_TYPE_EMAIL, reminder.GetContactMethod().GetType())
 	assert.Equal(t, "platform", reminder.GetShiftReminder().GetShift().GetScheduleName())
-	assert.Equal(t, "Europe/Lisbon", reminder.GetShiftReminder().GetTimeZone())
+	assert.Equal(t, "Europe/Lisbon", reminder.GetTimeZone())
 	assert.Nil(t, reminder.GetIncident())
 	assert.Equal(t, checked, d.recorded.ShiftCheck.Previously, "only if nobody else checked these minutes first")
 }

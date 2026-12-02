@@ -449,6 +449,8 @@ type Notification struct {
 	DueAt             *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=due_at,json=dueAt,proto3" json:"due_at,omitempty"`
 	TestId            string                 `protobuf:"bytes,16,opt,name=test_id,json=testId,proto3" json:"test_id,omitempty"`
 	ShiftReminder     *ShiftReminder         `protobuf:"bytes,17,opt,name=shift_reminder,json=shiftReminder,proto3" json:"shift_reminder,omitempty"`
+	Cover             *CoverNotice           `protobuf:"bytes,18,opt,name=cover,proto3" json:"cover,omitempty"`
+	TimeZone          string                 `protobuf:"bytes,19,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -602,10 +604,23 @@ func (x *Notification) GetShiftReminder() *ShiftReminder {
 	return nil
 }
 
+func (x *Notification) GetCover() *CoverNotice {
+	if x != nil {
+		return x.Cover
+	}
+	return nil
+}
+
+func (x *Notification) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
+	}
+	return ""
+}
+
 type ShiftReminder struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Shift         *Shift                 `protobuf:"bytes,1,opt,name=shift,proto3" json:"shift,omitempty"`
-	TimeZone      string                 `protobuf:"bytes,2,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -647,11 +662,72 @@ func (x *ShiftReminder) GetShift() *Shift {
 	return nil
 }
 
-func (x *ShiftReminder) GetTimeZone() string {
+type CoverNotice struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Override      *Override              `protobuf:"bytes,1,opt,name=override,proto3" json:"override,omitempty"`
+	ScheduleName  string                 `protobuf:"bytes,2,opt,name=schedule_name,json=scheduleName,proto3" json:"schedule_name,omitempty"`
+	CoveringName  string                 `protobuf:"bytes,3,opt,name=covering_name,json=coveringName,proto3" json:"covering_name,omitempty"`
+	Shift         *Shift                 `protobuf:"bytes,4,opt,name=shift,proto3" json:"shift,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CoverNotice) Reset() {
+	*x = CoverNotice{}
+	mi := &file_murphy_v1_notifications_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CoverNotice) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CoverNotice) ProtoMessage() {}
+
+func (x *CoverNotice) ProtoReflect() protoreflect.Message {
+	mi := &file_murphy_v1_notifications_proto_msgTypes[5]
 	if x != nil {
-		return x.TimeZone
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CoverNotice.ProtoReflect.Descriptor instead.
+func (*CoverNotice) Descriptor() ([]byte, []int) {
+	return file_murphy_v1_notifications_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *CoverNotice) GetOverride() *Override {
+	if x != nil {
+		return x.Override
+	}
+	return nil
+}
+
+func (x *CoverNotice) GetScheduleName() string {
+	if x != nil {
+		return x.ScheduleName
 	}
 	return ""
+}
+
+func (x *CoverNotice) GetCoveringName() string {
+	if x != nil {
+		return x.CoveringName
+	}
+	return ""
+}
+
+func (x *CoverNotice) GetShift() *Shift {
+	if x != nil {
+		return x.Shift
+	}
+	return nil
 }
 
 type NotificationEvent struct {
@@ -665,7 +741,7 @@ type NotificationEvent struct {
 
 func (x *NotificationEvent) Reset() {
 	*x = NotificationEvent{}
-	mi := &file_murphy_v1_notifications_proto_msgTypes[5]
+	mi := &file_murphy_v1_notifications_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -677,7 +753,7 @@ func (x *NotificationEvent) String() string {
 func (*NotificationEvent) ProtoMessage() {}
 
 func (x *NotificationEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_murphy_v1_notifications_proto_msgTypes[5]
+	mi := &file_murphy_v1_notifications_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -690,7 +766,7 @@ func (x *NotificationEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NotificationEvent.ProtoReflect.Descriptor instead.
 func (*NotificationEvent) Descriptor() ([]byte, []int) {
-	return file_murphy_v1_notifications_proto_rawDescGZIP(), []int{5}
+	return file_murphy_v1_notifications_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *NotificationEvent) GetVerb() NotificationVerb {
@@ -732,7 +808,7 @@ type EmailProvider struct {
 
 func (x *EmailProvider) Reset() {
 	*x = EmailProvider{}
-	mi := &file_murphy_v1_notifications_proto_msgTypes[6]
+	mi := &file_murphy_v1_notifications_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -744,7 +820,7 @@ func (x *EmailProvider) String() string {
 func (*EmailProvider) ProtoMessage() {}
 
 func (x *EmailProvider) ProtoReflect() protoreflect.Message {
-	mi := &file_murphy_v1_notifications_proto_msgTypes[6]
+	mi := &file_murphy_v1_notifications_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -757,7 +833,7 @@ func (x *EmailProvider) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EmailProvider.ProtoReflect.Descriptor instead.
 func (*EmailProvider) Descriptor() ([]byte, []int) {
-	return file_murphy_v1_notifications_proto_rawDescGZIP(), []int{6}
+	return file_murphy_v1_notifications_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *EmailProvider) GetType() EmailProviderType {
@@ -851,7 +927,7 @@ const file_murphy_v1_notifications_proto_rawDesc = "" +
 	"\tPageEvent\x12'\n" +
 	"\x04verb\x18\x01 \x01(\x0e2\x13.murphy.v1.PageVerbR\x04verb\x12+\n" +
 	"\bprevious\x18\x02 \x01(\v2\x0f.murphy.v1.PageR\bprevious\x12)\n" +
-	"\acurrent\x18\x03 \x01(\v2\x0f.murphy.v1.PageR\acurrent\"\xfd\x05\n" +
+	"\acurrent\x18\x03 \x01(\v2\x0f.murphy.v1.PageR\acurrent\"\xc8\x06\n" +
 	"\fNotification\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x125\n" +
 	"\x06reason\x18\x02 \x01(\x0e2\x1d.murphy.v1.NotificationReasonR\x06reason\x12/\n" +
@@ -871,10 +947,16 @@ const file_murphy_v1_notifications_proto_rawDesc = "" +
 	"\x13contact_method_gone\x18\x0e \x01(\bR\x11contactMethodGone\x121\n" +
 	"\x06due_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\x05dueAt\x12\x17\n" +
 	"\atest_id\x18\x10 \x01(\tR\x06testId\x12?\n" +
-	"\x0eshift_reminder\x18\x11 \x01(\v2\x18.murphy.v1.ShiftReminderR\rshiftReminder\"T\n" +
+	"\x0eshift_reminder\x18\x11 \x01(\v2\x18.murphy.v1.ShiftReminderR\rshiftReminder\x12,\n" +
+	"\x05cover\x18\x12 \x01(\v2\x16.murphy.v1.CoverNoticeR\x05cover\x12\x1b\n" +
+	"\ttime_zone\x18\x13 \x01(\tR\btimeZone\"7\n" +
 	"\rShiftReminder\x12&\n" +
-	"\x05shift\x18\x01 \x01(\v2\x10.murphy.v1.ShiftR\x05shift\x12\x1b\n" +
-	"\ttime_zone\x18\x02 \x01(\tR\btimeZone\"\xac\x01\n" +
+	"\x05shift\x18\x01 \x01(\v2\x10.murphy.v1.ShiftR\x05shift\"\xb0\x01\n" +
+	"\vCoverNotice\x12/\n" +
+	"\boverride\x18\x01 \x01(\v2\x13.murphy.v1.OverrideR\boverride\x12#\n" +
+	"\rschedule_name\x18\x02 \x01(\tR\fscheduleName\x12#\n" +
+	"\rcovering_name\x18\x03 \x01(\tR\fcoveringName\x12&\n" +
+	"\x05shift\x18\x04 \x01(\v2\x10.murphy.v1.ShiftR\x05shift\"\xac\x01\n" +
 	"\x11NotificationEvent\x12/\n" +
 	"\x04verb\x18\x01 \x01(\x0e2\x1b.murphy.v1.NotificationVerbR\x04verb\x123\n" +
 	"\bprevious\x18\x02 \x01(\v2\x17.murphy.v1.NotificationR\bprevious\x121\n" +
@@ -923,7 +1005,7 @@ func file_murphy_v1_notifications_proto_rawDescGZIP() []byte {
 }
 
 var file_murphy_v1_notifications_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_murphy_v1_notifications_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_murphy_v1_notifications_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_murphy_v1_notifications_proto_goTypes = []any{
 	(PageVerb)(0),                 // 0: murphy.v1.PageVerb
 	(NotificationVerb)(0),         // 1: murphy.v1.NotificationVerb
@@ -934,46 +1016,51 @@ var file_murphy_v1_notifications_proto_goTypes = []any{
 	(*PageEvent)(nil),             // 6: murphy.v1.PageEvent
 	(*Notification)(nil),          // 7: murphy.v1.Notification
 	(*ShiftReminder)(nil),         // 8: murphy.v1.ShiftReminder
-	(*NotificationEvent)(nil),     // 9: murphy.v1.NotificationEvent
-	(*EmailProvider)(nil),         // 10: murphy.v1.EmailProvider
-	(*Incident)(nil),              // 11: murphy.v1.Incident
-	(*EscalationTarget)(nil),      // 12: murphy.v1.EscalationTarget
-	(*timestamppb.Timestamp)(nil), // 13: google.protobuf.Timestamp
-	(NotificationReason)(0),       // 14: murphy.v1.NotificationReason
-	(*ContactMethod)(nil),         // 15: murphy.v1.ContactMethod
-	(*Shift)(nil),                 // 16: murphy.v1.Shift
+	(*CoverNotice)(nil),           // 9: murphy.v1.CoverNotice
+	(*NotificationEvent)(nil),     // 10: murphy.v1.NotificationEvent
+	(*EmailProvider)(nil),         // 11: murphy.v1.EmailProvider
+	(*Incident)(nil),              // 12: murphy.v1.Incident
+	(*EscalationTarget)(nil),      // 13: murphy.v1.EscalationTarget
+	(*timestamppb.Timestamp)(nil), // 14: google.protobuf.Timestamp
+	(NotificationReason)(0),       // 15: murphy.v1.NotificationReason
+	(*ContactMethod)(nil),         // 16: murphy.v1.ContactMethod
+	(*Shift)(nil),                 // 17: murphy.v1.Shift
+	(*Override)(nil),              // 18: murphy.v1.Override
 }
 var file_murphy_v1_notifications_proto_depIdxs = []int32{
-	11, // 0: murphy.v1.Page.incident:type_name -> murphy.v1.Incident
+	12, // 0: murphy.v1.Page.incident:type_name -> murphy.v1.Incident
 	5,  // 1: murphy.v1.Page.reached:type_name -> murphy.v1.PageRecipient
-	12, // 2: murphy.v1.Page.unreached:type_name -> murphy.v1.EscalationTarget
-	13, // 3: murphy.v1.Page.created_at:type_name -> google.protobuf.Timestamp
-	12, // 4: murphy.v1.PageRecipient.via:type_name -> murphy.v1.EscalationTarget
+	13, // 2: murphy.v1.Page.unreached:type_name -> murphy.v1.EscalationTarget
+	14, // 3: murphy.v1.Page.created_at:type_name -> google.protobuf.Timestamp
+	13, // 4: murphy.v1.PageRecipient.via:type_name -> murphy.v1.EscalationTarget
 	0,  // 5: murphy.v1.PageEvent.verb:type_name -> murphy.v1.PageVerb
 	4,  // 6: murphy.v1.PageEvent.previous:type_name -> murphy.v1.Page
 	4,  // 7: murphy.v1.PageEvent.current:type_name -> murphy.v1.Page
-	14, // 8: murphy.v1.Notification.reason:type_name -> murphy.v1.NotificationReason
-	11, // 9: murphy.v1.Notification.incident:type_name -> murphy.v1.Incident
-	15, // 10: murphy.v1.Notification.contact_method:type_name -> murphy.v1.ContactMethod
-	12, // 11: murphy.v1.Notification.via:type_name -> murphy.v1.EscalationTarget
-	13, // 12: murphy.v1.Notification.created_at:type_name -> google.protobuf.Timestamp
-	13, // 13: murphy.v1.Notification.sent_at:type_name -> google.protobuf.Timestamp
-	13, // 14: murphy.v1.Notification.deadline:type_name -> google.protobuf.Timestamp
-	13, // 15: murphy.v1.Notification.due_at:type_name -> google.protobuf.Timestamp
+	15, // 8: murphy.v1.Notification.reason:type_name -> murphy.v1.NotificationReason
+	12, // 9: murphy.v1.Notification.incident:type_name -> murphy.v1.Incident
+	16, // 10: murphy.v1.Notification.contact_method:type_name -> murphy.v1.ContactMethod
+	13, // 11: murphy.v1.Notification.via:type_name -> murphy.v1.EscalationTarget
+	14, // 12: murphy.v1.Notification.created_at:type_name -> google.protobuf.Timestamp
+	14, // 13: murphy.v1.Notification.sent_at:type_name -> google.protobuf.Timestamp
+	14, // 14: murphy.v1.Notification.deadline:type_name -> google.protobuf.Timestamp
+	14, // 15: murphy.v1.Notification.due_at:type_name -> google.protobuf.Timestamp
 	8,  // 16: murphy.v1.Notification.shift_reminder:type_name -> murphy.v1.ShiftReminder
-	16, // 17: murphy.v1.ShiftReminder.shift:type_name -> murphy.v1.Shift
-	1,  // 18: murphy.v1.NotificationEvent.verb:type_name -> murphy.v1.NotificationVerb
-	7,  // 19: murphy.v1.NotificationEvent.previous:type_name -> murphy.v1.Notification
-	7,  // 20: murphy.v1.NotificationEvent.current:type_name -> murphy.v1.Notification
-	3,  // 21: murphy.v1.EmailProvider.type:type_name -> murphy.v1.EmailProviderType
-	13, // 22: murphy.v1.EmailProvider.updated_at:type_name -> google.protobuf.Timestamp
-	2,  // 23: murphy.v1.EmailProvider.status:type_name -> murphy.v1.EmailProviderStatus
-	13, // 24: murphy.v1.EmailProvider.checked_at:type_name -> google.protobuf.Timestamp
-	25, // [25:25] is the sub-list for method output_type
-	25, // [25:25] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	9,  // 17: murphy.v1.Notification.cover:type_name -> murphy.v1.CoverNotice
+	17, // 18: murphy.v1.ShiftReminder.shift:type_name -> murphy.v1.Shift
+	18, // 19: murphy.v1.CoverNotice.override:type_name -> murphy.v1.Override
+	17, // 20: murphy.v1.CoverNotice.shift:type_name -> murphy.v1.Shift
+	1,  // 21: murphy.v1.NotificationEvent.verb:type_name -> murphy.v1.NotificationVerb
+	7,  // 22: murphy.v1.NotificationEvent.previous:type_name -> murphy.v1.Notification
+	7,  // 23: murphy.v1.NotificationEvent.current:type_name -> murphy.v1.Notification
+	3,  // 24: murphy.v1.EmailProvider.type:type_name -> murphy.v1.EmailProviderType
+	14, // 25: murphy.v1.EmailProvider.updated_at:type_name -> google.protobuf.Timestamp
+	2,  // 26: murphy.v1.EmailProvider.status:type_name -> murphy.v1.EmailProviderStatus
+	14, // 27: murphy.v1.EmailProvider.checked_at:type_name -> google.protobuf.Timestamp
+	28, // [28:28] is the sub-list for method output_type
+	28, // [28:28] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_murphy_v1_notifications_proto_init() }
@@ -992,7 +1079,7 @@ func file_murphy_v1_notifications_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_murphy_v1_notifications_proto_rawDesc), len(file_murphy_v1_notifications_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   7,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -56,11 +56,19 @@ message Notification {
   google.protobuf.Timestamp due_at = 15;
   string test_id = 16;
   ShiftReminder shift_reminder = 17;
+  CoverNotice cover = 18;
+  string time_zone = 19;
 }
 
 message ShiftReminder {
   Shift shift = 1;
-  string time_zone = 2;
+}
+
+message CoverNotice {
+  Override override = 1;
+  string schedule_name = 2;
+  string covering_name = 3;
+  Shift shift = 4;
 }
 
 message NotificationEvent {

@@ -10,6 +10,22 @@ import (
 	"time"
 )
 
+const claimMessages = `-- name: ClaimMessages :exec
+UPDATE scheduled_messages
+SET claimed_until = $1
+WHERE id = ANY($2::uuid[])
+`
+
+type ClaimMessagesParams struct {
+	ClaimedUntil *time.Time
+	Ids          []string
+}
+
+func (q *Queries) ClaimMessages(ctx context.Context, arg ClaimMessagesParams) error {
+	_, err := q.db.Exec(ctx, claimMessages, arg.ClaimedUntil, arg.Ids)
+	return err
+}
+
 const createLayerParticipants = `-- name: CreateLayerParticipants :exec
 INSERT INTO layer_participants (id, layer_id, position, user_id, created_at)
 SELECT unnest($1::uuid[]), unnest($2::uuid[]), unnest($3::integer[]), unnest($4::uuid[]), $5::timestamptz
@@ -136,6 +152,28 @@ func (q *Queries) CreateScheduleTeams(ctx context.Context, arg CreateScheduleTea
 	return err
 }
 
+const createScheduledMessage = `-- name: CreateScheduledMessage :exec
+INSERT INTO scheduled_messages (id, due_at, envelope, created_at)
+VALUES ($1, $2, $3, $4)
+`
+
+type CreateScheduledMessageParams struct {
+	ID        string
+	DueAt     time.Time
+	Envelope  []byte
+	CreatedAt time.Time
+}
+
+func (q *Queries) CreateScheduledMessage(ctx context.Context, arg CreateScheduledMessageParams) error {
+	_, err := q.db.Exec(ctx, createScheduledMessage,
+		arg.ID,
+		arg.DueAt,
+		arg.Envelope,
+		arg.CreatedAt,
+	)
+	return err
+}
+
 const deleteLayers = `-- name: DeleteLayers :exec
 DELETE FROM layers
 WHERE schedule_id = $1
@@ -143,6 +181,16 @@ WHERE schedule_id = $1
 
 func (q *Queries) DeleteLayers(ctx context.Context, scheduleID string) error {
 	_, err := q.db.Exec(ctx, deleteLayers, scheduleID)
+	return err
+}
+
+const deleteMessages = `-- name: DeleteMessages :exec
+DELETE FROM scheduled_messages
+WHERE id = ANY($1::uuid[])
+`
+
+func (q *Queries) DeleteMessages(ctx context.Context, ids []string) error {
+	_, err := q.db.Exec(ctx, deleteMessages, ids)
 	return err
 }
 
@@ -505,6 +553,47 @@ func (q *Queries) ListSchedules(ctx context.Context, arg ListSchedulesParams) ([
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockDueMessages = `-- name: LockDueMessages :many
+SELECT id, due_at, envelope
+FROM scheduled_messages
+WHERE due_at <= $1 AND (claimed_until IS NULL OR claimed_until <= $2)
+ORDER BY due_at, id
+LIMIT $3
+FOR UPDATE SKIP LOCKED
+`
+
+type LockDueMessagesParams struct {
+	Now            time.Time
+	ClaimsExpireBy *time.Time
+	MaxRows        int32
+}
+
+type LockDueMessagesRow struct {
+	ID       string
+	DueAt    time.Time
+	Envelope []byte
+}
+
+func (q *Queries) LockDueMessages(ctx context.Context, arg LockDueMessagesParams) ([]LockDueMessagesRow, error) {
+	rows, err := q.db.Query(ctx, lockDueMessages, arg.Now, arg.ClaimsExpireBy, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockDueMessagesRow
+	for rows.Next() {
+		var i LockDueMessagesRow
+		if err := rows.Scan(&i.ID, &i.DueAt, &i.Envelope); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

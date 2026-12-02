@@ -17,6 +17,11 @@ type Tx interface {
 	DeleteLayers(ctx context.Context, scheduleID string) error
 	CreateLayers(ctx context.Context, scheduleID string, layers []*murphy.Layer, at time.Time) error
 	CreateLayerParticipants(ctx context.Context, layers []*murphy.Layer, at time.Time) error
+	CreateOverrideRow(ctx context.Context, override *murphy.Override) error
+	DeleteOverrideRow(ctx context.Context, id string) error
+	CreateScheduledMessage(ctx context.Context, message *oncall.ScheduledMessage, at time.Time) error
+	LockDueMessages(ctx context.Context, now time.Time, limit int) ([]*oncall.ScheduledMessage, error)
+	ClaimMessages(ctx context.Context, ids []string, until time.Time) error
 }
 
 type Engine[T Tx] interface {
@@ -29,10 +34,9 @@ type Engine[T Tx] interface {
 	ListLayers(ctx context.Context, scheduleIDs []string) (map[string][]*murphy.Layer, error)
 	ListLayerParticipants(ctx context.Context, scheduleIDs []string) (map[string][]string, error)
 	DeleteSchedule(ctx context.Context, id string) error
-	CreateOverride(ctx context.Context, override *murphy.Override) error
 	ListOverrides(ctx context.Context, scheduleID string, endsAfter time.Time) ([]*murphy.Override, error)
 	GetOverride(ctx context.Context, id string) (*murphy.Override, error)
-	DeleteOverride(ctx context.Context, id string) error
+	DeleteMessages(ctx context.Context, ids []string) error
 	ScheduleNames(ctx context.Context, ids []string) (map[string]string, error)
 	TeamsOfSchedule(ctx context.Context, id string) ([]string, error)
 	SchedulesOfUsers(ctx context.Context, userIDs []string, since, until time.Time, before string, limit int) ([]string, error)
@@ -186,4 +190,51 @@ func (r *Repository[T]) GetScheduleRecord(ctx context.Context, id string) (_ *mu
 	defer span.End(&err)
 
 	return r.GetScheduleRow(ctx, id)
+}
+
+func (r *Repository[T]) CreateOverride(ctx context.Context, override *murphy.Override, message *oncall.ScheduledMessage) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	return r.Transaction(ctx, func(tx T) error {
+		if err := tx.CreateOverrideRow(ctx, override); err != nil {
+			return err
+		}
+		return tx.CreateScheduledMessage(ctx, message, override.GetCreatedAt().AsTime())
+	})
+}
+
+func (r *Repository[T]) DeleteOverride(ctx context.Context, id string, message *oncall.ScheduledMessage) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	return r.Transaction(ctx, func(tx T) error {
+		if err := tx.DeleteOverrideRow(ctx, id); err != nil {
+			return err
+		}
+		return tx.CreateScheduledMessage(ctx, message, time.Now())
+	})
+}
+
+func (r *Repository[T]) ClaimDueMessages(ctx context.Context, now time.Time, limit int, lease time.Duration) (_ []*oncall.ScheduledMessage, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	var claimed []*oncall.ScheduledMessage
+	err = r.Transaction(ctx, func(tx T) error {
+		due, err := tx.LockDueMessages(ctx, now, limit)
+		if err != nil || len(due) == 0 {
+			return err
+		}
+		ids := make([]string, len(due))
+		for i, message := range due {
+			ids[i] = message.ID
+		}
+		if err := tx.ClaimMessages(ctx, ids, now.Add(lease)); err != nil {
+			return err
+		}
+		claimed = due
+		return nil
+	})
+	return claimed, err
 }

@@ -23,6 +23,55 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type OverrideVerb int32
+
+const (
+	OverrideVerb_OVERRIDE_VERB_UNSPECIFIED OverrideVerb = 0
+	OverrideVerb_OVERRIDE_VERB_CREATED     OverrideVerb = 1
+	OverrideVerb_OVERRIDE_VERB_DELETED     OverrideVerb = 2
+)
+
+// Enum value maps for OverrideVerb.
+var (
+	OverrideVerb_name = map[int32]string{
+		0: "OVERRIDE_VERB_UNSPECIFIED",
+		1: "OVERRIDE_VERB_CREATED",
+		2: "OVERRIDE_VERB_DELETED",
+	}
+	OverrideVerb_value = map[string]int32{
+		"OVERRIDE_VERB_UNSPECIFIED": 0,
+		"OVERRIDE_VERB_CREATED":     1,
+		"OVERRIDE_VERB_DELETED":     2,
+	}
+)
+
+func (x OverrideVerb) Enum() *OverrideVerb {
+	p := new(OverrideVerb)
+	*p = x
+	return p
+}
+
+func (x OverrideVerb) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (OverrideVerb) Descriptor() protoreflect.EnumDescriptor {
+	return file_murphy_v1_oncall_proto_enumTypes[0].Descriptor()
+}
+
+func (OverrideVerb) Type() protoreflect.EnumType {
+	return &file_murphy_v1_oncall_proto_enumTypes[0]
+}
+
+func (x OverrideVerb) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use OverrideVerb.Descriptor instead.
+func (OverrideVerb) EnumDescriptor() ([]byte, []int) {
+	return file_murphy_v1_oncall_proto_rawDescGZIP(), []int{0}
+}
+
 type Schedule struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -359,6 +408,66 @@ func (x *Shift) GetScheduleName() string {
 	return ""
 }
 
+type OverrideEvent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Verb          OverrideVerb           `protobuf:"varint,1,opt,name=verb,proto3,enum=murphy.v1.OverrideVerb" json:"verb,omitempty"`
+	Previous      *Override              `protobuf:"bytes,2,opt,name=previous,proto3" json:"previous,omitempty"`
+	Current       *Override              `protobuf:"bytes,3,opt,name=current,proto3" json:"current,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OverrideEvent) Reset() {
+	*x = OverrideEvent{}
+	mi := &file_murphy_v1_oncall_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OverrideEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OverrideEvent) ProtoMessage() {}
+
+func (x *OverrideEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_murphy_v1_oncall_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OverrideEvent.ProtoReflect.Descriptor instead.
+func (*OverrideEvent) Descriptor() ([]byte, []int) {
+	return file_murphy_v1_oncall_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *OverrideEvent) GetVerb() OverrideVerb {
+	if x != nil {
+		return x.Verb
+	}
+	return OverrideVerb_OVERRIDE_VERB_UNSPECIFIED
+}
+
+func (x *OverrideEvent) GetPrevious() *Override {
+	if x != nil {
+		return x.Previous
+	}
+	return nil
+}
+
+func (x *OverrideEvent) GetCurrent() *Override {
+	if x != nil {
+		return x.Current
+	}
+	return nil
+}
+
 var File_murphy_v1_oncall_proto protoreflect.FileDescriptor
 
 const file_murphy_v1_oncall_proto_rawDesc = "" +
@@ -398,7 +507,15 @@ const file_murphy_v1_oncall_proto_rawDesc = "" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x127\n" +
 	"\tstarts_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x123\n" +
 	"\aends_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\x12#\n" +
-	"\rschedule_name\x18\x05 \x01(\tR\fscheduleNameB#Z!github.com/murphyhq/server;murphyb\x06proto3"
+	"\rschedule_name\x18\x05 \x01(\tR\fscheduleName\"\x9c\x01\n" +
+	"\rOverrideEvent\x12+\n" +
+	"\x04verb\x18\x01 \x01(\x0e2\x17.murphy.v1.OverrideVerbR\x04verb\x12/\n" +
+	"\bprevious\x18\x02 \x01(\v2\x13.murphy.v1.OverrideR\bprevious\x12-\n" +
+	"\acurrent\x18\x03 \x01(\v2\x13.murphy.v1.OverrideR\acurrent*c\n" +
+	"\fOverrideVerb\x12\x1d\n" +
+	"\x19OVERRIDE_VERB_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15OVERRIDE_VERB_CREATED\x10\x01\x12\x19\n" +
+	"\x15OVERRIDE_VERB_DELETED\x10\x02B#Z!github.com/murphyhq/server;murphyb\x06proto3"
 
 var (
 	file_murphy_v1_oncall_proto_rawDescOnce sync.Once
@@ -412,32 +529,38 @@ func file_murphy_v1_oncall_proto_rawDescGZIP() []byte {
 	return file_murphy_v1_oncall_proto_rawDescData
 }
 
-var file_murphy_v1_oncall_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_murphy_v1_oncall_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_murphy_v1_oncall_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_murphy_v1_oncall_proto_goTypes = []any{
-	(*Schedule)(nil),              // 0: murphy.v1.Schedule
-	(*Layer)(nil),                 // 1: murphy.v1.Layer
-	(*Override)(nil),              // 2: murphy.v1.Override
-	(*Shift)(nil),                 // 3: murphy.v1.Shift
-	(*timestamppb.Timestamp)(nil), // 4: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),   // 5: google.protobuf.Duration
+	(OverrideVerb)(0),             // 0: murphy.v1.OverrideVerb
+	(*Schedule)(nil),              // 1: murphy.v1.Schedule
+	(*Layer)(nil),                 // 2: murphy.v1.Layer
+	(*Override)(nil),              // 3: murphy.v1.Override
+	(*Shift)(nil),                 // 4: murphy.v1.Shift
+	(*OverrideEvent)(nil),         // 5: murphy.v1.OverrideEvent
+	(*timestamppb.Timestamp)(nil), // 6: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),   // 7: google.protobuf.Duration
 }
 var file_murphy_v1_oncall_proto_depIdxs = []int32{
-	1,  // 0: murphy.v1.Schedule.layers:type_name -> murphy.v1.Layer
-	4,  // 1: murphy.v1.Schedule.created_at:type_name -> google.protobuf.Timestamp
-	4,  // 2: murphy.v1.Schedule.updated_at:type_name -> google.protobuf.Timestamp
-	5,  // 3: murphy.v1.Layer.turn_length:type_name -> google.protobuf.Duration
-	4,  // 4: murphy.v1.Layer.starts_at:type_name -> google.protobuf.Timestamp
-	4,  // 5: murphy.v1.Override.starts_at:type_name -> google.protobuf.Timestamp
-	4,  // 6: murphy.v1.Override.ends_at:type_name -> google.protobuf.Timestamp
-	4,  // 7: murphy.v1.Override.created_at:type_name -> google.protobuf.Timestamp
-	4,  // 8: murphy.v1.Override.updated_at:type_name -> google.protobuf.Timestamp
-	4,  // 9: murphy.v1.Shift.starts_at:type_name -> google.protobuf.Timestamp
-	4,  // 10: murphy.v1.Shift.ends_at:type_name -> google.protobuf.Timestamp
-	11, // [11:11] is the sub-list for method output_type
-	11, // [11:11] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	2,  // 0: murphy.v1.Schedule.layers:type_name -> murphy.v1.Layer
+	6,  // 1: murphy.v1.Schedule.created_at:type_name -> google.protobuf.Timestamp
+	6,  // 2: murphy.v1.Schedule.updated_at:type_name -> google.protobuf.Timestamp
+	7,  // 3: murphy.v1.Layer.turn_length:type_name -> google.protobuf.Duration
+	6,  // 4: murphy.v1.Layer.starts_at:type_name -> google.protobuf.Timestamp
+	6,  // 5: murphy.v1.Override.starts_at:type_name -> google.protobuf.Timestamp
+	6,  // 6: murphy.v1.Override.ends_at:type_name -> google.protobuf.Timestamp
+	6,  // 7: murphy.v1.Override.created_at:type_name -> google.protobuf.Timestamp
+	6,  // 8: murphy.v1.Override.updated_at:type_name -> google.protobuf.Timestamp
+	6,  // 9: murphy.v1.Shift.starts_at:type_name -> google.protobuf.Timestamp
+	6,  // 10: murphy.v1.Shift.ends_at:type_name -> google.protobuf.Timestamp
+	0,  // 11: murphy.v1.OverrideEvent.verb:type_name -> murphy.v1.OverrideVerb
+	3,  // 12: murphy.v1.OverrideEvent.previous:type_name -> murphy.v1.Override
+	3,  // 13: murphy.v1.OverrideEvent.current:type_name -> murphy.v1.Override
+	14, // [14:14] is the sub-list for method output_type
+	14, // [14:14] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_murphy_v1_oncall_proto_init() }
@@ -450,13 +573,14 @@ func file_murphy_v1_oncall_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_murphy_v1_oncall_proto_rawDesc), len(file_murphy_v1_oncall_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   4,
+			NumEnums:      1,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
 		GoTypes:           file_murphy_v1_oncall_proto_goTypes,
 		DependencyIndexes: file_murphy_v1_oncall_proto_depIdxs,
+		EnumInfos:         file_murphy_v1_oncall_proto_enumTypes,
 		MessageInfos:      file_murphy_v1_oncall_proto_msgTypes,
 	}.Build()
 	File_murphy_v1_oncall_proto = out.File

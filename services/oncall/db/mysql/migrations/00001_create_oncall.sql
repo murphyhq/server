@@ -62,3 +62,14 @@ CREATE TABLE overrides (
 
 CREATE INDEX overrides_schedule_id_ends_at_idx ON overrides (schedule_id, ends_at);
 CREATE INDEX overrides_user_id_idx ON overrides (user_id);
+
+CREATE TABLE scheduled_messages (
+  id CHAR(36) NOT NULL,
+  due_at DATETIME(6) NOT NULL,
+  claimed_until DATETIME(6),
+  envelope LONGBLOB NOT NULL,
+  created_at DATETIME(6) NOT NULL,
+  CONSTRAINT scheduled_messages_pkey PRIMARY KEY (id)
+) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
+
+CREATE INDEX scheduled_messages_due_at_id_idx ON scheduled_messages (due_at, id);

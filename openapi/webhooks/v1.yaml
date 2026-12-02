@@ -93,6 +93,40 @@ webhooks:
       responses:
         "200":
           description: Received.
+  override.created:
+    post:
+      summary: Someone covers a shift
+      description: Sent to the person covering, and to everyone whose shift the override takes over, if they chose webhooks for covers.
+      parameters:
+        - $ref: "#/components/parameters/WebhookID"
+        - $ref: "#/components/parameters/WebhookTimestamp"
+        - $ref: "#/components/parameters/WebhookSignature"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Webhook"
+      responses:
+        "200":
+          description: Received.
+  override.deleted:
+    post:
+      summary: A cover is removed
+      description: Sent to the person who was covering, and to everyone back on call because of it, if they chose webhooks for covers.
+      parameters:
+        - $ref: "#/components/parameters/WebhookID"
+        - $ref: "#/components/parameters/WebhookTimestamp"
+        - $ref: "#/components/parameters/WebhookSignature"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Webhook"
+      responses:
+        "200":
+          description: Received.
 components:
   parameters:
     WebhookID:
@@ -130,8 +164,8 @@ components:
           $ref: "#/components/schemas/WebhookData"
     WebhookType:
       type: string
-      enum: [incident.paged, incident.acknowledged, incident.resolved, test.page, shift.starting, shift.ended]
-      description: "`test.page` is a test someone sent to check their contact methods reach them; it carries no incident. `shift.starting` and `shift.ended` carry the shift instead of an incident."
+      enum: [incident.paged, incident.acknowledged, incident.resolved, test.page, shift.starting, shift.ended, override.created, override.deleted]
+      description: "`test.page` is a test someone sent to check their contact methods reach them; it carries no incident. `shift.starting` and `shift.ended` carry the shift instead of an incident, and `override.*` the override and the recipient's part of it as `shift`."
     WebhookData:
       type: object
       required: [user, contact_method]
@@ -145,9 +179,29 @@ components:
           $ref: "#/components/schemas/Reference"
         escalation:
           $ref: "#/components/schemas/WebhookEscalation"
+        override:
+          $ref: "#/components/schemas/WebhookOverride"
+          description: Present for the `override.*` types.
         shift:
           $ref: "#/components/schemas/WebhookShift"
-          description: Present for the `shift.*` types.
+          description: Present for the `shift.*` types, and for `override.*` as the part of the override that concerns the recipient.
+    WebhookOverride:
+      type: object
+      required: [id, schedule, user, starts_at, ends_at]
+      properties:
+        id:
+          type: string
+        schedule:
+          $ref: "#/components/schemas/Reference"
+        user:
+          $ref: "#/components/schemas/Reference"
+          description: The person covering.
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
     WebhookShift:
       type: object
       required: [schedule, starts_at, ends_at]

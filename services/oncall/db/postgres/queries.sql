@@ -119,3 +119,24 @@ LIMIT @max_rows;
 SELECT id, name, time_zone, created_at, updated_at
 FROM schedules
 ORDER BY id;
+
+-- name: CreateScheduledMessage :exec
+INSERT INTO scheduled_messages (id, due_at, envelope, created_at)
+VALUES (@id, @due_at, @envelope, @created_at);
+
+-- name: LockDueMessages :many
+SELECT id, due_at, envelope
+FROM scheduled_messages
+WHERE due_at <= @now AND (claimed_until IS NULL OR claimed_until <= @claims_expire_by)
+ORDER BY due_at, id
+LIMIT @max_rows
+FOR UPDATE SKIP LOCKED;
+
+-- name: ClaimMessages :exec
+UPDATE scheduled_messages
+SET claimed_until = @claimed_until
+WHERE id = ANY(@ids::uuid[]);
+
+-- name: DeleteMessages :exec
+DELETE FROM scheduled_messages
+WHERE id = ANY(@ids::uuid[]);

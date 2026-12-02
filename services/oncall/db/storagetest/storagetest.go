@@ -93,7 +93,7 @@ func Run(t *testing.T, open func(t *testing.T) oncall.Repository) {
 		later := newOverride(schedule, start.Add(2*time.Hour), start.Add(3*time.Hour))
 		current := newOverride(schedule, start.Add(-time.Hour), start.Add(time.Hour))
 		for _, override := range []*murphy.Override{past, later, current} {
-			require.NoError(t, repo.CreateOverride(t.Context(), override))
+			require.NoError(t, repo.CreateOverride(t.Context(), override, newMessage()))
 		}
 
 		got, err := repo.ListOverrides(t.Context(), schedule.GetId(), start)
@@ -109,11 +109,11 @@ func Run(t *testing.T, open func(t *testing.T) oncall.Repository) {
 		schedule := newSchedule("primary", nil, layer("l", time.Hour, murphy.NewID()))
 		require.NoError(t, repo.CreateSchedule(t.Context(), schedule))
 		override := newOverride(schedule, start, start.Add(time.Hour))
-		require.NoError(t, repo.CreateOverride(t.Context(), override))
+		require.NoError(t, repo.CreateOverride(t.Context(), override, newMessage()))
 
 		require.NoError(t, repo.DeleteSchedule(t.Context(), schedule.GetId()))
 
-		assert.ErrorIs(t, repo.DeleteOverride(t.Context(), override.GetId()), murphy.ErrNotFound)
+		assert.ErrorIs(t, repo.DeleteOverride(t.Context(), override.GetId(), newMessage()), murphy.ErrNotFound)
 	})
 
 	t.Run("reads many schedules, and the overrides covering a moment, in one call each", func(t *testing.T) {
@@ -127,7 +127,7 @@ func Run(t *testing.T, open func(t *testing.T) oncall.Repository) {
 		ended := newOverride(first, start.Add(-2*time.Hour), start.Add(-time.Hour))
 		later := newOverride(second, start.Add(time.Hour), start.Add(2*time.Hour))
 		for _, override := range []*murphy.Override{covering, ended, later} {
-			require.NoError(t, repo.CreateOverride(t.Context(), override))
+			require.NoError(t, repo.CreateOverride(t.Context(), override, newMessage()))
 		}
 
 		schedules, err := repo.GetSchedules(t.Context(), []string{first.GetId(), second.GetId(), murphy.NewID()})
@@ -178,8 +178,8 @@ func Run(t *testing.T, open func(t *testing.T) oncall.Repository) {
 		cover.UserId = bo
 		future := newOverride(later, now.Add(time.Hour), now.Add(2*time.Hour))
 		future.UserId = bo
-		require.NoError(t, repo.CreateOverride(t.Context(), cover))
-		require.NoError(t, repo.CreateOverride(t.Context(), future))
+		require.NoError(t, repo.CreateOverride(t.Context(), cover, newMessage()))
+		require.NoError(t, repo.CreateOverride(t.Context(), future, newMessage()))
 
 		got, err := repo.SchedulesOfUsers(t.Context(), []string{ana, bo}, now, now, maxID, 10)
 		require.NoError(t, err)
@@ -188,6 +188,31 @@ func Run(t *testing.T, open func(t *testing.T) oncall.Repository) {
 
 		assert.Equal(t, []string{covered.GetId(), rotation.GetId()}, got)
 		assert.Equal(t, []string{rotation.GetId()}, page)
+	})
+
+	t.Run("keeps an override's event with it until scheduler has published it", func(t *testing.T) {
+		repo := open(t)
+		schedule := newSchedule("covered", nil, layer("l", time.Hour, murphy.NewID()))
+		require.NoError(t, repo.CreateSchedule(t.Context(), schedule))
+		now := time.Now()
+		override := newOverride(schedule, now, now.Add(time.Hour))
+		created, deleted := newMessage(), newMessage()
+		require.NoError(t, repo.CreateOverride(t.Context(), override, created))
+		require.NoError(t, repo.DeleteOverride(t.Context(), override.GetId(), deleted))
+		missing := repo.DeleteOverride(t.Context(), murphy.NewID(), newMessage())
+
+		due, err := repo.ClaimDueMessages(t.Context(), now.Add(time.Minute), 10, time.Minute)
+		require.NoError(t, err)
+		again, err := repo.ClaimDueMessages(t.Context(), now.Add(time.Minute), 10, time.Minute)
+		require.NoError(t, err)
+		require.NoError(t, repo.DeleteMessages(t.Context(), []string{created.ID, deleted.ID}))
+		after, err := repo.ClaimDueMessages(t.Context(), now.Add(time.Hour), 10, time.Minute)
+		require.NoError(t, err)
+
+		assert.ErrorIs(t, missing, murphy.ErrNotFound)
+		assert.ElementsMatch(t, []string{created.ID, deleted.ID}, messageIDs(due), "nothing for an override that wasn't there")
+		assert.Empty(t, again, "claimed until the lease ends")
+		assert.Empty(t, after)
 	})
 
 	t.Run("finds overrides and the schedules people cover anywhere in a period", func(t *testing.T) {
@@ -202,8 +227,8 @@ func Run(t *testing.T, open func(t *testing.T) oncall.Repository) {
 		tomorrow.UserId = bo
 		nextMonth := newOverride(quiet, now.Add(40*24*time.Hour), now.Add(41*24*time.Hour))
 		nextMonth.UserId = bo
-		require.NoError(t, repo.CreateOverride(t.Context(), tomorrow))
-		require.NoError(t, repo.CreateOverride(t.Context(), nextMonth))
+		require.NoError(t, repo.CreateOverride(t.Context(), tomorrow, newMessage()))
+		require.NoError(t, repo.CreateOverride(t.Context(), nextMonth, newMessage()))
 
 		schedules, err := repo.SchedulesOfUsers(t.Context(), []string{bo}, now, now.Add(7*24*time.Hour), maxID, 10)
 		require.NoError(t, err)
@@ -236,7 +261,7 @@ func Run(t *testing.T, open func(t *testing.T) oncall.Repository) {
 		ghost := newSchedule("ghost", nil, layer("l", time.Hour, murphy.NewID()))
 		assert.ErrorIs(t, repo.UpdateSchedule(t.Context(), ghost), murphy.ErrNotFound)
 		assert.ErrorIs(t, repo.DeleteSchedule(t.Context(), murphy.NewID()), murphy.ErrNotFound)
-		assert.ErrorIs(t, repo.DeleteOverride(t.Context(), murphy.NewID()), murphy.ErrNotFound)
+		assert.ErrorIs(t, repo.DeleteOverride(t.Context(), murphy.NewID(), newMessage()), murphy.ErrNotFound)
 	})
 
 	t.Run("refuses a second schedule with the same name", func(t *testing.T) {
@@ -273,6 +298,18 @@ func scheduleIDs(schedules []*murphy.Schedule) []string {
 	ids := make([]string, len(schedules))
 	for i, schedule := range schedules {
 		ids[i] = schedule.GetId()
+	}
+	return ids
+}
+
+func newMessage() *oncall.ScheduledMessage {
+	return &oncall.ScheduledMessage{ID: murphy.NewID(), DueAt: time.Now(), Envelope: []byte("an override event")}
+}
+
+func messageIDs(messages []*oncall.ScheduledMessage) []string {
+	ids := make([]string, len(messages))
+	for i, message := range messages {
+		ids[i] = message.ID
 	}
 	return ids
 }

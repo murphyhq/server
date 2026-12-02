@@ -76,8 +76,7 @@ type userSpec struct {
 	withoutEmail bool
 	atOnce       bool
 	deactivated  bool
-	updates      []client.ContactMethodType
-	reminders    []client.ContactMethodType
+	wants        map[client.NotificationKind][]client.ContactMethodType
 	emailAfter   time.Duration
 }
 
@@ -93,12 +92,13 @@ func ReachedAtOnce() UserOption {
 	return func(s *userSpec) { s.atOnce = true }
 }
 
-func WantsUpdatesBy(channels ...client.ContactMethodType) UserOption {
-	return func(s *userSpec) { s.updates = channels }
-}
-
-func WantsShiftRemindersBy(channels ...client.ContactMethodType) UserOption {
-	return func(s *userSpec) { s.reminders = channels }
+func Wants(kind client.NotificationKind, channels ...client.ContactMethodType) UserOption {
+	return func(s *userSpec) {
+		if s.wants == nil {
+			s.wants = map[client.NotificationKind][]client.ContactMethodType{}
+		}
+		s.wants[kind] = channels
+	}
 }
 
 func EmailAfter(delay time.Duration) UserOption {
@@ -156,11 +156,8 @@ func (m *Murphy) User(options ...UserOption) *User {
 	if spec.emailAfter > 0 {
 		user.emailAfter(spec.emailAfter)
 	}
-	if spec.updates != nil {
-		user.wants(client.IncidentUpdates, spec.updates)
-	}
-	if spec.reminders != nil {
-		user.wants(client.ShiftReminders, spec.reminders)
+	for kind, channels := range spec.wants {
+		user.wants(kind, channels)
 	}
 	if spec.deactivated {
 		user.deactivate()

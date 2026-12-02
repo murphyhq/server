@@ -62,7 +62,8 @@ func (p *Pushes) Send(ctx context.Context, notification *murphy.Notification) (e
 func categoryOf(reason murphy.NotificationReason) relay.Category {
 	switch reason {
 	case murphy.NotificationReason_NOTIFICATION_REASON_ACKNOWLEDGED, murphy.NotificationReason_NOTIFICATION_REASON_RESOLVED,
-		murphy.NotificationReason_NOTIFICATION_REASON_SHIFT_STARTING, murphy.NotificationReason_NOTIFICATION_REASON_SHIFT_ENDED:
+		murphy.NotificationReason_NOTIFICATION_REASON_SHIFT_STARTING, murphy.NotificationReason_NOTIFICATION_REASON_SHIFT_ENDED,
+		murphy.NotificationReason_NOTIFICATION_REASON_OVERRIDE_CREATED, murphy.NotificationReason_NOTIFICATION_REASON_OVERRIDE_DELETED:
 		return relay.Update
 	case murphy.NotificationReason_NOTIFICATION_REASON_TEST:
 		return relay.Test

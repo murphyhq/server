@@ -8,7 +8,10 @@ import (
 	"strings"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	"github.com/murphyhq/server"
+	"github.com/murphyhq/server/internal/messaging"
 	"github.com/murphyhq/server/internal/pagination"
 	"github.com/murphyhq/server/internal/telemetry"
 	"github.com/murphyhq/server/internal/tracer"
@@ -23,14 +26,22 @@ type Repository interface {
 	ListSchedules(ctx context.Context, teamID string, before string, limit int) ([]*murphy.Schedule, error)
 	UpdateSchedule(ctx context.Context, schedule *murphy.Schedule) error
 	DeleteSchedule(ctx context.Context, id string) error
-	CreateOverride(ctx context.Context, override *murphy.Override) error
+	CreateOverride(ctx context.Context, override *murphy.Override, message *ScheduledMessage) error
 	ListOverrides(ctx context.Context, scheduleID string, endsAfter time.Time) ([]*murphy.Override, error)
 	GetOverride(ctx context.Context, id string) (*murphy.Override, error)
-	DeleteOverride(ctx context.Context, id string) error
+	DeleteOverride(ctx context.Context, id string, message *ScheduledMessage) error
+	ClaimDueMessages(ctx context.Context, now time.Time, limit int, lease time.Duration) ([]*ScheduledMessage, error)
+	DeleteMessages(ctx context.Context, ids []string) error
 	ScheduleNames(ctx context.Context, ids []string) (map[string]string, error)
 	GetSchedules(ctx context.Context, ids []string) ([]*murphy.Schedule, error)
 	AllSchedules(ctx context.Context) ([]*murphy.Schedule, error)
 	ListOverridesDuring(ctx context.Context, scheduleIDs []string, since, until time.Time) (map[string][]*murphy.Override, error)
+}
+
+type ScheduledMessage struct {
+	ID       string
+	DueAt    time.Time
+	Envelope []byte
 }
 
 type People interface {
@@ -183,7 +194,11 @@ func (s *Service) CreateOverride(ctx context.Context, in *murphy.Override) (_ *m
 	if _, ok := users[override.GetUserId()]; !ok {
 		return nil, &murphy.FieldError{Field: "user_id", Reason: "must be an existing user"}
 	}
-	if err := s.repo.CreateOverride(ctx, override); err != nil {
+	created, err := overrideMessage(ctx, &murphy.OverrideEvent{Verb: murphy.OverrideVerb_OVERRIDE_VERB_CREATED, Current: override})
+	if err != nil {
+		return nil, err
+	}
+	if err := s.repo.CreateOverride(ctx, override, created); err != nil {
 		return nil, fmt.Errorf("create override: %w", err)
 	}
 	return override, nil
@@ -232,10 +247,15 @@ func (s *Service) DeleteOverride(ctx context.Context, id string) (err error) {
 	ctx = span.Set(ctx, telemetry.WithField("override.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("override", id); err != nil {
+	override, err := s.GetOverride(ctx, id)
+	if err != nil {
 		return err
 	}
-	if err := s.repo.DeleteOverride(ctx, id); err != nil {
+	deleted, err := overrideMessage(ctx, &murphy.OverrideEvent{Verb: murphy.OverrideVerb_OVERRIDE_VERB_DELETED, Previous: override})
+	if err != nil {
+		return err
+	}
+	if err := s.repo.DeleteOverride(ctx, id, deleted); err != nil {
 		return fmt.Errorf("delete override: %w", err)
 	}
 	return nil
@@ -476,4 +496,56 @@ func (s *Service) candidatesDuring(ctx context.Context, userIDs []string, from, 
 	}
 	slices.SortFunc(schedules, func(a, b *murphy.Schedule) int { return strings.Compare(b.GetId(), a.GetId()) })
 	return schedules, nil
+}
+
+func (s *Service) ShiftsWithout(ctx context.Context, override *murphy.Override) (scheduleName string, _ []*murphy.Shift, err error) {
+	ctx, span := tracer.Span(ctx)
+	ctx = span.Set(ctx, telemetry.WithField("override.id", override.GetId()))
+	defer span.End(&err)
+
+	schedule, err := s.GetSchedule(ctx, override.GetScheduleId())
+	if err != nil {
+		return "", nil, err
+	}
+	from, to := override.GetStartsAt().AsTime(), override.GetEndsAt().AsTime()
+	overrides, err := s.repo.ListOverridesDuring(ctx, []string{schedule.GetId()}, from, to)
+	if err != nil {
+		return "", nil, fmt.Errorf("list overrides: %w", err)
+	}
+	others := slices.DeleteFunc(overrides[schedule.GetId()], func(other *murphy.Override) bool { return other.GetId() == override.GetId() })
+	return schedule.GetName(), shifts(schedule, others, from, to), nil
+}
+
+func overrideMessage(ctx context.Context, event *murphy.OverrideEvent) (*ScheduledMessage, error) {
+	envelope := &murphy.Envelope{Id: murphy.NewID(), OccurredAt: murphy.Now(), TraceContext: tracer.Inject(ctx), Event: &murphy.Envelope_Override{Override: event}}
+	data, err := proto.Marshal(envelope)
+	if err != nil {
+		return nil, fmt.Errorf("encode message: %w", err)
+	}
+	return &ScheduledMessage{ID: envelope.GetId(), DueAt: envelope.GetOccurredAt().AsTime(), Envelope: data}, nil
+}
+
+func (s *Service) ClaimDueMessages(ctx context.Context, limit int, lease time.Duration) (_ []messaging.ScheduledMessage, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	claimed, err := s.repo.ClaimDueMessages(ctx, time.Now().UTC(), limit, lease)
+	if err != nil {
+		return nil, fmt.Errorf("claim due messages: %w", err)
+	}
+	due := make([]messaging.ScheduledMessage, len(claimed))
+	for i, message := range claimed {
+		due[i] = messaging.ScheduledMessage{ID: message.ID, Kind: "event", DueAt: message.DueAt, Envelope: message.Envelope}
+	}
+	return due, nil
+}
+
+func (s *Service) MessagesSent(ctx context.Context, ids []string) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	if err := s.repo.DeleteMessages(ctx, ids); err != nil {
+		return fmt.Errorf("delete sent messages: %w", err)
+	}
+	return nil
 }

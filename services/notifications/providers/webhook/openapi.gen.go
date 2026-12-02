@@ -69,6 +69,8 @@ const (
 	IncidentAcknowledged WebhookType = "incident.acknowledged"
 	IncidentPaged        WebhookType = "incident.paged"
 	IncidentResolved     WebhookType = "incident.resolved"
+	OverrideCreated      WebhookType = "override.created"
+	OverrideDeleted      WebhookType = "override.deleted"
 	ShiftEnded           WebhookType = "shift.ended"
 	ShiftStarting        WebhookType = "shift.starting"
 	TestPage             WebhookType = "test.page"
@@ -82,6 +84,10 @@ func (e WebhookType) Valid() bool {
 	case IncidentPaged:
 		return true
 	case IncidentResolved:
+		return true
+	case OverrideCreated:
+		return true
+	case OverrideDeleted:
 		return true
 	case ShiftEnded:
 		return true
@@ -113,7 +119,7 @@ type Webhook struct {
 	Data      WebhookData `json:"data"`
 	Timestamp time.Time   `json:"timestamp"`
 
-	// Type `test.page` is a test someone sent to check their contact methods reach them; it carries no incident. `shift.starting` and `shift.ended` carry the shift instead of an incident.
+	// Type `test.page` is a test someone sent to check their contact methods reach them; it carries no incident. `shift.starting` and `shift.ended` carry the shift instead of an incident, and `override.*` the override and the recipient's part of it as `shift`.
 	Type WebhookType `json:"type"`
 }
 
@@ -128,7 +134,10 @@ type WebhookData struct {
 	// Incident Present for the `incident.*` types.
 	Incident *WebhookIncident `json:"incident,omitempty"`
 
-	// Shift Present for the `shift.*` types.
+	// Override Present for the `override.*` types.
+	Override *WebhookOverride `json:"override,omitempty"`
+
+	// Shift Present for the `shift.*` types, and for `override.*` as the part of the override that concerns the recipient.
 	Shift *WebhookShift `json:"shift,omitempty"`
 
 	// User Points at another resource.
@@ -161,6 +170,19 @@ type WebhookIncidentStatus string
 // WebhookIncidentUrgency defines model for WebhookIncident.Urgency.
 type WebhookIncidentUrgency string
 
+// WebhookOverride defines model for WebhookOverride.
+type WebhookOverride struct {
+	EndsAt time.Time `json:"ends_at"`
+	Id     string    `json:"id"`
+
+	// Schedule Points at another resource.
+	Schedule Reference `json:"schedule"`
+	StartsAt time.Time `json:"starts_at"`
+
+	// User The person covering.
+	User Reference `json:"user"`
+}
+
 // WebhookShift defines model for WebhookShift.
 type WebhookShift struct {
 	// EndsAt When the shift ends. For `shift.starting`, a shift longer than a week is said to end a week after it starts.
@@ -173,7 +195,7 @@ type WebhookShift struct {
 	StartsAt time.Time `json:"starts_at"`
 }
 
-// WebhookType `test.page` is a test someone sent to check their contact methods reach them; it carries no incident. `shift.starting` and `shift.ended` carry the shift instead of an incident.
+// WebhookType `test.page` is a test someone sent to check their contact methods reach them; it carries no incident. `shift.starting` and `shift.ended` carry the shift instead of an incident, and `override.*` the override and the recipient's part of it as `shift`.
 type WebhookType string
 
 // WebhookID defines model for WebhookID.
@@ -221,6 +243,30 @@ type IncidentResolvedParams struct {
 	WebhookSignature WebhookSignature `json:"webhook-signature"`
 }
 
+// OverrideCreatedParams defines parameters for OverrideCreated.
+type OverrideCreatedParams struct {
+	// WebhookId The notification's ID. Retries of the same notification carry the same one.
+	WebhookId WebhookID `json:"webhook-id"`
+
+	// WebhookTimestamp When the webhook was sent, in seconds since the Unix epoch.
+	WebhookTimestamp WebhookTimestamp `json:"webhook-timestamp"`
+
+	// WebhookSignature One `v1a,<base64 signature>` per signing key, separated by spaces.
+	WebhookSignature WebhookSignature `json:"webhook-signature"`
+}
+
+// OverrideDeletedParams defines parameters for OverrideDeleted.
+type OverrideDeletedParams struct {
+	// WebhookId The notification's ID. Retries of the same notification carry the same one.
+	WebhookId WebhookID `json:"webhook-id"`
+
+	// WebhookTimestamp When the webhook was sent, in seconds since the Unix epoch.
+	WebhookTimestamp WebhookTimestamp `json:"webhook-timestamp"`
+
+	// WebhookSignature One `v1a,<base64 signature>` per signing key, separated by spaces.
+	WebhookSignature WebhookSignature `json:"webhook-signature"`
+}
+
 // ShiftEndedParams defines parameters for ShiftEnded.
 type ShiftEndedParams struct {
 	// WebhookId The notification's ID. Retries of the same notification carry the same one.
@@ -253,6 +299,12 @@ type IncidentPagedJSONRequestBody = Webhook
 
 // IncidentResolvedJSONRequestBody defines body for IncidentResolved for application/json ContentType.
 type IncidentResolvedJSONRequestBody = Webhook
+
+// OverrideCreatedJSONRequestBody defines body for OverrideCreated for application/json ContentType.
+type OverrideCreatedJSONRequestBody = Webhook
+
+// OverrideDeletedJSONRequestBody defines body for OverrideDeleted for application/json ContentType.
+type OverrideDeletedJSONRequestBody = Webhook
 
 // ShiftEndedJSONRequestBody defines body for ShiftEnded for application/json ContentType.
 type ShiftEndedJSONRequestBody = Webhook

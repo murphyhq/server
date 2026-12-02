@@ -43,8 +43,8 @@ CREATE TABLE notifications (
   CONSTRAINT notifications_pkey PRIMARY KEY (id),
   CONSTRAINT notifications_page_id_fkey FOREIGN KEY (page_id) REFERENCES pages (id) ON DELETE CASCADE,
   CONSTRAINT notifications_channel_check CHECK (channel IN ('email', 'sms', 'voice', 'webhook', 'push')),
-  CONSTRAINT notifications_reason_check CHECK (reason IN ('paged', 'acknowledged', 'resolved', 'test', 'shift_starting', 'shift_ended')),
-  CONSTRAINT notifications_subject_check CHECK (subject IN ('incident', 'test', 'schedule')),
+  CONSTRAINT notifications_reason_check CHECK (reason IN ('paged', 'acknowledged', 'resolved', 'test', 'shift_starting', 'shift_ended', 'override_created', 'override_deleted')),
+  CONSTRAINT notifications_subject_check CHECK (subject IN ('incident', 'test', 'schedule', 'override')),
   CONSTRAINT notifications_status_check CHECK (status IN ('created', 'sent', 'failed', 'cancelled'))
 );
 

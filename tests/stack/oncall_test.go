@@ -181,7 +181,7 @@ func shiftsSinceTheRotationStarted(items []client.Shift) []shift {
 
 func TestSomeoneHearsTheirShiftEndedAndThatTheNextStartsInAnHour(t *testing.T) {
 	m := murphytest.New(t)
-	ana := m.User(murphytest.WithWebhook(), murphytest.WantsShiftRemindersBy(client.Webhook))
+	ana := m.User(murphytest.WithWebhook(), murphytest.Wants(client.ShiftReminders, client.Webhook))
 	bo := m.User()
 	handoff := time.Now().Add(10 * time.Second).Truncate(time.Second)
 	schedule := createSchedule(t, m, client.ScheduleInput{
@@ -194,4 +194,30 @@ func TestSomeoneHearsTheirShiftEndedAndThatTheNextStartsInAnHour(t *testing.T) {
 	assert.ElementsMatch(t, []webhook.WebhookType{webhook.ShiftEnded, webhook.ShiftStarting}, []webhook.WebhookType{received[0].Body.Type, received[1].Body.Type})
 	assert.Equal(t, schedule, received[0].Body.Data.Shift.Schedule.Id)
 	assert.True(t, received[0].Verified)
+}
+
+func TestACoverTellsWhoCoversAndWhoseShiftItTakesAndSoDoesRemovingIt(t *testing.T) {
+	m := murphytest.New(t)
+	ana := m.User(murphytest.WithWebhook(), murphytest.Wants(client.Covers, client.Webhook))
+	bo := m.User(murphytest.WithWebhook(), murphytest.Wants(client.Covers, client.Webhook))
+	schedule := createSchedule(t, m, client.ScheduleInput{
+		Name:   m.Name("schedule"),
+		Layers: []client.Layer{{TurnLengthSeconds: 7 * 24 * 60 * 60, StartsAt: time.Now().Add(-time.Hour), Participants: references(bo.ID)}},
+	})
+	from := time.Now().Add(time.Hour).Truncate(time.Second)
+	covering, err := m.API.CreateOverrideWithResponse(t.Context(), schedule, nil, client.OverrideInput{User: client.Reference{Id: ana.ID}, StartsAt: from, EndsAt: from.Add(2 * time.Hour)})
+	require.NoError(t, err)
+	require.Equal(t, http.StatusCreated, covering.StatusCode())
+	ana.Webhook().WaitForWebhooks(1)
+	bo.Webhook().WaitForWebhooks(1)
+
+	removed, err := m.API.DeleteOverrideWithResponse(t.Context(), covering.JSON201.Id)
+
+	require.NoError(t, err)
+	require.Equal(t, http.StatusNoContent, removed.StatusCode())
+	forAna, forBo := ana.Webhook().WaitForWebhooks(2), bo.Webhook().WaitForWebhooks(2)
+	assert.Equal(t, []webhook.WebhookType{webhook.OverrideCreated, webhook.OverrideDeleted}, []webhook.WebhookType{forAna[0].Body.Type, forAna[1].Body.Type})
+	assert.Equal(t, []webhook.WebhookType{webhook.OverrideCreated, webhook.OverrideDeleted}, []webhook.WebhookType{forBo[0].Body.Type, forBo[1].Body.Type})
+	assert.Equal(t, ana.ID, forBo[0].Body.Data.Override.User.Id, "Bo hears who covers")
+	assert.Equal(t, from.Unix(), forBo[0].Body.Data.Shift.StartsAt.Unix())
 }

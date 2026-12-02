@@ -50,3 +50,11 @@ type ScheduleTeam struct {
 	TeamID     string
 	CreatedAt  time.Time
 }
+
+type ScheduledMessage struct {
+	ID           string
+	DueAt        time.Time
+	ClaimedUntil *time.Time
+	Envelope     []byte
+	CreatedAt    time.Time
+}
