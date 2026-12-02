@@ -51,12 +51,8 @@ func RequireSession(auth *people.Auth) func(http.Handler) http.Handler {
 				httpserver.WriteError(w, r, err)
 				return
 			}
-			who := []telemetry.Field{telemetry.WithField("user.id", caller.Actor.GetId()), telemetry.WithField("session.id", caller.Session.GetId())}
-			if !caller.Actor.IsUser() {
-				who = []telemetry.Field{telemetry.WithField("service_account.id", caller.Actor.GetId())}
-			}
-			telemetry.Collect(r.Context(), who...)
-			ctx := context.WithValue(telemetry.With(r.Context(), who...), sessionContext{}, &currentSession{token: token, caller: caller})
+			telemetry.Collect(r.Context(), caller.Fields()...)
+			ctx := context.WithValue(telemetry.With(r.Context(), caller.Fields()...), sessionContext{}, &currentSession{token: token, caller: caller})
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}

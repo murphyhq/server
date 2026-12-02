@@ -313,18 +313,37 @@ func (a *Auth) CreateConnectCode(ctx context.Context, userID string) (_ *Connect
 }
 
 type Caller struct {
-	Actor   *murphy.Actor
-	Role    murphy.UserRole
-	Session *murphy.Session
+	Actor        *murphy.Actor
+	Role         murphy.UserRole
+	CredentialID string
+	Session      *murphy.Session
+}
+
+func (c *Caller) Fields() []telemetry.Field {
+	return []telemetry.Field{
+		telemetry.WithField("actor.type", c.Actor.GetType().Text()),
+		telemetry.WithField("actor.id", c.Actor.GetId()),
+		telemetry.WithField("credential.id", c.CredentialID),
+	}
 }
 
 func (a *Auth) Authenticate(ctx context.Context, token string) (_ *Caller, err error) {
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
+	authenticate := a.authenticateSession
 	if strings.HasPrefix(token, apiTokenPrefix) {
-		return a.authenticateToken(ctx, token)
+		authenticate = a.authenticateToken
 	}
+	caller, err := authenticate(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+	span.Set(ctx, caller.Fields()...)
+	return caller, nil
+}
+
+func (a *Auth) authenticateSession(ctx context.Context, token string) (*Caller, error) {
 	session, role, err := a.repo.GetActiveSession(ctx, hash(token), time.Now().UTC())
 	if errors.Is(err, murphy.ErrNotFound) {
 		return nil, murphy.ErrUnauthenticated
@@ -332,11 +351,10 @@ func (a *Auth) Authenticate(ctx context.Context, token string) (_ *Caller, err e
 	if err != nil {
 		return nil, fmt.Errorf("get session: %w", err)
 	}
-	ctx = span.Set(ctx, telemetry.WithField("user.id", session.GetUserId()))
 	if err := a.renew(ctx, session, time.Now().UTC()); err != nil {
 		return nil, err
 	}
-	return &Caller{Actor: murphy.UserActor(session.GetUserId()), Role: role, Session: session}, nil
+	return &Caller{Actor: murphy.UserActor(session.GetUserId()), Role: role, CredentialID: session.GetId(), Session: session}, nil
 }
 
 func (a *Auth) authenticateToken(ctx context.Context, token string) (*Caller, error) {
@@ -353,7 +371,7 @@ func (a *Auth) authenticateToken(ctx context.Context, token string) (*Caller, er
 			return nil, fmt.Errorf("mark API token used: %w", err)
 		}
 	}
-	return &Caller{Actor: murphy.ServiceAccountActor(found.GetServiceAccountId()), Role: murphy.UserRole_USER_ROLE_ADMIN}, nil
+	return &Caller{Actor: murphy.ServiceAccountActor(found.GetServiceAccountId()), Role: murphy.UserRole_USER_ROLE_ADMIN, CredentialID: found.GetId()}, nil
 }
 
 func (a *Auth) renew(ctx context.Context, session *murphy.Session, now time.Time) error {
