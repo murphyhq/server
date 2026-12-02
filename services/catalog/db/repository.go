@@ -17,7 +17,7 @@ type Tx interface {
 type Engine[T Tx] interface {
 	CreateService(ctx context.Context, service *murphy.Service) error
 	GetService(ctx context.Context, id string) (*murphy.Service, error)
-	ListServices(ctx context.Context, before string, limit int) ([]*murphy.Service, error)
+	ListServices(ctx context.Context, policyIDs []string, before string, limit int) ([]*murphy.Service, error)
 	UpdateService(ctx context.Context, service *murphy.Service) error
 	DeleteService(ctx context.Context, id string) error
 	CreateIntegration(ctx context.Context, integration *murphy.Integration) error

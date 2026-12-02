@@ -228,17 +228,19 @@ const listServices = `-- name: ListServices :many
 SELECT id, name, description, escalation_policy_id, urgency, status, created_at, updated_at
 FROM services
 WHERE id < $1
+  AND (coalesce(cardinality($2::uuid[]), 0) = 0 OR escalation_policy_id = ANY($2::uuid[]))
 ORDER BY id DESC
-LIMIT $2
+LIMIT $3
 `
 
 type ListServicesParams struct {
-	Before  string
-	MaxRows int32
+	Before              string
+	EscalationPolicyIds []string
+	MaxRows             int32
 }
 
 func (q *Queries) ListServices(ctx context.Context, arg ListServicesParams) ([]Service, error) {
-	rows, err := q.db.Query(ctx, listServices, arg.Before, arg.MaxRows)
+	rows, err := q.db.Query(ctx, listServices, arg.Before, arg.EscalationPolicyIds, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}

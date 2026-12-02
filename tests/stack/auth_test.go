@@ -376,9 +376,24 @@ func TestAnIncidentTellsTheViewerWhetherTheyCanRespond(t *testing.T) {
 	resolved, err := bo.API.GetIncidentWithResponse(t.Context(), incident.ID)
 	require.NoError(t, err)
 
-	assert.Equal(t, client.IncidentViewer{CanAcknowledge: true, CanResolve: true}, responder.JSON200.Viewer)
+	assert.Equal(t, client.IncidentViewer{CanAcknowledge: true, CanResolve: true, CanAddNote: true}, responder.JSON200.Viewer)
 	assert.Equal(t, client.IncidentViewer{}, outsider.JSON200.Viewer)
-	assert.Equal(t, client.IncidentViewer{}, resolved.JSON200.Viewer, "a resolved incident takes no more responses")
+	assert.Equal(t, client.IncidentViewer{CanAddNote: true}, resolved.JSON200.Viewer, "a resolved incident takes only notes")
+}
+
+func TestAResponderListsTheServicesOfTheirTeams(t *testing.T) {
+	m := murphytest.New(t)
+	team := m.Team()
+	bo := m.Member(murphytest.Bo)
+	team.Add(bo, client.Responder)
+	ours := m.Service(murphytest.OwnedBy(team))
+	m.Service()
+
+	got, err := bo.API.ListServicesWithResponse(t.Context(), &client.ListServicesParams{TeamId: &[]string{team.ID}})
+
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, got.StatusCode())
+	assert.Equal(t, []string{ours.ID}, murphytest.ServiceIDs(got.JSON200.Items))
 }
 
 func TestAnObserverCannotAcknowledge(t *testing.T) {

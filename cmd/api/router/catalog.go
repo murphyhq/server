@@ -13,7 +13,21 @@ func (s *Server) ListServices(ctx context.Context, request ListServicesRequestOb
 	defer span.End(&err)
 
 	n := newNames()
-	services, next, err := s.catalog.ListServices(ctx, page(request.Params.Limit, request.Params.Cursor))
+	var policies []string
+	if teams := all(request.Params.TeamId); len(teams) > 0 {
+		owned, err := s.escalation.PoliciesOfTeams(ctx, teams)
+		if err != nil {
+			return nil, err
+		}
+		if len(owned) == 0 {
+			return ListServices200JSONResponse{Items: []Service{}}, nil
+		}
+		for id, name := range owned {
+			policies = append(policies, id)
+			n.knowPolicy(id, name)
+		}
+	}
+	services, next, err := s.catalog.ListServices(ctx, policies, page(request.Params.Limit, request.Params.Cursor))
 	if err != nil {
 		return nil, err
 	}

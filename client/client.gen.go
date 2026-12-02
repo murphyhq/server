@@ -712,7 +712,10 @@ type IncidentStatus string
 // IncidentViewer What the signed-in person can do to this incident, by the same rules the actions enforce.
 type IncidentViewer struct {
 	CanAcknowledge bool `json:"can_acknowledge"`
-	CanResolve     bool `json:"can_resolve"`
+
+	// CanAddNote Also after the incident is resolved.
+	CanAddNote bool `json:"can_add_note"`
+	CanResolve bool `json:"can_resolve"`
 }
 
 // IncidentWithTimeline defines model for IncidentWithTimeline.
@@ -1574,6 +1577,9 @@ type ListServicesParams struct {
 
 	// Cursor The next_cursor of the previous page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// TeamId Only services owned by one of these teams, through their escalation policies.
+	TeamId *[]string `form:"team_id,omitempty" json:"team_id,omitempty"`
 }
 
 // CreateServiceParams defines parameters for CreateService.
@@ -7293,6 +7299,18 @@ func NewListServicesRequest(server string, params *ListServicesParams) (*http.Re
 		if params.Cursor != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TeamId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "team_id", *params.TeamId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {

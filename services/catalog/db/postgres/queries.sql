@@ -11,6 +11,7 @@ WHERE id = @id;
 SELECT id, name, description, escalation_policy_id, urgency, status, created_at, updated_at
 FROM services
 WHERE id < @before
+  AND (coalesce(cardinality(@escalation_policy_ids::uuid[]), 0) = 0 OR escalation_policy_id = ANY(@escalation_policy_ids::uuid[]))
 ORDER BY id DESC
 LIMIT @max_rows;
 
