@@ -9,16 +9,34 @@ import (
 
 // Defines values for EscalationTargetType.
 const (
-	Schedule EscalationTargetType = "schedule"
-	User     EscalationTargetType = "user"
+	EscalationTargetTypeSchedule EscalationTargetType = "schedule"
+	EscalationTargetTypeUser     EscalationTargetType = "user"
 )
 
 // Valid indicates whether the value is a known member of the EscalationTargetType enum.
 func (e EscalationTargetType) Valid() bool {
 	switch e {
-	case Schedule:
+	case EscalationTargetTypeSchedule:
 		return true
-	case User:
+	case EscalationTargetTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WebhookActorType.
+const (
+	WebhookActorTypeServiceAccount WebhookActorType = "service_account"
+	WebhookActorTypeUser           WebhookActorType = "user"
+)
+
+// Valid indicates whether the value is a known member of the WebhookActorType enum.
+func (e WebhookActorType) Valid() bool {
+	switch e {
+	case WebhookActorTypeServiceAccount:
+		return true
+	case WebhookActorTypeUser:
 		return true
 	default:
 		return false
@@ -123,6 +141,16 @@ type Webhook struct {
 	Type WebhookType `json:"type"`
 }
 
+// WebhookActor defines model for WebhookActor.
+type WebhookActor struct {
+	Id   string           `json:"id"`
+	Name string           `json:"name"`
+	Type WebhookActorType `json:"type"`
+}
+
+// WebhookActorType defines model for WebhookActor.Type.
+type WebhookActorType string
+
 // WebhookData defines model for WebhookData.
 type WebhookData struct {
 	// ContactMethod Points at another resource.
@@ -146,9 +174,16 @@ type WebhookData struct {
 
 // WebhookEscalation Why this person was paged. Only on `incident.paged`.
 type WebhookEscalation struct {
-	Level int32            `json:"level"`
-	Round int32            `json:"round"`
-	Via   EscalationTarget `json:"via"`
+	// Level 0 when someone paged them by hand.
+	Level int32 `json:"level"`
+
+	// Message Why they're needed, when someone paged them by hand with a message.
+	Message *string `json:"message,omitempty"`
+
+	// PagedBy Who paged them by hand.
+	PagedBy *WebhookActor    `json:"paged_by,omitempty"`
+	Round   int32            `json:"round"`
+	Via     EscalationTarget `json:"via"`
 }
 
 // WebhookIncident defines model for WebhookIncident.

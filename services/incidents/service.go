@@ -395,6 +395,21 @@ func invalidKey(reason string) error {
 	return &murphy.FieldError{Field: "key", Reason: "refused because " + reason}
 }
 
+func (s *Service) GetIncidentRecord(ctx context.Context, id string) (_ *murphy.Incident, err error) {
+	ctx, span := tracer.Span(ctx)
+	ctx = span.Set(ctx, telemetry.WithField("incident.id", id))
+	defer span.End(&err)
+
+	if err := murphy.LookupID("incident", id); err != nil {
+		return nil, err
+	}
+	incident, err := s.repo.GetIncident(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("get incident: %w", err)
+	}
+	return incident, nil
+}
+
 func (s *Service) GetIncident(ctx context.Context, id string) (_ *murphy.Incident, _ []*murphy.TimelineEntry, err error) {
 	ctx, span := tracer.Span(ctx)
 	ctx = span.Set(ctx, telemetry.WithField("incident.id", id))

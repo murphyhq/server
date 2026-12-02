@@ -60,6 +60,19 @@ func TestFollowUpsSayWhatHappened(t *testing.T) {
 	assert.Equal(t, "[Murphy] Resolved: #14 Disk full", resolved)
 }
 
+func TestSomeonePagedByHandSaysWhoAskedAndWhy(t *testing.T) {
+	asked := page("Disk full", murphy.NotificationReason_NOTIFICATION_REASON_PAGED)
+	asked.Manual = &murphy.ManualPage{ActorName: "Cy", Message: "Can you look at the database?"}
+
+	message, subject := read(t, asked)
+
+	body, err := io.ReadAll(quotedprintable.NewReader(message.Body))
+	require.NoError(t, err)
+	assert.Equal(t, "[Murphy] Cy paged you: #14 Disk full", subject)
+	assert.Contains(t, string(body), "Cy paged you by hand.")
+	assert.Contains(t, string(body), "Can you look at the database?")
+}
+
 func TestATitleCantAddHeaders(t *testing.T) {
 	message, subject := read(t, page("Disk full\r\nBcc: someone@example.org", murphy.NotificationReason_NOTIFICATION_REASON_PAGED))
 

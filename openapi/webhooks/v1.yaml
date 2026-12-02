@@ -246,11 +246,29 @@ components:
         level:
           type: integer
           format: int32
+          description: 0 when someone paged them by hand.
         round:
           type: integer
           format: int32
         via:
           $ref: "#/components/schemas/EscalationTarget"
+        paged_by:
+          $ref: "#/components/schemas/WebhookActor"
+          description: Who paged them by hand.
+        message:
+          type: string
+          description: Why they're needed, when someone paged them by hand with a message.
+    WebhookActor:
+      type: object
+      required: [type, id, name]
+      properties:
+        type:
+          type: string
+          enum: [user, service_account]
+        id:
+          type: string
+        name:
+          type: string
     EscalationTarget:
       type: object
       required: [type, id]

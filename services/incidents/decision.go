@@ -103,6 +103,9 @@ func ExpireTimer(incident *murphy.Incident, timer *murphy.Timer, policy *murphy.
 }
 
 func RecordPage(incident *murphy.Incident, page *murphy.Page, policy *murphy.EscalationPolicy, now *timestamppb.Timestamp) *Decision {
+	if manual := page.GetManual(); manual != nil {
+		return &Decision{Timeline: manualPageEntries(incident, page, manual, murphy.Or(page.GetCreatedAt(), now))}
+	}
 	timeline := pageEntries(incident, page, murphy.Or(page.GetCreatedAt(), now))
 	current := incident.GetEscalationLevel() == page.GetEscalationLevel() && incident.GetEscalationRound() == page.GetEscalationRound()
 	if len(page.GetReached()) > 0 || !Escalating(incident) || policy == nil || !current {
@@ -244,15 +247,30 @@ func pageEntries(incident *murphy.Incident, page *murphy.Page, now *timestamppb.
 	}
 	entry := note(incident, murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ESCALATED, fmt.Sprintf("Level %d paged", level), now)
 	entry.Escalation = &murphy.TimelineEscalation{Level: level, Round: round, Paged: paged, ReachedNobody: page.GetUnreached()}
-	entries := []*murphy.TimelineEntry{entry}
+	return append([]*murphy.TimelineEntry{entry}, unreachable(incident, page, now)...)
+}
+
+func unreachable(incident *murphy.Incident, page *murphy.Page, at *timestamppb.Timestamp) []*murphy.TimelineEntry {
+	var entries []*murphy.TimelineEntry
 	for _, recipient := range page.GetReached() {
 		if recipient.GetContactMethods() == 0 {
-			failed := note(incident, murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_NOTIFICATION_FAILED, "Not paged: the user has no working contact methods", now)
+			failed := note(incident, murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_NOTIFICATION_FAILED, "Not paged: the user has no working contact methods", at)
 			failed.Notification = &murphy.TimelineNotification{Reason: murphy.NotificationReason_NOTIFICATION_REASON_PAGED, UserId: recipient.GetUserId(), Failure: "the user has no working contact methods"}
 			entries = append(entries, failed)
 		}
 	}
 	return entries
+}
+
+func manualPageEntries(incident *murphy.Incident, page *murphy.Page, manual *murphy.ManualPage, at *timestamppb.Timestamp) []*murphy.TimelineEntry {
+	paged := make([]*murphy.TimelinePage, len(page.GetReached()))
+	for i, recipient := range page.GetReached() {
+		paged[i] = &murphy.TimelinePage{UserId: recipient.GetUserId(), Via: recipient.GetVia()}
+	}
+	entry := note(incident, murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_PAGED, "Paged by hand", at)
+	entry.Actor, entry.Note = manual.GetActor(), manual.GetMessage()
+	entry.Escalation = &murphy.TimelineEscalation{Paged: paged, ReachedNobody: page.GetUnreached()}
+	return append([]*murphy.TimelineEntry{entry}, unreachable(incident, page, at)...)
 }
 
 func alertEntry(incident *murphy.Incident, kind murphy.TimelineEntryType, alert *murphy.Alert, at *timestamppb.Timestamp) *murphy.TimelineEntry {
@@ -312,6 +330,8 @@ func Summary(entry *murphy.TimelineEntry, nameOf func(actor *murphy.Actor) strin
 	switch {
 	case entry.GetNotification() != nil:
 		return notificationSummary(entry, person(entry.GetNotification().GetUserId()))
+	case entry.GetType() == murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_PAGED:
+		return manualPageSummary(someone(entry.GetActor()), entry.GetEscalation(), person)
 	case entry.GetActor() != nil && entry.GetType() == murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ESCALATED:
 		return fmt.Sprintf("Escalated to level %d by %s", entry.GetEscalation().GetLevel(), someone(entry.GetActor()))
 	case entry.GetType() == murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ESCALATED && len(entry.GetEscalation().GetPaged()) > 0:
@@ -360,6 +380,17 @@ func escalationSummary(escalation *murphy.TimelineEscalation, person func(string
 		summary += fmt.Sprintf(", round %d", escalation.GetRound())
 	}
 	return summary
+}
+
+func manualPageSummary(asker string, escalation *murphy.TimelineEscalation, person func(string) string) string {
+	var people []string
+	for _, page := range escalation.GetPaged() {
+		people = append(people, person(page.GetUserId()))
+	}
+	if len(people) == 0 {
+		return asker + " paged, but it reached nobody"
+	}
+	return asker + " paged " + listOf(people)
 }
 
 func listOf(names []string) string {

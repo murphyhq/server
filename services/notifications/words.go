@@ -37,11 +37,25 @@ func WordsFor(notification *murphy.Notification) Words {
 	}}
 	switch notification.GetReason() {
 	case murphy.NotificationReason_NOTIFICATION_REASON_PAGED:
+		words = manualWords(words, notification.GetManual(), headline)
 		words.Lines = append(words.Lines, "", "Acknowledge it in the Murphy app to stop the escalation.")
 	case murphy.NotificationReason_NOTIFICATION_REASON_ACKNOWLEDGED:
 		words.Title = "Acknowledged: " + headline
 	case murphy.NotificationReason_NOTIFICATION_REASON_RESOLVED:
 		words.Title = "Resolved: " + headline
+	}
+	return words
+}
+
+func manualWords(words Words, manual *murphy.ManualPage, headline string) Words {
+	if manual == nil {
+		return words
+	}
+	asker := murphy.Or(manual.GetActorName(), "Someone")
+	words.Title = asker + " paged you: " + headline
+	words.Lines = append(words.Lines, "", asker+" paged you by hand.")
+	if message := strings.TrimSpace(manual.GetMessage()); message != "" {
+		words.Lines = append(words.Lines, "", message)
 	}
 	return words
 }
