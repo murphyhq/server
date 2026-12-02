@@ -451,3 +451,14 @@ func TestATestPageNeverReachesAnIncident(t *testing.T) {
 	assert.Nil(t, incidents.NotificationOutcome(test, false))
 	assert.Nil(t, incidents.NotificationOutcome(test, true))
 }
+
+func TestSomeoneWhoMayRespondCanDoWhatTheIncidentsStateAllows(t *testing.T) {
+	resolved, exhausted := incidentAt(1, 1), incidentAt(2, 2)
+	resolved.Status = murphy.IncidentStatus_INCIDENT_STATUS_RESOLVED
+	exhausted.EscalationExhausted = true
+
+	assert.Equal(t, incidents.Actions{Acknowledge: true, Resolve: true, Escalate: true, AddResponders: true, AddNote: true}, incidents.ActionsFor(incidentAt(1, 1), true))
+	assert.Equal(t, incidents.Actions{Acknowledge: true, Resolve: true, AddResponders: true, AddNote: true}, incidents.ActionsFor(exhausted, true), "nothing left to escalate to")
+	assert.Equal(t, incidents.Actions{AddNote: true}, incidents.ActionsFor(resolved, true), "a resolved incident takes only notes")
+	assert.Equal(t, incidents.Actions{}, incidents.ActionsFor(incidentAt(1, 1), false))
+}
