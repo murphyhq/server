@@ -195,6 +195,13 @@ func (i *Incident) Acknowledge() *client.Incident {
 	return got.JSON200
 }
 
+func (i *Incident) Escalate() *client.Incident {
+	i.m.t.Helper()
+	got, err := i.m.API.EscalateIncidentWithResponse(i.m.t.Context(), i.ID, nil)
+	i.m.ok(got, err, "escalate the incident")
+	return got.JSON200
+}
+
 func (i *Incident) Resolve() *client.Incident {
 	i.m.t.Helper()
 	got, err := i.m.API.ResolveIncidentWithResponse(i.m.t.Context(), i.ID, nil)

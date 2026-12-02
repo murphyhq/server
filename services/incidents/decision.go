@@ -145,6 +145,22 @@ func ResolveIncident(incident *murphy.Incident, actor *murphy.Actor, now *timest
 	return decision
 }
 
+func EscalateIncident(incident *murphy.Incident, policy *murphy.EscalationPolicy, actor *murphy.Actor, now *timestamppb.Timestamp) *Decision {
+	level, round := nextStep(incident.GetEscalationLevel(), incident.GetEscalationRound(), policy)
+	if !incident.Open() || policy == nil || level == 0 {
+		return nil
+	}
+	decision, _ := change(incident, now)
+	decision.CancelTimers = true
+	decision.escalate(level, round, policy, now)
+	incident.Status, incident.AcknowledgedAt = murphy.IncidentStatus_INCIDENT_STATUS_TRIGGERED, nil
+	escalated := note(incident, murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ESCALATED, fmt.Sprintf("Escalated to level %d", level), now)
+	escalated.Escalation = &murphy.TimelineEscalation{Level: level, Round: round}
+	escalated.Actor = actor
+	decision.Timeline = []*murphy.TimelineEntry{escalated}
+	return decision
+}
+
 func NotificationOutcome(notification *murphy.Notification, failed bool) *Decision {
 	if notification.GetIncident() == nil {
 		return nil
@@ -296,6 +312,8 @@ func Summary(entry *murphy.TimelineEntry, nameOf func(actor *murphy.Actor) strin
 	switch {
 	case entry.GetNotification() != nil:
 		return notificationSummary(entry, person(entry.GetNotification().GetUserId()))
+	case entry.GetActor() != nil && entry.GetType() == murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ESCALATED:
+		return fmt.Sprintf("Escalated to level %d by %s", entry.GetEscalation().GetLevel(), someone(entry.GetActor()))
 	case entry.GetType() == murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ESCALATED && len(entry.GetEscalation().GetPaged()) > 0:
 		return escalationSummary(entry.GetEscalation(), person)
 	case entry.GetActor() != nil && entry.GetType() == murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_TRIGGERED:

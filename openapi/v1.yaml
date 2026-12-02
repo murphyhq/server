@@ -633,6 +633,32 @@ paths:
           $ref: "#/components/responses/Problem"
         "422":
           $ref: "#/components/responses/Problem"
+  /v1/incidents/{id}/escalate:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+    post:
+      operationId: escalateIncident
+      security:
+        - session: [incidents:respond]
+        - sessionCookie: [incidents:respond]
+      summary: Escalate an incident to its next level now
+      description: Pages the next level without waiting for the current level's delay, and goes on from there as usual. After the last level, a repeat starts again at the first. An acknowledged incident is triggered again, so the next level has to acknowledge it. A resolved incident, or one whose escalation is exhausted, can't be escalated.
+      tags: [incidents]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: The incident after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Incident"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
   /v1/incidents/{id}/resolve:
     parameters:
       - $ref: "#/components/parameters/ID"
@@ -2279,7 +2305,7 @@ components:
         type:
           type: string
           enum: [triggered, alerted, acknowledged, resolved, escalated, escalation_skipped, escalation_exhausted, notified, notification_failed, note]
-          description: "`triggered` with an actor is an incident opened by hand. `notified` is a page that reached someone. Telling people an incident was acknowledged or resolved appears only when it fails, as `notification_failed`."
+          description: "`triggered` with an actor is an incident opened by hand, and `escalated` with an actor was escalated by hand; the page that follows is its own `escalated` entry. `notified` is a page that reached someone. Telling people an incident was acknowledged or resolved appears only when it fails, as `notification_failed`."
         alert:
           $ref: "#/components/schemas/Reference"
         actor:
@@ -2396,12 +2422,15 @@ components:
     IncidentViewer:
       type: object
       description: What the signed-in person can do to this incident, by the same rules the actions enforce.
-      required: [can_acknowledge, can_resolve, can_add_note]
+      required: [can_acknowledge, can_resolve, can_escalate, can_add_note]
       properties:
         can_acknowledge:
           type: boolean
         can_resolve:
           type: boolean
+        can_escalate:
+          type: boolean
+          description: False once escalation is exhausted.
         can_add_note:
           type: boolean
           description: Also after the incident is resolved.

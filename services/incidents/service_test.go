@@ -439,3 +439,21 @@ func TestANoteOnAnIncidentThatDoesntExistIsNotFound(t *testing.T) {
 	require.ErrorIs(t, err, murphy.ErrNotFound)
 	assert.Nil(t, f.recorded)
 }
+
+func TestEscalatingSaysWhyItCant(t *testing.T) {
+	f := setup(t)
+	resolved, exhausted := murphy.NewID(), murphy.NewID()
+	f.repo.EXPECT().GetIncident(mock.Anything, resolved).Return(&murphy.Incident{Id: resolved, Status: murphy.IncidentStatus_INCIDENT_STATUS_RESOLVED}, nil)
+	f.repo.EXPECT().GetIncident(mock.Anything, exhausted).Return(&murphy.Incident{
+		Id: exhausted, Status: murphy.IncidentStatus_INCIDENT_STATUS_TRIGGERED, EscalationPolicyId: f.policy.GetId(), EscalationPolicyVersion: 3, EscalationLevel: 2, EscalationRound: 2,
+	}, nil)
+
+	_, closed := f.service.Escalate(t.Context(), resolved, murphy.UserActor(bo))
+	_, used := f.service.Escalate(t.Context(), exhausted, murphy.UserActor(bo))
+
+	require.ErrorIs(t, closed, murphy.ErrInvalid)
+	assert.Contains(t, closed.Error(), "a resolved incident can't be escalated")
+	require.ErrorIs(t, used, murphy.ErrInvalid)
+	assert.Contains(t, used.Error(), "escalation is exhausted")
+	assert.Nil(t, f.recorded)
+}

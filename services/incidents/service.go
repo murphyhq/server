@@ -238,8 +238,8 @@ func (s *Service) Acknowledge(ctx context.Context, id string, actor *murphy.Acto
 	ctx = span.Set(ctx, telemetry.WithField("incident.id", id))
 	defer span.End(&err)
 
-	return s.change(ctx, id, func(incident *murphy.Incident, now *timestamppb.Timestamp) *Decision {
-		return AcknowledgeIncident(incident, actor, now)
+	return s.change(ctx, id, func(incident *murphy.Incident, now *timestamppb.Timestamp) (*Decision, error) {
+		return AcknowledgeIncident(incident, actor, now), nil
 	})
 }
 
@@ -248,12 +248,36 @@ func (s *Service) Resolve(ctx context.Context, id string, actor *murphy.Actor) (
 	ctx = span.Set(ctx, telemetry.WithField("incident.id", id))
 	defer span.End(&err)
 
-	return s.change(ctx, id, func(incident *murphy.Incident, now *timestamppb.Timestamp) *Decision {
-		return ResolveIncident(incident, actor, now)
+	return s.change(ctx, id, func(incident *murphy.Incident, now *timestamppb.Timestamp) (*Decision, error) {
+		return ResolveIncident(incident, actor, now), nil
 	})
 }
 
-func (s *Service) change(ctx context.Context, id string, decide func(*murphy.Incident, *timestamppb.Timestamp) *Decision) (*murphy.Incident, error) {
+func (s *Service) Escalate(ctx context.Context, id string, actor *murphy.Actor) (_ *murphy.Incident, err error) {
+	ctx, span := tracer.Span(ctx)
+	ctx = span.Set(ctx, telemetry.WithField("incident.id", id))
+	defer span.End(&err)
+
+	return s.change(ctx, id, func(incident *murphy.Incident, now *timestamppb.Timestamp) (*Decision, error) {
+		if !incident.Open() {
+			return nil, &murphy.FieldError{Field: "status", Reason: "a resolved incident can't be escalated"}
+		}
+		policy, err := s.policyVersion(ctx, incident.GetEscalationPolicyId(), incident.GetEscalationPolicyVersion())
+		if errors.Is(err, murphy.ErrNotFound) {
+			return nil, &murphy.FieldError{Field: "escalation", Reason: "the incident's escalation policy no longer exists"}
+		}
+		if err != nil {
+			return nil, fmt.Errorf("get the incident's escalation policy version: %w", err)
+		}
+		decision := EscalateIncident(incident, policy, actor, now)
+		if decision == nil {
+			return nil, &murphy.FieldError{Field: "escalation", Reason: "escalation is exhausted: every level and repeat was paged"}
+		}
+		return decision, nil
+	})
+}
+
+func (s *Service) change(ctx context.Context, id string, decide func(*murphy.Incident, *timestamppb.Timestamp) (*Decision, error)) (*murphy.Incident, error) {
 	if err := murphy.LookupID("incident", id); err != nil {
 		return nil, err
 	}
@@ -262,7 +286,10 @@ func (s *Service) change(ctx context.Context, id string, decide func(*murphy.Inc
 		if err != nil {
 			return nil, fmt.Errorf("get incident: %w", err)
 		}
-		decision := decide(incident, murphy.Now())
+		decision, err := decide(incident, murphy.Now())
+		if err != nil {
+			return nil, err
+		}
 		if decision == nil {
 			return incident, nil
 		}
