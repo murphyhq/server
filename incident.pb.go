@@ -146,6 +146,7 @@ const (
 	TimelineEntryType_TIMELINE_ENTRY_TYPE_NOTIFIED             TimelineEntryType = 8
 	TimelineEntryType_TIMELINE_ENTRY_TYPE_NOTIFICATION_FAILED  TimelineEntryType = 9
 	TimelineEntryType_TIMELINE_ENTRY_TYPE_NOTE                 TimelineEntryType = 10
+	TimelineEntryType_TIMELINE_ENTRY_TYPE_PAGED                TimelineEntryType = 11
 )
 
 // Enum value maps for TimelineEntryType.
@@ -162,6 +163,7 @@ var (
 		8:  "TIMELINE_ENTRY_TYPE_NOTIFIED",
 		9:  "TIMELINE_ENTRY_TYPE_NOTIFICATION_FAILED",
 		10: "TIMELINE_ENTRY_TYPE_NOTE",
+		11: "TIMELINE_ENTRY_TYPE_PAGED",
 	}
 	TimelineEntryType_value = map[string]int32{
 		"TIMELINE_ENTRY_TYPE_UNSPECIFIED":          0,
@@ -175,6 +177,7 @@ var (
 		"TIMELINE_ENTRY_TYPE_NOTIFIED":             8,
 		"TIMELINE_ENTRY_TYPE_NOTIFICATION_FAILED":  9,
 		"TIMELINE_ENTRY_TYPE_NOTE":                 10,
+		"TIMELINE_ENTRY_TYPE_PAGED":                11,
 	}
 )
 
@@ -1024,7 +1027,7 @@ const file_murphy_v1_incident_proto_rawDesc = "" +
 	"\x1bINCIDENT_STATUS_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19INCIDENT_STATUS_TRIGGERED\x10\x01\x12 \n" +
 	"\x1cINCIDENT_STATUS_ACKNOWLEDGED\x10\x02\x12\x1c\n" +
-	"\x18INCIDENT_STATUS_RESOLVED\x10\x03*\xae\x03\n" +
+	"\x18INCIDENT_STATUS_RESOLVED\x10\x03*\xcd\x03\n" +
 	"\x11TimelineEntryType\x12#\n" +
 	"\x1fTIMELINE_ENTRY_TYPE_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dTIMELINE_ENTRY_TYPE_TRIGGERED\x10\x01\x12\x1f\n" +
@@ -1037,7 +1040,8 @@ const file_murphy_v1_incident_proto_rawDesc = "" +
 	"\x1cTIMELINE_ENTRY_TYPE_NOTIFIED\x10\b\x12+\n" +
 	"'TIMELINE_ENTRY_TYPE_NOTIFICATION_FAILED\x10\t\x12\x1c\n" +
 	"\x18TIMELINE_ENTRY_TYPE_NOTE\x10\n" +
-	"*?\n" +
+	"\x12\x1d\n" +
+	"\x19TIMELINE_ENTRY_TYPE_PAGED\x10\v*?\n" +
 	"\tTimerVerb\x12\x1a\n" +
 	"\x16TIMER_VERB_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12TIMER_VERB_EXPIRED\x10\x01B#Z!github.com/murphyhq/server;murphyb\x06proto3"

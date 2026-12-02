@@ -19,6 +19,7 @@ message Page {
   repeated PageRecipient reached = 5;
   repeated EscalationTarget unreached = 6;
   google.protobuf.Timestamp created_at = 7;
+  ManualPage manual = 8;
 }
 
 message PageRecipient {
@@ -58,10 +59,18 @@ message Notification {
   ShiftReminder shift_reminder = 17;
   CoverNotice cover = 18;
   string time_zone = 19;
+  ManualPage manual = 20;
 }
 
 message ShiftReminder {
   Shift shift = 1;
+}
+
+message ManualPage {
+  Actor actor = 1;
+  string actor_name = 2;
+  string message = 3;
+  repeated EscalationTarget targets = 4;
 }
 
 message CoverNotice {

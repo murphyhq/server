@@ -2,8 +2,33 @@ package murphy
 
 import (
 	"errors"
+	"fmt"
 	"net/mail"
+	"unicode/utf8"
 )
+
+const (
+	maxManualTargets = 10
+	maxPageMessage   = 1000
+)
+
+func (p *ManualPage) Validate() error {
+	var errs []error
+	if len(p.GetTargets()) == 0 || len(p.GetTargets()) > maxManualTargets {
+		errs = append(errs, invalid("targets", "must have between 1 and 10 targets"))
+	}
+	for i, target := range p.GetTargets() {
+		field := fmt.Sprintf("targets[%d]", i)
+		if !target.GetType().valid() {
+			errs = append(errs, invalid(field+".type", "must be user or schedule"))
+		}
+		errs = append(errs, requireID(field+".id", target.GetId()))
+	}
+	if utf8.RuneCountInString(p.GetMessage()) > maxPageMessage {
+		errs = append(errs, invalid("message", "must be at most 1000 characters"))
+	}
+	return errors.Join(errs...)
+}
 
 func (p *EmailProvider) Validate() error {
 	var errs []error
