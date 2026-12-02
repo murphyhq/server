@@ -490,7 +490,7 @@ type TimelineEntry struct {
 	At            *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=at,proto3" json:"at,omitempty"`
 	Escalation    *TimelineEscalation    `protobuf:"bytes,7,opt,name=escalation,proto3" json:"escalation,omitempty"`
 	Notification  *TimelineNotification  `protobuf:"bytes,8,opt,name=notification,proto3" json:"notification,omitempty"`
-	ActorUserId   string                 `protobuf:"bytes,9,opt,name=actor_user_id,json=actorUserId,proto3" json:"actor_user_id,omitempty"`
+	Actor         *Actor                 `protobuf:"bytes,10,opt,name=actor,proto3" json:"actor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -581,11 +581,11 @@ func (x *TimelineEntry) GetNotification() *TimelineNotification {
 	return nil
 }
 
-func (x *TimelineEntry) GetActorUserId() string {
+func (x *TimelineEntry) GetActor() *Actor {
 	if x != nil {
-		return x.ActorUserId
+		return x.Actor
 	}
-	return ""
+	return nil
 }
 
 type TimelineEscalation struct {
@@ -959,7 +959,7 @@ const file_murphy_v1_incident_proto_rawDesc = "" +
 	"\rIncidentEvent\x12+\n" +
 	"\x04verb\x18\x01 \x01(\x0e2\x17.murphy.v1.IncidentVerbR\x04verb\x12/\n" +
 	"\bprevious\x18\x02 \x01(\v2\x13.murphy.v1.IncidentR\bprevious\x12-\n" +
-	"\acurrent\x18\x03 \x01(\v2\x13.murphy.v1.IncidentR\acurrent\"\xfb\x02\n" +
+	"\acurrent\x18\x03 \x01(\v2\x13.murphy.v1.IncidentR\acurrent\"\xff\x02\n" +
 	"\rTimelineEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vincident_id\x18\x02 \x01(\tR\n" +
@@ -971,8 +971,9 @@ const file_murphy_v1_incident_proto_rawDesc = "" +
 	"\n" +
 	"escalation\x18\a \x01(\v2\x1d.murphy.v1.TimelineEscalationR\n" +
 	"escalation\x12C\n" +
-	"\fnotification\x18\b \x01(\v2\x1f.murphy.v1.TimelineNotificationR\fnotification\x12\"\n" +
-	"\ractor_user_id\x18\t \x01(\tR\vactorUserId\"\xb3\x01\n" +
+	"\fnotification\x18\b \x01(\v2\x1f.murphy.v1.TimelineNotificationR\fnotification\x12&\n" +
+	"\x05actor\x18\n" +
+	" \x01(\v2\x10.murphy.v1.ActorR\x05actor\"\xb3\x01\n" +
 	"\x12TimelineEscalation\x12\x14\n" +
 	"\x05level\x18\x01 \x01(\x05R\x05level\x12\x14\n" +
 	"\x05round\x18\x02 \x01(\x05R\x05round\x12-\n" +
@@ -1056,9 +1057,10 @@ var file_murphy_v1_incident_proto_goTypes = []any{
 	(*TimerEvent)(nil),            // 11: murphy.v1.TimerEvent
 	(Urgency)(0),                  // 12: murphy.v1.Urgency
 	(*timestamppb.Timestamp)(nil), // 13: google.protobuf.Timestamp
-	(*EscalationTarget)(nil),      // 14: murphy.v1.EscalationTarget
-	(NotificationReason)(0),       // 15: murphy.v1.NotificationReason
-	(ContactMethodType)(0),        // 16: murphy.v1.ContactMethodType
+	(*Actor)(nil),                 // 14: murphy.v1.Actor
+	(*EscalationTarget)(nil),      // 15: murphy.v1.EscalationTarget
+	(NotificationReason)(0),       // 16: murphy.v1.NotificationReason
+	(ContactMethodType)(0),        // 17: murphy.v1.ContactMethodType
 }
 var file_murphy_v1_incident_proto_depIdxs = []int32{
 	1,  // 0: murphy.v1.Incident.status:type_name -> murphy.v1.IncidentStatus
@@ -1074,20 +1076,21 @@ var file_murphy_v1_incident_proto_depIdxs = []int32{
 	13, // 10: murphy.v1.TimelineEntry.at:type_name -> google.protobuf.Timestamp
 	7,  // 11: murphy.v1.TimelineEntry.escalation:type_name -> murphy.v1.TimelineEscalation
 	8,  // 12: murphy.v1.TimelineEntry.notification:type_name -> murphy.v1.TimelineNotification
-	9,  // 13: murphy.v1.TimelineEscalation.paged:type_name -> murphy.v1.TimelinePage
-	14, // 14: murphy.v1.TimelineEscalation.reached_nobody:type_name -> murphy.v1.EscalationTarget
-	15, // 15: murphy.v1.TimelineNotification.reason:type_name -> murphy.v1.NotificationReason
-	16, // 16: murphy.v1.TimelineNotification.channel:type_name -> murphy.v1.ContactMethodType
-	14, // 17: murphy.v1.TimelinePage.via:type_name -> murphy.v1.EscalationTarget
-	13, // 18: murphy.v1.Timer.due_at:type_name -> google.protobuf.Timestamp
-	3,  // 19: murphy.v1.TimerEvent.verb:type_name -> murphy.v1.TimerVerb
-	10, // 20: murphy.v1.TimerEvent.previous:type_name -> murphy.v1.Timer
-	10, // 21: murphy.v1.TimerEvent.current:type_name -> murphy.v1.Timer
-	22, // [22:22] is the sub-list for method output_type
-	22, // [22:22] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	14, // 13: murphy.v1.TimelineEntry.actor:type_name -> murphy.v1.Actor
+	9,  // 14: murphy.v1.TimelineEscalation.paged:type_name -> murphy.v1.TimelinePage
+	15, // 15: murphy.v1.TimelineEscalation.reached_nobody:type_name -> murphy.v1.EscalationTarget
+	16, // 16: murphy.v1.TimelineNotification.reason:type_name -> murphy.v1.NotificationReason
+	17, // 17: murphy.v1.TimelineNotification.channel:type_name -> murphy.v1.ContactMethodType
+	15, // 18: murphy.v1.TimelinePage.via:type_name -> murphy.v1.EscalationTarget
+	13, // 19: murphy.v1.Timer.due_at:type_name -> google.protobuf.Timestamp
+	3,  // 20: murphy.v1.TimerEvent.verb:type_name -> murphy.v1.TimerVerb
+	10, // 21: murphy.v1.TimerEvent.previous:type_name -> murphy.v1.Timer
+	10, // 22: murphy.v1.TimerEvent.current:type_name -> murphy.v1.Timer
+	23, // [23:23] is the sub-list for method output_type
+	23, // [23:23] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_murphy_v1_incident_proto_init() }

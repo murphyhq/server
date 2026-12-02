@@ -278,6 +278,31 @@ func (u *User) Reference() client.Reference {
 	return client.Reference{Id: u.ID, Name: &u.Name}
 }
 
+func (u *User) Actor() client.Actor {
+	return client.Actor{Type: client.ActorTypeUser, Id: u.ID, Name: &u.Name}
+}
+
+type ServiceAccount struct {
+	ID      string
+	Name    string
+	TokenID string
+	API     *client.ClientWithResponses
+}
+
+func (m *Murphy) ServiceAccount() *ServiceAccount {
+	m.t.Helper()
+	name := m.Name("service-account")
+	created, err := m.API.CreateServiceAccountWithResponse(m.t.Context(), nil, client.ServiceAccountInput{Name: name})
+	m.created(created, err, "create a service account")
+	token, err := m.API.CreateApiTokenWithResponse(m.t.Context(), created.JSON201.Id, nil, client.ApiTokenInput{Name: "stack tests"})
+	m.created(token, err, "create an API token")
+	return &ServiceAccount{ID: created.JSON201.Id, Name: name, TokenID: token.JSON201.ApiToken.Id, API: m.ClientWith(token.JSON201.Token)}
+}
+
+func (a *ServiceAccount) Actor() client.Actor {
+	return client.Actor{Type: client.ActorTypeServiceAccount, Id: a.ID, Name: &a.Name}
+}
+
 type Schedule struct {
 	ID   string
 	Name string

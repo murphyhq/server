@@ -165,3 +165,28 @@ CREATE TABLE passwords (
   CONSTRAINT passwords_user_id_key UNIQUE (user_id),
   CONSTRAINT passwords_user_id_fkey FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
+
+CREATE TABLE service_accounts (
+  id CHAR(36) NOT NULL,
+  name VARCHAR(255) NOT NULL,
+  created_at DATETIME(6) NOT NULL,
+  updated_at DATETIME(6) NOT NULL,
+  CONSTRAINT service_accounts_pkey PRIMARY KEY (id),
+  CONSTRAINT service_accounts_name_key UNIQUE (name)
+) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
+
+CREATE TABLE api_tokens (
+  id CHAR(36) NOT NULL,
+  service_account_id CHAR(36) NOT NULL,
+  name VARCHAR(255) NOT NULL,
+  token_hash VARBINARY(32) NOT NULL,
+  expires_at DATETIME(6),
+  last_used_at DATETIME(6),
+  created_at DATETIME(6) NOT NULL,
+  updated_at DATETIME(6) NOT NULL,
+  CONSTRAINT api_tokens_pkey PRIMARY KEY (id),
+  CONSTRAINT api_tokens_token_hash_key UNIQUE (token_hash),
+  CONSTRAINT api_tokens_service_account_id_fkey FOREIGN KEY (service_account_id) REFERENCES service_accounts (id) ON DELETE CASCADE
+) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
+
+CREATE INDEX api_tokens_service_account_id_id_idx ON api_tokens (service_account_id, id);

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"google.golang.org/protobuf/types/known/durationpb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/murphyhq/server"
 	"github.com/murphyhq/server/internal/tracer"
@@ -75,7 +76,7 @@ func (s *Server) ListContactMethods(ctx context.Context, request ListContactMeth
 	defer span.End(&err)
 
 	n := newNames()
-	user, methods, err := s.people.ListContactMethods(ctx, sessionFrom(ctx).session.GetUserId())
+	user, methods, err := s.people.ListContactMethods(ctx, sessionFrom(ctx).userID())
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +93,7 @@ func (s *Server) CreateContactMethod(ctx context.Context, request CreateContactM
 	defer span.End(&err)
 
 	method, err := s.people.CreateContactMethod(ctx, &murphy.ContactMethod{
-		UserId:       sessionFrom(ctx).session.GetUserId(),
+		UserId:       sessionFrom(ctx).userID(),
 		Type:         murphy.ContactMethodTypeFromText(string(request.Body.Type)),
 		Address:      request.Body.Address,
 		PushPlatform: murphy.PushPlatformFromText(string(*murphy.Or(request.Body.Platform, new(PushPlatform)))),
@@ -108,7 +109,7 @@ func (s *Server) GetContactMethod(ctx context.Context, request GetContactMethodR
 	defer span.End(&err)
 
 	n := newNames()
-	method, err := s.people.GetContactMethod(ctx, sessionFrom(ctx).session.GetUserId(), request.Id)
+	method, err := s.people.GetContactMethod(ctx, sessionFrom(ctx).userID(), request.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -121,7 +122,7 @@ func (s *Server) UpdateContactMethod(ctx context.Context, request UpdateContactM
 
 	method, err := s.people.UpdateContactMethod(ctx, &murphy.ContactMethod{
 		Id:           request.Id,
-		UserId:       sessionFrom(ctx).session.GetUserId(),
+		UserId:       sessionFrom(ctx).userID(),
 		Type:         murphy.ContactMethodTypeFromText(string(request.Body.Type)),
 		Address:      request.Body.Address,
 		PushPlatform: murphy.PushPlatformFromText(string(*murphy.Or(request.Body.Platform, new(PushPlatform)))),
@@ -136,7 +137,7 @@ func (s *Server) DeleteContactMethod(ctx context.Context, request DeleteContactM
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	if err := s.people.DeleteContactMethod(ctx, sessionFrom(ctx).session.GetUserId(), request.Id); err != nil {
+	if err := s.people.DeleteContactMethod(ctx, sessionFrom(ctx).userID(), request.Id); err != nil {
 		return nil, err
 	}
 	return DeleteContactMethod204Response{}, nil
@@ -193,7 +194,7 @@ func (s *Server) ListNotificationRules(ctx context.Context, request ListNotifica
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	rules, err := s.people.NotificationRules(ctx, sessionFrom(ctx).session.GetUserId())
+	rules, err := s.people.NotificationRules(ctx, sessionFrom(ctx).userID())
 	if err != nil {
 		return nil, err
 	}
@@ -208,7 +209,7 @@ func (s *Server) SetNotificationRule(ctx context.Context, request SetNotificatio
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	in := &murphy.NotificationRule{UserId: sessionFrom(ctx).session.GetUserId(), Urgency: murphy.UrgencyFromText(string(request.Urgency))}
+	in := &murphy.NotificationRule{UserId: sessionFrom(ctx).userID(), Urgency: murphy.UrgencyFromText(string(request.Urgency))}
 	for _, step := range request.Body.Steps {
 		in.Steps = append(in.Steps, &murphy.NotificationStep{ContactMethodId: step.ContactMethod.Id, Delay: durationpb.New(time.Duration(step.DelaySeconds) * time.Second)})
 	}
@@ -223,7 +224,7 @@ func (s *Server) ResetNotificationRule(ctx context.Context, request ResetNotific
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	if err := s.people.ResetNotificationRule(ctx, sessionFrom(ctx).session.GetUserId(), murphy.UrgencyFromText(string(request.Urgency))); err != nil {
+	if err := s.people.ResetNotificationRule(ctx, sessionFrom(ctx).userID(), murphy.UrgencyFromText(string(request.Urgency))); err != nil {
 		return nil, err
 	}
 	return ResetNotificationRule204Response{}, nil
@@ -233,7 +234,7 @@ func (s *Server) ListNotificationPreferences(ctx context.Context, _ ListNotifica
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	preferences, err := s.people.NotificationPreferences(ctx, sessionFrom(ctx).session.GetUserId())
+	preferences, err := s.people.NotificationPreferences(ctx, sessionFrom(ctx).userID())
 	if err != nil {
 		return nil, err
 	}
@@ -248,7 +249,7 @@ func (s *Server) SetNotificationPreference(ctx context.Context, request SetNotif
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	in := &murphy.NotificationPreference{UserId: sessionFrom(ctx).session.GetUserId(), Kind: murphy.NotificationKindFromText(string(request.Kind))}
+	in := &murphy.NotificationPreference{UserId: sessionFrom(ctx).userID(), Kind: murphy.NotificationKindFromText(string(request.Kind))}
 	for _, channel := range request.Body.Channels {
 		in.Channels = append(in.Channels, murphy.ContactMethodTypeFromText(string(channel)))
 	}
@@ -263,7 +264,7 @@ func (s *Server) ResetNotificationPreference(ctx context.Context, request ResetN
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	if err := s.people.ResetNotificationPreference(ctx, sessionFrom(ctx).session.GetUserId(), murphy.NotificationKindFromText(string(request.Kind))); err != nil {
+	if err := s.people.ResetNotificationPreference(ctx, sessionFrom(ctx).userID(), murphy.NotificationKindFromText(string(request.Kind))); err != nil {
 		return nil, err
 	}
 	return ResetNotificationPreference204Response{}, nil
@@ -281,6 +282,119 @@ func toNotificationRule(rule *murphy.NotificationRule) NotificationRule {
 	out := NotificationRule{Urgency: Urgency(rule.GetUrgency().Text()), Custom: rule.GetCustom(), Steps: make([]NotificationStep, len(rule.GetSteps()))}
 	for i, step := range rule.GetSteps() {
 		out.Steps[i] = NotificationStep{ContactMethod: ref(step.GetContactMethodId()), DelaySeconds: int32(step.GetDelay().AsDuration() / time.Second)}
+	}
+	return out
+}
+
+func (s *Server) ListServiceAccounts(ctx context.Context, request ListServiceAccountsRequestObject) (_ ListServiceAccountsResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	accounts, next, err := s.people.ListServiceAccounts(ctx, page(request.Params.Limit, request.Params.Cursor))
+	if err != nil {
+		return nil, err
+	}
+	items := make([]ServiceAccount, len(accounts))
+	for i, account := range accounts {
+		items[i] = toServiceAccount(account)
+	}
+	return ListServiceAccounts200JSONResponse{Items: items, NextCursor: next}, nil
+}
+
+func (s *Server) CreateServiceAccount(ctx context.Context, request CreateServiceAccountRequestObject) (_ CreateServiceAccountResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	account, err := s.people.CreateServiceAccount(ctx, &murphy.ServiceAccount{Name: request.Body.Name})
+	if err != nil {
+		return nil, err
+	}
+	return CreateServiceAccount201JSONResponse(toServiceAccount(account)), nil
+}
+
+func (s *Server) GetServiceAccount(ctx context.Context, request GetServiceAccountRequestObject) (_ GetServiceAccountResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	account, err := s.people.GetServiceAccount(ctx, request.Id)
+	if err != nil {
+		return nil, err
+	}
+	return GetServiceAccount200JSONResponse(toServiceAccount(account)), nil
+}
+
+func (s *Server) UpdateServiceAccount(ctx context.Context, request UpdateServiceAccountRequestObject) (_ UpdateServiceAccountResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	account, err := s.people.UpdateServiceAccount(ctx, &murphy.ServiceAccount{Id: request.Id, Name: request.Body.Name})
+	if err != nil {
+		return nil, err
+	}
+	return UpdateServiceAccount200JSONResponse(toServiceAccount(account)), nil
+}
+
+func (s *Server) DeleteServiceAccount(ctx context.Context, request DeleteServiceAccountRequestObject) (_ DeleteServiceAccountResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	if err := s.people.DeleteServiceAccount(ctx, request.Id); err != nil {
+		return nil, err
+	}
+	return DeleteServiceAccount204Response{}, nil
+}
+
+func (s *Server) ListApiTokens(ctx context.Context, request ListApiTokensRequestObject) (_ ListApiTokensResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	tokens, next, err := s.people.ListApiTokens(ctx, request.Id, page(request.Params.Limit, request.Params.Cursor))
+	if err != nil {
+		return nil, err
+	}
+	items := make([]ApiToken, len(tokens))
+	for i, token := range tokens {
+		items[i] = toApiToken(token)
+	}
+	return ListApiTokens200JSONResponse{Items: items, NextCursor: next}, nil
+}
+
+func (s *Server) CreateApiToken(ctx context.Context, request CreateApiTokenRequestObject) (_ CreateApiTokenResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	in := &murphy.ApiToken{ServiceAccountId: request.Id, Name: request.Body.Name}
+	if request.Body.ExpiresAt != nil {
+		in.ExpiresAt = timestamppb.New(*request.Body.ExpiresAt)
+	}
+	token, secret, err := s.people.CreateApiToken(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return CreateApiToken201JSONResponse{Token: secret, ApiToken: toApiToken(token)}, nil
+}
+
+func (s *Server) DeleteApiToken(ctx context.Context, request DeleteApiTokenRequestObject) (_ DeleteApiTokenResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	if err := s.people.DeleteApiToken(ctx, request.Id, request.TokenId); err != nil {
+		return nil, err
+	}
+	return DeleteApiToken204Response{}, nil
+}
+
+func toServiceAccount(account *murphy.ServiceAccount) ServiceAccount {
+	return ServiceAccount{Id: account.GetId(), Name: account.GetName(), CreatedAt: account.GetCreatedAt().AsTime(), UpdatedAt: account.GetUpdatedAt().AsTime()}
+}
+
+func toApiToken(token *murphy.ApiToken) ApiToken {
+	out := ApiToken{Id: token.GetId(), Name: token.GetName(), CreatedAt: token.GetCreatedAt().AsTime()}
+	if at := token.GetExpiresAt(); at != nil {
+		out.ExpiresAt = new(at.AsTime())
+	}
+	if at := token.GetLastUsedAt(); at != nil {
+		out.LastUsedAt = new(at.AsTime())
 	}
 	return out
 }

@@ -270,3 +270,58 @@ WHERE user_id IN (sqlc.slice(user_ids)) AND kind = sqlc.arg(kind);
 SELECT id, time_zone
 FROM users
 WHERE id IN (sqlc.slice(ids)) AND status = 'active';
+
+-- name: CreateServiceAccount :exec
+INSERT INTO service_accounts (id, name, created_at, updated_at)
+VALUES (sqlc.arg(id), sqlc.arg(name), sqlc.arg(created_at), sqlc.arg(updated_at));
+
+-- name: GetServiceAccount :one
+SELECT id, name, created_at, updated_at
+FROM service_accounts
+WHERE id = sqlc.arg(id);
+
+-- name: ListServiceAccounts :many
+SELECT id, name, created_at, updated_at
+FROM service_accounts
+WHERE id < sqlc.arg(before)
+ORDER BY id DESC
+LIMIT ?;
+
+-- name: UpdateServiceAccount :execrows
+UPDATE service_accounts
+SET name = sqlc.arg(name), updated_at = sqlc.arg(updated_at)
+WHERE id = sqlc.arg(id);
+
+-- name: DeleteServiceAccount :execrows
+DELETE FROM service_accounts
+WHERE id = sqlc.arg(id);
+
+-- name: ServiceAccountNames :many
+SELECT id, name
+FROM service_accounts
+WHERE id IN (sqlc.slice(ids));
+
+-- name: CreateApiToken :exec
+INSERT INTO api_tokens (id, service_account_id, name, token_hash, expires_at, created_at, updated_at)
+VALUES (sqlc.arg(id), sqlc.arg(service_account_id), sqlc.arg(name), sqlc.arg(token_hash), sqlc.narg(expires_at), sqlc.arg(created_at), sqlc.arg(updated_at));
+
+-- name: ListApiTokens :many
+SELECT id, service_account_id, name, token_hash, expires_at, last_used_at, created_at, updated_at
+FROM api_tokens
+WHERE service_account_id = sqlc.arg(service_account_id) AND id < sqlc.arg(before)
+ORDER BY id DESC
+LIMIT ?;
+
+-- name: DeleteApiToken :execrows
+DELETE FROM api_tokens
+WHERE service_account_id = sqlc.arg(service_account_id) AND id = sqlc.arg(id);
+
+-- name: GetActiveApiToken :one
+SELECT api_tokens.id, api_tokens.service_account_id, api_tokens.name, api_tokens.token_hash, api_tokens.expires_at, api_tokens.last_used_at, api_tokens.created_at, api_tokens.updated_at
+FROM api_tokens
+WHERE api_tokens.token_hash = sqlc.arg(token_hash) AND (api_tokens.expires_at IS NULL OR api_tokens.expires_at > sqlc.arg(now));
+
+-- name: MarkApiTokenUsed :exec
+UPDATE api_tokens
+SET last_used_at = sqlc.arg(last_used_at)
+WHERE id = sqlc.arg(id);

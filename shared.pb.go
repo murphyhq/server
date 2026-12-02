@@ -137,11 +137,115 @@ func (NotificationReason) EnumDescriptor() ([]byte, []int) {
 	return file_murphy_v1_shared_proto_rawDescGZIP(), []int{1}
 }
 
+type ActorType int32
+
+const (
+	ActorType_ACTOR_TYPE_UNSPECIFIED     ActorType = 0
+	ActorType_ACTOR_TYPE_USER            ActorType = 1
+	ActorType_ACTOR_TYPE_SERVICE_ACCOUNT ActorType = 2
+)
+
+// Enum value maps for ActorType.
+var (
+	ActorType_name = map[int32]string{
+		0: "ACTOR_TYPE_UNSPECIFIED",
+		1: "ACTOR_TYPE_USER",
+		2: "ACTOR_TYPE_SERVICE_ACCOUNT",
+	}
+	ActorType_value = map[string]int32{
+		"ACTOR_TYPE_UNSPECIFIED":     0,
+		"ACTOR_TYPE_USER":            1,
+		"ACTOR_TYPE_SERVICE_ACCOUNT": 2,
+	}
+)
+
+func (x ActorType) Enum() *ActorType {
+	p := new(ActorType)
+	*p = x
+	return p
+}
+
+func (x ActorType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ActorType) Descriptor() protoreflect.EnumDescriptor {
+	return file_murphy_v1_shared_proto_enumTypes[2].Descriptor()
+}
+
+func (ActorType) Type() protoreflect.EnumType {
+	return &file_murphy_v1_shared_proto_enumTypes[2]
+}
+
+func (x ActorType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ActorType.Descriptor instead.
+func (ActorType) EnumDescriptor() ([]byte, []int) {
+	return file_murphy_v1_shared_proto_rawDescGZIP(), []int{2}
+}
+
+type Actor struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Type          ActorType              `protobuf:"varint,1,opt,name=type,proto3,enum=murphy.v1.ActorType" json:"type,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Actor) Reset() {
+	*x = Actor{}
+	mi := &file_murphy_v1_shared_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Actor) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Actor) ProtoMessage() {}
+
+func (x *Actor) ProtoReflect() protoreflect.Message {
+	mi := &file_murphy_v1_shared_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Actor.ProtoReflect.Descriptor instead.
+func (*Actor) Descriptor() ([]byte, []int) {
+	return file_murphy_v1_shared_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *Actor) GetType() ActorType {
+	if x != nil {
+		return x.Type
+	}
+	return ActorType_ACTOR_TYPE_UNSPECIFIED
+}
+
+func (x *Actor) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
 var File_murphy_v1_shared_proto protoreflect.FileDescriptor
 
 const file_murphy_v1_shared_proto_rawDesc = "" +
 	"\n" +
-	"\x16murphy/v1/shared.proto\x12\tmurphy.v1*E\n" +
+	"\x16murphy/v1/shared.proto\x12\tmurphy.v1\"A\n" +
+	"\x05Actor\x12(\n" +
+	"\x04type\x18\x01 \x01(\x0e2\x14.murphy.v1.ActorTypeR\x04type\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id*E\n" +
 	"\aUrgency\x12\x17\n" +
 	"\x13URGENCY_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fURGENCY_HIGH\x10\x01\x12\x0f\n" +
@@ -155,7 +259,11 @@ const file_murphy_v1_shared_proto_rawDesc = "" +
 	"\"NOTIFICATION_REASON_SHIFT_STARTING\x10\x05\x12#\n" +
 	"\x1fNOTIFICATION_REASON_SHIFT_ENDED\x10\x06\x12(\n" +
 	"$NOTIFICATION_REASON_OVERRIDE_CREATED\x10\a\x12(\n" +
-	"$NOTIFICATION_REASON_OVERRIDE_DELETED\x10\bB#Z!github.com/murphyhq/server;murphyb\x06proto3"
+	"$NOTIFICATION_REASON_OVERRIDE_DELETED\x10\b*\\\n" +
+	"\tActorType\x12\x1a\n" +
+	"\x16ACTOR_TYPE_UNSPECIFIED\x10\x00\x12\x13\n" +
+	"\x0fACTOR_TYPE_USER\x10\x01\x12\x1e\n" +
+	"\x1aACTOR_TYPE_SERVICE_ACCOUNT\x10\x02B#Z!github.com/murphyhq/server;murphyb\x06proto3"
 
 var (
 	file_murphy_v1_shared_proto_rawDescOnce sync.Once
@@ -169,17 +277,21 @@ func file_murphy_v1_shared_proto_rawDescGZIP() []byte {
 	return file_murphy_v1_shared_proto_rawDescData
 }
 
-var file_murphy_v1_shared_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_murphy_v1_shared_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_murphy_v1_shared_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_murphy_v1_shared_proto_goTypes = []any{
 	(Urgency)(0),            // 0: murphy.v1.Urgency
 	(NotificationReason)(0), // 1: murphy.v1.NotificationReason
+	(ActorType)(0),          // 2: murphy.v1.ActorType
+	(*Actor)(nil),           // 3: murphy.v1.Actor
 }
 var file_murphy_v1_shared_proto_depIdxs = []int32{
-	0, // [0:0] is the sub-list for method output_type
-	0, // [0:0] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	2, // 0: murphy.v1.Actor.type:type_name -> murphy.v1.ActorType
+	1, // [1:1] is the sub-list for method output_type
+	1, // [1:1] is the sub-list for method input_type
+	1, // [1:1] is the sub-list for extension type_name
+	1, // [1:1] is the sub-list for extension extendee
+	0, // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_murphy_v1_shared_proto_init() }
@@ -192,14 +304,15 @@ func file_murphy_v1_shared_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_murphy_v1_shared_proto_rawDesc), len(file_murphy_v1_shared_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   0,
+			NumEnums:      3,
+			NumMessages:   1,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
 		GoTypes:           file_murphy_v1_shared_proto_goTypes,
 		DependencyIndexes: file_murphy_v1_shared_proto_depIdxs,
 		EnumInfos:         file_murphy_v1_shared_proto_enumTypes,
+		MessageInfos:      file_murphy_v1_shared_proto_msgTypes,
 	}.Build()
 	File_murphy_v1_shared_proto = out.File
 	file_murphy_v1_shared_proto_goTypes = nil

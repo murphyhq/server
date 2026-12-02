@@ -289,7 +289,7 @@ func TestAcknowledgingRetriesAfterAConcurrentChange(t *testing.T) {
 	repo.EXPECT().Record(mock.Anything, mock.Anything).Return(false, murphy.ErrConflict).Once()
 	repo.EXPECT().Record(mock.Anything, mock.Anything).Return(true, nil).Once()
 
-	acknowledged, err := f.service.Acknowledge(t.Context(), id, murphy.NewID())
+	acknowledged, err := f.service.Acknowledge(t.Context(), id, murphy.UserActor(murphy.NewID()))
 
 	require.NoError(t, err)
 	assert.Equal(t, murphy.IncidentStatus_INCIDENT_STATUS_ACKNOWLEDGED, acknowledged.GetStatus())
@@ -307,10 +307,10 @@ func TestAcknowledgingAnAcknowledgedIncidentRecordsWhoDidIt(t *testing.T) {
 		return true, nil
 	}).Once()
 
-	_, err := f.service.Acknowledge(t.Context(), id, bo)
+	_, err := f.service.Acknowledge(t.Context(), id, murphy.UserActor(bo))
 
 	require.NoError(t, err)
-	assert.Equal(t, bo, recorded.Decision.Timeline[0].GetActorUserId())
+	assert.Equal(t, murphy.UserActor(bo), recorded.Decision.Timeline[0].GetActor())
 }
 
 func TestAPolicyVersionIsReadOnceAndReused(t *testing.T) {

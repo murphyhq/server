@@ -92,13 +92,13 @@ func RecordPage(incident *murphy.Incident, page *murphy.Page, policy *murphy.Esc
 	return decision
 }
 
-func AcknowledgeIncident(incident *murphy.Incident, actorID string, now *timestamppb.Timestamp) *Decision {
+func AcknowledgeIncident(incident *murphy.Incident, actor *murphy.Actor, now *timestamppb.Timestamp) *Decision {
 	if !incident.Open() {
 		return nil
 	}
 	decision, previous := change(incident, now)
 	acknowledged := note(incident, murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ACKNOWLEDGED, "Acknowledged through the API", now)
-	acknowledged.ActorUserId = actorID
+	acknowledged.Actor = actor
 	decision.Timeline = []*murphy.TimelineEntry{acknowledged}
 	if previous.GetStatus() == murphy.IncidentStatus_INCIDENT_STATUS_ACKNOWLEDGED {
 		return decision
@@ -109,7 +109,7 @@ func AcknowledgeIncident(incident *murphy.Incident, actorID string, now *timesta
 	return decision
 }
 
-func ResolveIncident(incident *murphy.Incident, actorID string, now *timestamppb.Timestamp) *Decision {
+func ResolveIncident(incident *murphy.Incident, actor *murphy.Actor, now *timestamppb.Timestamp) *Decision {
 	if !incident.Open() {
 		return nil
 	}
@@ -118,7 +118,7 @@ func ResolveIncident(incident *murphy.Incident, actorID string, now *timestamppb
 	decision.Announce = []Announcement{{Verb: murphy.IncidentVerb_INCIDENT_VERB_RESOLVED, Previous: previous}}
 	decision.CancelTimers = true
 	resolved := note(incident, murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_RESOLVED, "Resolved through the API", now)
-	resolved.ActorUserId = actorID
+	resolved.Actor = actor
 	decision.Timeline = []*murphy.TimelineEntry{resolved}
 	return decision
 }
@@ -268,17 +268,18 @@ func (d *Decision) GetCancelTimers() bool {
 	return d != nil && d.CancelTimers
 }
 
-func Summary(entry *murphy.TimelineEntry, nameOf func(userID string) string) string {
-	person := func(userID string) string { return murphy.Or(nameOf(userID), "someone since deleted") }
+func Summary(entry *murphy.TimelineEntry, nameOf func(actor *murphy.Actor) string) string {
+	someone := func(actor *murphy.Actor) string { return murphy.Or(nameOf(actor), "someone since deleted") }
+	person := func(userID string) string { return someone(murphy.UserActor(userID)) }
 	switch {
 	case entry.GetNotification() != nil:
 		return notificationSummary(entry, person(entry.GetNotification().GetUserId()))
 	case entry.GetType() == murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ESCALATED && len(entry.GetEscalation().GetPaged()) > 0:
 		return escalationSummary(entry.GetEscalation(), person)
-	case entry.GetActorUserId() != "" && entry.GetType() == murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ACKNOWLEDGED:
-		return "Acknowledged by " + person(entry.GetActorUserId())
-	case entry.GetActorUserId() != "" && entry.GetType() == murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_RESOLVED:
-		return "Resolved by " + person(entry.GetActorUserId())
+	case entry.GetActor() != nil && entry.GetType() == murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ACKNOWLEDGED:
+		return "Acknowledged by " + someone(entry.GetActor())
+	case entry.GetActor() != nil && entry.GetType() == murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_RESOLVED:
+		return "Resolved by " + someone(entry.GetActor())
 	default:
 		return entry.GetSummary()
 	}

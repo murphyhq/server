@@ -28,6 +28,7 @@ const (
 	connectDuration      = 45 * time.Second
 	sessionPrefix        = "mss_"
 	appSignInPrefix      = "mas_"
+	apiTokenPrefix       = "mat_"
 	connectCodePrefix    = "mcc_"
 	passwordLinkPrefix   = "mpl_"
 	passwordLinkDuration = 24 * time.Hour
@@ -37,6 +38,7 @@ const (
 	appSignedInPath      = "://signed-in"
 	appConnectPath       = "://connect"
 	codeChallengeChars   = 43
+	lastUsedPrecision    = 5 * time.Minute
 )
 
 type Claims struct {
@@ -75,6 +77,8 @@ type AuthRepository interface {
 	GetPasswordHash(ctx context.Context, userID string) (string, error)
 	GetUser(ctx context.Context, id string) (*murphy.User, error)
 	CreateUser(ctx context.Context, user *murphy.User) error
+	GetActiveApiToken(ctx context.Context, tokenHash []byte, now time.Time) (*murphy.ApiToken, error)
+	MarkApiTokenUsed(ctx context.Context, id string, at time.Time) error
 }
 
 type Limiter interface {
@@ -308,22 +312,48 @@ func (a *Auth) CreateConnectCode(ctx context.Context, userID string) (_ *Connect
 	return &ConnectCode{Code: code, Link: link, ExpiresAt: now.Add(connectDuration)}, nil
 }
 
-func (a *Auth) Authenticate(ctx context.Context, token string) (_ *murphy.Session, _ murphy.UserRole, err error) {
+type Caller struct {
+	Actor   *murphy.Actor
+	Role    murphy.UserRole
+	Session *murphy.Session
+}
+
+func (a *Auth) Authenticate(ctx context.Context, token string) (_ *Caller, err error) {
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
+	if strings.HasPrefix(token, apiTokenPrefix) {
+		return a.authenticateToken(ctx, token)
+	}
 	session, role, err := a.repo.GetActiveSession(ctx, hash(token), time.Now().UTC())
 	if errors.Is(err, murphy.ErrNotFound) {
-		return nil, 0, murphy.ErrUnauthenticated
+		return nil, murphy.ErrUnauthenticated
 	}
 	if err != nil {
-		return nil, 0, fmt.Errorf("get session: %w", err)
+		return nil, fmt.Errorf("get session: %w", err)
 	}
 	ctx = span.Set(ctx, telemetry.WithField("user.id", session.GetUserId()))
 	if err := a.renew(ctx, session, time.Now().UTC()); err != nil {
-		return nil, 0, err
+		return nil, err
 	}
-	return session, role, nil
+	return &Caller{Actor: murphy.UserActor(session.GetUserId()), Role: role, Session: session}, nil
+}
+
+func (a *Auth) authenticateToken(ctx context.Context, token string) (*Caller, error) {
+	now := time.Now().UTC()
+	found, err := a.repo.GetActiveApiToken(ctx, hash(token), now)
+	if errors.Is(err, murphy.ErrNotFound) {
+		return nil, murphy.ErrUnauthenticated
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get API token: %w", err)
+	}
+	if last := found.GetLastUsedAt(); last == nil || now.Sub(last.AsTime()) >= lastUsedPrecision {
+		if err := a.repo.MarkApiTokenUsed(ctx, found.GetId(), now); err != nil {
+			return nil, fmt.Errorf("mark API token used: %w", err)
+		}
+	}
+	return &Caller{Actor: murphy.ServiceAccountActor(found.GetServiceAccountId()), Role: murphy.UserRole_USER_ROLE_ADMIN}, nil
 }
 
 func (a *Auth) renew(ctx context.Context, session *murphy.Session, now time.Time) error {

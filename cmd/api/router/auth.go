@@ -22,9 +22,12 @@ const (
 type sessionContext struct{}
 
 type currentSession struct {
-	token   string
-	session *murphy.Session
-	role    murphy.UserRole
+	token  string
+	caller *people.Caller
+}
+
+func (c *currentSession) userID() string {
+	return c.caller.Actor.GetId()
 }
 
 func RequireSession(auth *people.Auth) func(http.Handler) http.Handler {
@@ -43,14 +46,17 @@ func RequireSession(auth *people.Auth) func(http.Handler) http.Handler {
 				httpserver.WriteProblem(w, r, http.StatusUnsupportedMediaType, "requests signed in with the session cookie must send JSON")
 				return
 			}
-			session, role, err := auth.Authenticate(r.Context(), token)
+			caller, err := auth.Authenticate(r.Context(), token)
 			if err != nil {
 				httpserver.WriteError(w, r, err)
 				return
 			}
-			who := []telemetry.Field{telemetry.WithField("user.id", session.GetUserId()), telemetry.WithField("session.id", session.GetId())}
+			who := []telemetry.Field{telemetry.WithField("user.id", caller.Actor.GetId()), telemetry.WithField("session.id", caller.Session.GetId())}
+			if !caller.Actor.IsUser() {
+				who = []telemetry.Field{telemetry.WithField("service_account.id", caller.Actor.GetId())}
+			}
 			telemetry.Collect(r.Context(), who...)
-			ctx := context.WithValue(telemetry.With(r.Context(), who...), sessionContext{}, &currentSession{token: token, session: session, role: role})
+			ctx := context.WithValue(telemetry.With(r.Context(), who...), sessionContext{}, &currentSession{token: token, caller: caller})
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
@@ -157,7 +163,7 @@ func (s *Server) CreateConnectCode(ctx context.Context, _ CreateConnectCodeReque
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	connect, err := s.auth.CreateConnectCode(ctx, sessionFrom(ctx).session.GetUserId())
+	connect, err := s.auth.CreateConnectCode(ctx, sessionFrom(ctx).userID())
 	if err != nil {
 		return nil, err
 	}
@@ -168,7 +174,7 @@ func (s *Server) ListSessions(ctx context.Context, request ListSessionsRequestOb
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	current := sessionFrom(ctx).session
+	current := sessionFrom(ctx).caller.Session
 	sessions, next, err := s.auth.ListSessions(ctx, current.GetUserId(), page(request.Params.Limit, request.Params.Cursor))
 	if err != nil {
 		return nil, err
@@ -187,7 +193,7 @@ func (s *Server) EndSession(ctx context.Context, request EndSessionRequestObject
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	if err := s.auth.EndSession(ctx, sessionFrom(ctx).session.GetUserId(), request.Id); err != nil {
+	if err := s.auth.EndSession(ctx, sessionFrom(ctx).userID(), request.Id); err != nil {
 		return nil, err
 	}
 	return EndSession204Response{}, nil
@@ -197,7 +203,7 @@ func (s *Server) SignOutEverywhere(ctx context.Context, _ SignOutEverywhereReque
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	if err := s.auth.EndAllSessions(ctx, sessionFrom(ctx).session.GetUserId()); err != nil {
+	if err := s.auth.EndAllSessions(ctx, sessionFrom(ctx).userID()); err != nil {
 		return nil, err
 	}
 	cookie := s.cookie("", time.Unix(0, 0))
@@ -222,7 +228,7 @@ func (s *Server) GetSession(ctx context.Context, _ GetSessionRequestObject) (_ G
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	session, err := s.session(ctx, sessionFrom(ctx).session)
+	session, err := s.session(ctx, sessionFrom(ctx).caller.Session)
 	if err != nil {
 		return nil, err
 	}

@@ -42,6 +42,8 @@ type Engine[T Tx] interface {
 	DeleteExpiredSignIns(ctx context.Context, before time.Time) error
 	SetPassword(ctx context.Context, userID, hash string, at time.Time) error
 	GetPasswordHash(ctx context.Context, userID string) (string, error)
+	GetActiveApiToken(ctx context.Context, tokenHash []byte, now time.Time) (*murphy.ApiToken, error)
+	MarkApiTokenUsed(ctx context.Context, id string, at time.Time) error
 	Transaction(ctx context.Context, work func(tx T) error) error
 	Migrate(ctx context.Context) error
 	Ping(ctx context.Context) error

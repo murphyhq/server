@@ -1017,6 +1017,189 @@ paths:
           description: Done.
         "404":
           $ref: "#/components/responses/Problem"
+  /v1/service-accounts:
+    get:
+      operationId: listServiceAccounts
+      security:
+        - session: [install:manage]
+        - sessionCookie: [install:manage]
+      summary: List service accounts
+      description: Service accounts let scripts, CI and controllers use the API with an API token instead of a person's session. Every service account is an admin, and what it does is recorded as done by it.
+      tags: [people]
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Service accounts, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceAccountPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createServiceAccount
+      security:
+        - session: [install:manage]
+        - sessionCookie: [install:manage]
+      summary: Create a service account
+      tags: [people]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServiceAccountInput"
+      responses:
+        "201":
+          description: The created service account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceAccount"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+  /v1/service-accounts/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+    get:
+      operationId: getServiceAccount
+      security:
+        - session: [install:manage]
+        - sessionCookie: [install:manage]
+      summary: Get a service account
+      tags: [people]
+      responses:
+        "200":
+          description: The service account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceAccount"
+        "404":
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updateServiceAccount
+      security:
+        - session: [install:manage]
+        - sessionCookie: [install:manage]
+      summary: Update a service account
+      tags: [people]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServiceAccountInput"
+      responses:
+        "200":
+          description: The updated service account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceAccount"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteServiceAccount
+      security:
+        - session: [install:manage]
+        - sessionCookie: [install:manage]
+      summary: Delete a service account
+      description: Its API tokens stop working at once.
+      tags: [people]
+      responses:
+        "204":
+          description: The service account was deleted.
+        "404":
+          $ref: "#/components/responses/Problem"
+  /v1/service-accounts/{id}/tokens:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+    get:
+      operationId: listApiTokens
+      security:
+        - session: [install:manage]
+        - sessionCookie: [install:manage]
+      summary: List a service account's API tokens
+      tags: [people]
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: The service account's API tokens, newest first, without their secrets.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiTokenPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createApiToken
+      security:
+        - session: [install:manage]
+        - sessionCookie: [install:manage]
+      summary: Create an API token for a service account
+      description: "The token is in this response only; Murphy keeps just its hash. Send it as `Authorization: Bearer <token>`."
+      tags: [people]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApiTokenInput"
+      responses:
+        "201":
+          description: The created token, with its secret.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedApiToken"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+  /v1/service-accounts/{id}/tokens/{token_id}:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+      - name: token_id
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteApiToken
+      security:
+        - session: [install:manage]
+        - sessionCookie: [install:manage]
+      summary: Revoke an API token
+      description: The token stops working at once.
+      tags: [people]
+      responses:
+        "204":
+          description: The token was revoked.
+        "404":
+          $ref: "#/components/responses/Problem"
   /v1/teams:
     get:
       operationId: listTeams
@@ -1696,7 +1879,7 @@ components:
     session:
       type: http
       scheme: bearer
-      description: A session token from `POST /v1/auth/sessions`. Requests without a valid session get 401, and changes the person's roles don't allow get 403. Everyone signed in can read; admins set up the install, team managers manage their team's escalation policies, services, schedules and members, responders cover for each other with schedule overrides, responders and anyone paged respond to incidents, and everyone manages themselves.
+      description: A session token from `POST /v1/auth/sessions`, or a service account's API token. Requests without a valid session or token get 401, and changes the caller's roles don't allow get 403. Service accounts are admins, and can't use what belongs to a person, such as contact methods, notification rules and preferences, test pages and sessions. Everyone signed in can read; admins set up the install, team managers manage their team's escalation policies, services, schedules and members, responders cover for each other with schedule overrides, responders and anyone paged respond to incidents, and everyone manages themselves.
     sessionCookie:
       type: apiKey
       in: cookie
@@ -2007,8 +2190,8 @@ components:
         alert:
           $ref: "#/components/schemas/Reference"
         actor:
-          $ref: "#/components/schemas/Reference"
-          description: The person who did it; absent for what Murphy did on its own.
+          $ref: "#/components/schemas/Actor"
+          description: The person or service account who did it; absent for what Murphy did on its own.
         summary:
           type: string
           description: What happened, in a sentence that names the people involved as they're called now.
@@ -2450,6 +2633,99 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ContactMethod"
+    ServiceAccount:
+      type: object
+      required: [id, name, created_at, updated_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ServiceAccountInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: Unique on the install, as in terraform or ci.
+    ServiceAccountPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ServiceAccount"
+        next_cursor:
+          type: string
+    ApiToken:
+      type: object
+      required: [id, name, created_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          description: What the token is for, as in "github actions".
+        expires_at:
+          type: string
+          format: date-time
+          description: Absent when the token never expires.
+        last_used_at:
+          type: string
+          format: date-time
+          description: When the token was last used, to within five minutes; absent if it never was.
+        created_at:
+          type: string
+          format: date-time
+    ApiTokenInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+          description: When the token stops working; never, if absent.
+    CreatedApiToken:
+      type: object
+      required: [token, api_token]
+      properties:
+        token:
+          type: string
+          description: The secret, shown only now.
+        api_token:
+          $ref: "#/components/schemas/ApiToken"
+    ApiTokenPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApiToken"
+        next_cursor:
+          type: string
+    Actor:
+      type: object
+      required: [type, id]
+      description: Who did something, a person or a service account.
+      properties:
+        type:
+          type: string
+          enum: [user, service_account]
+        id:
+          type: string
+        name:
+          type: string
+          description: The current name; empty once deleted.
     Team:
       type: object
       required: [id, name, created_at, updated_at]

@@ -112,6 +112,18 @@ func (t *Team) Validate() error {
 	return requireName("name", t.GetName())
 }
 
+func (a *ServiceAccount) Validate() error {
+	return requireName("name", a.GetName())
+}
+
+func (t *ApiToken) Validate(now time.Time) error {
+	errs := []error{requireName("name", t.GetName())}
+	if t.GetExpiresAt() != nil && !t.GetExpiresAt().AsTime().After(now) {
+		errs = append(errs, invalid("expires_at", "must be in the future"))
+	}
+	return errors.Join(errs...)
+}
+
 func (m *TeamMembership) Validate() error {
 	errs := []error{requireID("team_id", m.GetTeamId()), requireID("user_id", m.GetUserId())}
 	if !m.GetRole().valid() {

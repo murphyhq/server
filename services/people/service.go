@@ -56,6 +56,15 @@ type Store interface {
 	ListNotificationPreferencesOfUsers(ctx context.Context, userIDs []string, kind murphy.NotificationKind) ([]*murphy.NotificationPreference, error)
 	SetNotificationPreference(ctx context.Context, preference *murphy.NotificationPreference, at time.Time) error
 	DeleteNotificationPreference(ctx context.Context, userID string, kind murphy.NotificationKind) error
+	CreateServiceAccount(ctx context.Context, account *murphy.ServiceAccount) error
+	GetServiceAccount(ctx context.Context, id string) (*murphy.ServiceAccount, error)
+	ListServiceAccounts(ctx context.Context, before string, limit int) ([]*murphy.ServiceAccount, error)
+	UpdateServiceAccount(ctx context.Context, account *murphy.ServiceAccount) error
+	DeleteServiceAccount(ctx context.Context, id string) error
+	ServiceAccountNames(ctx context.Context, ids []string) (map[string]string, error)
+	CreateApiToken(ctx context.Context, token *murphy.ApiToken) error
+	ListApiTokens(ctx context.Context, serviceAccountID, before string, limit int) ([]*murphy.ApiToken, error)
+	DeleteApiToken(ctx context.Context, serviceAccountID, id string) error
 }
 
 type Service struct {
@@ -817,6 +826,156 @@ func sendable(kind murphy.ContactMethodType) error {
 	switch kind {
 	case murphy.ContactMethodType_CONTACT_METHOD_TYPE_SMS, murphy.ContactMethodType_CONTACT_METHOD_TYPE_VOICE:
 		return &murphy.FieldError{Field: "type", Reason: "can't be " + kind.Text() + " yet: Murphy can only send by webhook, push and email for now"}
+	}
+	return nil
+}
+
+func (s *Service) CreateServiceAccount(ctx context.Context, in *murphy.ServiceAccount) (_ *murphy.ServiceAccount, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	now := murphy.Now()
+	account := &murphy.ServiceAccount{Id: murphy.NewID(), Name: in.GetName(), CreatedAt: now, UpdatedAt: now}
+	ctx = span.Set(ctx, telemetry.WithField("service_account.id", account.GetId()))
+	if err := account.Validate(); err != nil {
+		return nil, err
+	}
+	if err := s.repo.CreateServiceAccount(ctx, account); err != nil {
+		return nil, fmt.Errorf("create service account: %w", err)
+	}
+	return account, nil
+}
+
+func (s *Service) GetServiceAccount(ctx context.Context, id string) (_ *murphy.ServiceAccount, err error) {
+	ctx, span := tracer.Span(ctx)
+	ctx = span.Set(ctx, telemetry.WithField("service_account.id", id))
+	defer span.End(&err)
+
+	if err := murphy.LookupID("service account", id); err != nil {
+		return nil, err
+	}
+	account, err := s.repo.GetServiceAccount(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("get service account: %w", err)
+	}
+	return account, nil
+}
+
+func (s *Service) ListServiceAccounts(ctx context.Context, page pagination.Page) (_ []*murphy.ServiceAccount, _ string, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	window, err := pagination.Resolve(page)
+	if err != nil {
+		return nil, "", err
+	}
+	accounts, err := s.repo.ListServiceAccounts(ctx, window.Before, window.Rows())
+	if err != nil {
+		return nil, "", fmt.Errorf("list service accounts: %w", err)
+	}
+	items, next := pagination.Trim(accounts, window)
+	return items, next, nil
+}
+
+func (s *Service) UpdateServiceAccount(ctx context.Context, in *murphy.ServiceAccount) (_ *murphy.ServiceAccount, err error) {
+	ctx, span := tracer.Span(ctx)
+	ctx = span.Set(ctx, telemetry.WithField("service_account.id", in.GetId()))
+	defer span.End(&err)
+
+	current, err := s.GetServiceAccount(ctx, in.GetId())
+	if err != nil {
+		return nil, err
+	}
+	account := &murphy.ServiceAccount{Id: current.GetId(), Name: in.GetName(), CreatedAt: current.GetCreatedAt(), UpdatedAt: murphy.Now()}
+	if err := account.Validate(); err != nil {
+		return nil, err
+	}
+	if err := s.repo.UpdateServiceAccount(ctx, account); err != nil {
+		return nil, fmt.Errorf("update service account: %w", err)
+	}
+	return account, nil
+}
+
+func (s *Service) DeleteServiceAccount(ctx context.Context, id string) (err error) {
+	ctx, span := tracer.Span(ctx)
+	ctx = span.Set(ctx, telemetry.WithField("service_account.id", id))
+	defer span.End(&err)
+
+	if err := murphy.LookupID("service account", id); err != nil {
+		return err
+	}
+	if err := s.repo.DeleteServiceAccount(ctx, id); err != nil {
+		return fmt.Errorf("delete service account: %w", err)
+	}
+	return nil
+}
+
+func (s *Service) ServiceAccountNames(ctx context.Context, ids []string) (_ map[string]string, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	if len(ids) == 0 {
+		return map[string]string{}, nil
+	}
+	return s.repo.ServiceAccountNames(ctx, ids)
+}
+
+func (s *Service) CreateApiToken(ctx context.Context, in *murphy.ApiToken) (_ *murphy.ApiToken, plain string, err error) {
+	ctx, span := tracer.Span(ctx)
+	ctx = span.Set(ctx, telemetry.WithField("service_account.id", in.GetServiceAccountId()))
+	defer span.End(&err)
+
+	now := murphy.Now()
+	plain = apiTokenPrefix + secret()
+	token := &murphy.ApiToken{
+		Id: murphy.NewID(), ServiceAccountId: in.GetServiceAccountId(), Name: in.GetName(), TokenHash: hash(plain),
+		ExpiresAt: in.GetExpiresAt(), CreatedAt: now, UpdatedAt: now,
+	}
+	if err := token.Validate(now.AsTime()); err != nil {
+		return nil, "", err
+	}
+	if _, err := s.GetServiceAccount(ctx, token.GetServiceAccountId()); err != nil {
+		return nil, "", err
+	}
+	if err := s.repo.CreateApiToken(ctx, token); err != nil {
+		return nil, "", fmt.Errorf("create API token: %w", err)
+	}
+	return token, plain, nil
+}
+
+func (s *Service) ListApiTokens(ctx context.Context, serviceAccountID string, page pagination.Page) (_ []*murphy.ApiToken, _ string, err error) {
+	ctx, span := tracer.Span(ctx)
+	ctx = span.Set(ctx, telemetry.WithField("service_account.id", serviceAccountID))
+	defer span.End(&err)
+
+	window, err := pagination.Resolve(page)
+	if err != nil {
+		return nil, "", err
+	}
+	if _, err := s.GetServiceAccount(ctx, serviceAccountID); err != nil {
+		return nil, "", err
+	}
+	tokens, err := s.repo.ListApiTokens(ctx, serviceAccountID, window.Before, window.Rows())
+	if err != nil {
+		return nil, "", fmt.Errorf("list API tokens: %w", err)
+	}
+	items, next := pagination.Trim(tokens, window)
+	return items, next, nil
+}
+
+func (s *Service) DeleteApiToken(ctx context.Context, serviceAccountID, id string) (err error) {
+	ctx, span := tracer.Span(ctx)
+	ctx = span.Set(ctx, telemetry.WithField("service_account.id", serviceAccountID))
+	defer span.End(&err)
+
+	if err := murphy.LookupID("service account", serviceAccountID); err != nil {
+		return err
+	}
+	if err := murphy.LookupID("API token", id); err != nil {
+		return err
+	}
+	if err := s.repo.DeleteApiToken(ctx, serviceAccountID, id); err != nil {
+		return fmt.Errorf("delete API token: %w", err)
 	}
 	return nil
 }

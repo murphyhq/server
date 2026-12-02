@@ -324,11 +324,11 @@ func TestAnActiveSessionAuthenticates(t *testing.T) {
 	a := newAccounts(t)
 	session := a.activeSession(23*time.Hour, 30*24*time.Hour)
 
-	got, role, err := a.auth.Authenticate(t.Context(), "mss_token")
+	got, err := a.auth.Authenticate(t.Context(), "mss_token")
 
 	require.NoError(t, err)
-	assert.Equal(t, session.GetUserId(), got.GetUserId())
-	assert.Equal(t, murphy.UserRole_USER_ROLE_MEMBER, role)
+	assert.Equal(t, murphy.UserActor(session.GetUserId()), got.Actor)
+	assert.Equal(t, murphy.UserRole_USER_ROLE_MEMBER, got.Role)
 }
 
 func (a *accounts) activeSession(expiresIn, renewableFor time.Duration) *murphy.Session {
@@ -372,12 +372,12 @@ func TestASessionInUseIsRenewed(t *testing.T) {
 	renewed := a.renewals()
 	a.activeSession(time.Hour, 30*24*time.Hour)
 
-	got, _, err := a.auth.Authenticate(t.Context(), "mss_token")
+	got, err := a.auth.Authenticate(t.Context(), "mss_token")
 
 	require.NoError(t, err)
 	require.Len(t, *renewed, 1)
 	assert.WithinDuration(t, time.Now().Add(24*time.Hour), (*renewed)[0], time.Minute)
-	assert.Equal(t, (*renewed)[0], got.GetExpiresAt().AsTime(), "the caller sees the new expiry")
+	assert.Equal(t, (*renewed)[0], got.Session.GetExpiresAt().AsTime(), "the caller sees the new expiry")
 }
 
 func TestASessionIsRenewedOnlyOnceHalfItsIdleTimeoutHasPassed(t *testing.T) {
@@ -385,7 +385,7 @@ func TestASessionIsRenewedOnlyOnceHalfItsIdleTimeoutHasPassed(t *testing.T) {
 	renewed := a.renewals()
 	a.activeSession(13*time.Hour, 30*24*time.Hour)
 
-	_, _, err := a.auth.Authenticate(t.Context(), "mss_token")
+	_, err := a.auth.Authenticate(t.Context(), "mss_token")
 
 	require.NoError(t, err)
 	assert.Empty(t, *renewed)
@@ -396,7 +396,7 @@ func TestRenewingNeverPassesTheAbsoluteTimeout(t *testing.T) {
 	renewed := a.renewals()
 	session := a.activeSession(time.Hour, 20*time.Hour)
 
-	_, _, err := a.auth.Authenticate(t.Context(), "mss_token")
+	_, err := a.auth.Authenticate(t.Context(), "mss_token")
 
 	require.NoError(t, err)
 	assert.Equal(t, []time.Time{session.GetRenewableUntil().AsTime()}, *renewed)
@@ -405,7 +405,7 @@ func TestRenewingNeverPassesTheAbsoluteTimeout(t *testing.T) {
 func TestAnUnknownSessionIsRefused(t *testing.T) {
 	a := newAccounts(t)
 
-	_, _, err := a.auth.Authenticate(t.Context(), "mss_ended-or-never-issued")
+	_, err := a.auth.Authenticate(t.Context(), "mss_ended-or-never-issued")
 
 	require.ErrorIs(t, err, murphy.ErrUnauthenticated)
 }

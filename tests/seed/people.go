@@ -228,3 +228,37 @@ func signInAs(ctx context.Context, api *client.ClientWithResponses, apiURL, id, 
 	}
 	return murphytest.Authenticated(apiURL, session.JSON201.Token)
 }
+
+var seededServiceAccounts = []struct {
+	name, token string
+}{
+	{"terraform", "infrastructure repository"},
+	{"github-actions", "deploy workflow"},
+}
+
+func seedServiceAccounts(ctx context.Context, api *client.ClientWithResponses) error {
+	accounts, err := byName(func(cursor *string) ([]client.ServiceAccount, string, error) {
+		page, err := api.ListServiceAccountsWithResponse(ctx, &client.ListServiceAccountsParams{Cursor: cursor})
+		if err := expect(page, err, http.StatusOK, "list service accounts"); err != nil {
+			return nil, "", err
+		}
+		return page.JSON200.Items, page.JSON200.NextCursor, nil
+	}, func(account client.ServiceAccount) (string, string) { return account.Name, account.Id })
+	if err != nil {
+		return err
+	}
+	for _, account := range seededServiceAccounts {
+		if _, ok := accounts[account.name]; ok {
+			continue
+		}
+		created, err := api.CreateServiceAccountWithResponse(ctx, nil, client.ServiceAccountInput{Name: account.name})
+		if err := expect(created, err, http.StatusCreated, "create service account "+account.name); err != nil {
+			return err
+		}
+		token, err := api.CreateApiTokenWithResponse(ctx, created.JSON201.Id, nil, client.ApiTokenInput{Name: account.token})
+		if err := expect(token, err, http.StatusCreated, "create a token for "+account.name); err != nil {
+			return err
+		}
+	}
+	return nil
+}

@@ -105,6 +105,34 @@ func (q *Queries) AdminExists(ctx context.Context) (bool, error) {
 	return exists, err
 }
 
+const createApiToken = `-- name: CreateApiToken :exec
+INSERT INTO api_tokens (id, service_account_id, name, token_hash, expires_at, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+`
+
+type CreateApiTokenParams struct {
+	ID               string
+	ServiceAccountID string
+	Name             string
+	TokenHash        []byte
+	ExpiresAt        *time.Time
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+func (q *Queries) CreateApiToken(ctx context.Context, arg CreateApiTokenParams) error {
+	_, err := q.db.ExecContext(ctx, createApiToken,
+		arg.ID,
+		arg.ServiceAccountID,
+		arg.Name,
+		arg.TokenHash,
+		arg.ExpiresAt,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	return err
+}
+
 const createContactMethod = `-- name: CreateContactMethod :exec
 INSERT INTO contact_methods (id, user_id, type, address, push_platform, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -183,6 +211,28 @@ func (q *Queries) CreateOneTimeCode(ctx context.Context, arg CreateOneTimeCodePa
 		arg.Purpose,
 		arg.CodeChallenge,
 		arg.ExpiresAt,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	return err
+}
+
+const createServiceAccount = `-- name: CreateServiceAccount :exec
+INSERT INTO service_accounts (id, name, created_at, updated_at)
+VALUES (?, ?, ?, ?)
+`
+
+type CreateServiceAccountParams struct {
+	ID        string
+	Name      string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+func (q *Queries) CreateServiceAccount(ctx context.Context, arg CreateServiceAccountParams) error {
+	_, err := q.db.ExecContext(ctx, createServiceAccount,
+		arg.ID,
+		arg.Name,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
@@ -303,6 +353,24 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) error {
 	return err
 }
 
+const deleteApiToken = `-- name: DeleteApiToken :execrows
+DELETE FROM api_tokens
+WHERE service_account_id = ? AND id = ?
+`
+
+type DeleteApiTokenParams struct {
+	ServiceAccountID string
+	ID               string
+}
+
+func (q *Queries) DeleteApiToken(ctx context.Context, arg DeleteApiTokenParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteApiToken, arg.ServiceAccountID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteContactMethod = `-- name: DeleteContactMethod :execrows
 DELETE FROM contact_methods
 WHERE id = ? AND user_id = ?
@@ -382,6 +450,19 @@ func (q *Queries) DeleteNotificationRules(ctx context.Context, arg DeleteNotific
 	return err
 }
 
+const deleteServiceAccount = `-- name: DeleteServiceAccount :execrows
+DELETE FROM service_accounts
+WHERE id = ?
+`
+
+func (q *Queries) DeleteServiceAccount(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteServiceAccount, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteTeam = `-- name: DeleteTeam :execrows
 DELETE FROM teams
 WHERE id = ?
@@ -451,6 +532,33 @@ func (q *Queries) DiscardOneTimeCodesOfUser(ctx context.Context, arg DiscardOneT
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const getActiveApiToken = `-- name: GetActiveApiToken :one
+SELECT api_tokens.id, api_tokens.service_account_id, api_tokens.name, api_tokens.token_hash, api_tokens.expires_at, api_tokens.last_used_at, api_tokens.created_at, api_tokens.updated_at
+FROM api_tokens
+WHERE api_tokens.token_hash = ? AND (api_tokens.expires_at IS NULL OR api_tokens.expires_at > ?)
+`
+
+type GetActiveApiTokenParams struct {
+	TokenHash []byte
+	Now       *time.Time
+}
+
+func (q *Queries) GetActiveApiToken(ctx context.Context, arg GetActiveApiTokenParams) (ApiToken, error) {
+	row := q.db.QueryRowContext(ctx, getActiveApiToken, arg.TokenHash, arg.Now)
+	var i ApiToken
+	err := row.Scan(
+		&i.ID,
+		&i.ServiceAccountID,
+		&i.Name,
+		&i.TokenHash,
+		&i.ExpiresAt,
+		&i.LastUsedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const getActiveSession = `-- name: GetActiveSession :one
@@ -610,6 +718,24 @@ func (q *Queries) GetPasswordHash(ctx context.Context, userID string) (string, e
 	return hash, err
 }
 
+const getServiceAccount = `-- name: GetServiceAccount :one
+SELECT id, name, created_at, updated_at
+FROM service_accounts
+WHERE id = ?
+`
+
+func (q *Queries) GetServiceAccount(ctx context.Context, id string) (ServiceAccount, error) {
+	row := q.db.QueryRowContext(ctx, getServiceAccount, id)
+	var i ServiceAccount
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getSignIn = `-- name: GetSignIn :one
 SELECT id, state_hash, nonce, verifier, return_to, code_challenge, expires_at, used_at, created_at, updated_at
 FROM sign_ins
@@ -733,6 +859,52 @@ func (q *Queries) ListActiveSessions(ctx context.Context, arg ListActiveSessions
 			&i.ExpiresAt,
 			&i.RenewableUntil,
 			&i.RevokedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listApiTokens = `-- name: ListApiTokens :many
+SELECT id, service_account_id, name, token_hash, expires_at, last_used_at, created_at, updated_at
+FROM api_tokens
+WHERE service_account_id = ? AND id < ?
+ORDER BY id DESC
+LIMIT ?
+`
+
+type ListApiTokensParams struct {
+	ServiceAccountID string
+	Before           string
+	Limit            int32
+}
+
+func (q *Queries) ListApiTokens(ctx context.Context, arg ListApiTokensParams) ([]ApiToken, error) {
+	rows, err := q.db.QueryContext(ctx, listApiTokens, arg.ServiceAccountID, arg.Before, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ApiToken
+	for rows.Next() {
+		var i ApiToken
+		if err := rows.Scan(
+			&i.ID,
+			&i.ServiceAccountID,
+			&i.Name,
+			&i.TokenHash,
+			&i.ExpiresAt,
+			&i.LastUsedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -1098,6 +1270,47 @@ func (q *Queries) ListNotificationRulesOfUsers(ctx context.Context, arg ListNoti
 	return items, nil
 }
 
+const listServiceAccounts = `-- name: ListServiceAccounts :many
+SELECT id, name, created_at, updated_at
+FROM service_accounts
+WHERE id < ?
+ORDER BY id DESC
+LIMIT ?
+`
+
+type ListServiceAccountsParams struct {
+	Before string
+	Limit  int32
+}
+
+func (q *Queries) ListServiceAccounts(ctx context.Context, arg ListServiceAccountsParams) ([]ServiceAccount, error) {
+	rows, err := q.db.QueryContext(ctx, listServiceAccounts, arg.Before, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ServiceAccount
+	for rows.Next() {
+		var i ServiceAccount
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTeams = `-- name: ListTeams :many
 SELECT id, name, created_at, updated_at
 FROM teams
@@ -1184,6 +1397,22 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]User, e
 	return items, nil
 }
 
+const markApiTokenUsed = `-- name: MarkApiTokenUsed :exec
+UPDATE api_tokens
+SET last_used_at = ?
+WHERE id = ?
+`
+
+type MarkApiTokenUsedParams struct {
+	LastUsedAt *time.Time
+	ID         string
+}
+
+func (q *Queries) MarkApiTokenUsed(ctx context.Context, arg MarkApiTokenUsedParams) error {
+	_, err := q.db.ExecContext(ctx, markApiTokenUsed, arg.LastUsedAt, arg.ID)
+	return err
+}
+
 const renewSession = `-- name: RenewSession :exec
 UPDATE sessions
 SET expires_at = ?, updated_at = ?
@@ -1265,6 +1494,50 @@ func (q *Queries) RevokeSessionsOfUser(ctx context.Context, arg RevokeSessionsOf
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const serviceAccountNames = `-- name: ServiceAccountNames :many
+SELECT id, name
+FROM service_accounts
+WHERE id IN (/*SLICE:ids*/?)
+`
+
+type ServiceAccountNamesRow struct {
+	ID   string
+	Name string
+}
+
+func (q *Queries) ServiceAccountNames(ctx context.Context, ids []string) ([]ServiceAccountNamesRow, error) {
+	query := serviceAccountNames
+	var queryParams []interface{}
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ServiceAccountNamesRow
+	for rows.Next() {
+		var i ServiceAccountNamesRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setMembership = `-- name: SetMembership :exec
@@ -1439,6 +1712,26 @@ func (q *Queries) UpdateContactMethod(ctx context.Context, arg UpdateContactMeth
 		arg.ID,
 		arg.UserID,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const updateServiceAccount = `-- name: UpdateServiceAccount :execrows
+UPDATE service_accounts
+SET name = ?, updated_at = ?
+WHERE id = ?
+`
+
+type UpdateServiceAccountParams struct {
+	Name      string
+	UpdatedAt time.Time
+	ID        string
+}
+
+func (q *Queries) UpdateServiceAccount(ctx context.Context, arg UpdateServiceAccountParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateServiceAccount, arg.Name, arg.UpdatedAt, arg.ID)
 	if err != nil {
 		return 0, err
 	}

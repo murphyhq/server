@@ -84,7 +84,7 @@ The public entry point for webhooks. Monitoring tools send it alerts, and notifi
 
 The management API, described by an OpenAPI spec and used by people and automation. It reads and writes the database directly, and changes that belong together happen in one transaction, together with the messages they cause.
 
-People sign in through the install's identity provider over OpenID Connect, or with a password where the install allows passwords, and `api` keeps their sessions in the database, so a session can be ended at once. Every request needs a session, except the health checks and the public signing keys.
+People sign in through the install's identity provider over OpenID Connect, or with a password where the install allows passwords, and `api` keeps their sessions in the database, so a session can be ended at once. Scripts and controllers use a service account's API token instead, which `api` keeps only as a hash and which can be revoked at once too. Every request needs a session or a token, except the health checks and the public signing keys.
 
 ### Engine
 

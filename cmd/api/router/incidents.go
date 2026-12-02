@@ -102,9 +102,8 @@ func (s *Server) GetIncident(ctx context.Context, request GetIncidentRequestObje
 			Summary: entry.GetSummary(),
 			At:      entry.GetAt().AsTime(),
 		}
-		if id := entry.GetActorUserId(); id != "" {
-			actor := n.user(id)
-			entries[i].Actor = &actor
+		if actor := entry.GetActor(); actor != nil {
+			entries[i].Actor = new(n.actor(actor))
 		}
 		if id := entry.GetAlertId(); id != "" {
 			alert := ref(id)
@@ -137,7 +136,7 @@ func (s *Server) GetIncident(ctx context.Context, request GetIncidentRequestObje
 	if err := s.name(ctx, n); err != nil {
 		return nil, err
 	}
-	nameOf := func(userID string) string { return *n.user(userID).Name }
+	nameOf := func(actor *murphy.Actor) string { return *n.actor(actor).Name }
 	for i, entry := range timeline {
 		entries[i].Summary = incidents.Summary(entry, nameOf)
 	}
@@ -165,7 +164,7 @@ func (s *Server) viewerOf(ctx context.Context, incident *murphy.Incident, timeli
 	if !incident.Open() {
 		return IncidentViewer{}, nil
 	}
-	can := current.role == murphy.UserRole_USER_ROLE_ADMIN || pagedIn(timeline, current.session.GetUserId())
+	can := current.caller.Role == murphy.UserRole_USER_ROLE_ADMIN || pagedIn(timeline, current.userID())
 	if !can && incident.GetEscalationPolicyId() != "" {
 		policy, err := s.escalation.GetPolicyRecord(ctx, incident.GetEscalationPolicyId())
 		if err != nil && !errors.Is(err, murphy.ErrNotFound) {
@@ -173,8 +172,8 @@ func (s *Server) viewerOf(ctx context.Context, incident *murphy.Incident, timeli
 		}
 		if err == nil {
 			n.knowPolicy(policy.GetId(), policy.GetName())
-			c := caller{id: current.session.GetUserId(), roles: func() (map[string]murphy.TeamRole, error) {
-				return s.people.TeamRolesOf(ctx, current.session.GetUserId())
+			c := caller{id: current.userID(), roles: func() (map[string]murphy.TeamRole, error) {
+				return s.people.TeamRolesOf(ctx, current.userID())
 			}}
 			refused := mayRespond(c, []string{policy.GetTeamId()})
 			var forbidden *murphy.ForbiddenError
@@ -229,7 +228,7 @@ func (s *Server) AcknowledgeIncident(ctx context.Context, request AcknowledgeInc
 	defer span.End(&err)
 
 	telemetry.Collect(ctx, telemetry.WithField("incident.id", request.Id))
-	incident, err := s.incidents.Acknowledge(ctx, request.Id, sessionFrom(ctx).session.GetUserId())
+	incident, err := s.incidents.Acknowledge(ctx, request.Id, sessionFrom(ctx).caller.Actor)
 	if err != nil {
 		return nil, err
 	}
@@ -241,7 +240,7 @@ func (s *Server) ResolveIncident(ctx context.Context, request ResolveIncidentReq
 	defer span.End(&err)
 
 	telemetry.Collect(ctx, telemetry.WithField("incident.id", request.Id))
-	incident, err := s.incidents.Resolve(ctx, request.Id, sessionFrom(ctx).session.GetUserId())
+	incident, err := s.incidents.Resolve(ctx, request.Id, sessionFrom(ctx).caller.Actor)
 	if err != nil {
 		return nil, err
 	}
