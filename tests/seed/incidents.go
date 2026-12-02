@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 	"time"
+
+	"github.com/murphyhq/server/client"
 )
 
 type seededAlert struct {
@@ -26,7 +28,12 @@ var seededAlerts = []seededAlert{
 	{"cdn", "image-origin", "Image origin returning 503", true},
 }
 
-func seedIncidents(ctx context.Context, ingest string, keys map[string]string) error {
+var seededNotes = []string{
+	"Rolled back the 14:02 deploy of the payments client; error rate is dropping.",
+	"Root cause: the new client retried declined cards. A fix is in review.",
+}
+
+func seedIncidents(ctx context.Context, api *client.ClientWithResponses, ingest string, keys map[string]string) error {
 	var fired []seededAlert
 	for _, alert := range seededAlerts {
 		key, ok := keys[alert.service]
@@ -40,6 +47,9 @@ func seedIncidents(ctx context.Context, ingest string, keys map[string]string) e
 	}
 	if len(fired) == 0 {
 		return nil
+	}
+	if err := seedOpenedByHand(ctx, api); err != nil {
+		return err
 	}
 	time.Sleep(3 * time.Second)
 	for _, alert := range fired {
@@ -71,6 +81,24 @@ func sendAlert(ctx context.Context, ingest, key string, alert seededAlert, statu
 	_ = response.Body.Close()
 	if response.StatusCode != http.StatusAccepted {
 		return fmt.Errorf("send alert %s: %s", alert.dedupKey, response.Status)
+	}
+	return nil
+}
+
+func seedOpenedByHand(ctx context.Context, api *client.ClientWithResponses) error {
+	services, err := serviceIDs(ctx, api)
+	if err != nil {
+		return err
+	}
+	opened, err := api.OpenIncidentWithResponse(ctx, nil, client.IncidentInput{Service: client.Reference{Id: services["checkout-api"]}, Title: "Card payments declined more often than usual"})
+	if err := expect(opened, err, http.StatusCreated, "open an incident by hand"); err != nil {
+		return err
+	}
+	for _, text := range seededNotes {
+		note, err := api.AddIncidentNoteWithResponse(ctx, opened.JSON201.Id, nil, client.NoteInput{Text: text})
+		if err := expect(note, err, http.StatusCreated, "add a note"); err != nil {
+			return err
+		}
 	}
 	return nil
 }

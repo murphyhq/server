@@ -296,3 +296,40 @@ func TestATeamWithoutPoliciesOwnsNoIncidents(t *testing.T) {
 
 	assert.Empty(t, got)
 }
+
+func TestAResponderOpensAnIncidentByHandAndTheOnCallPersonIsPaged(t *testing.T) {
+	m := murphytest.New(t)
+	team := m.Team()
+	bo := m.Member(murphytest.Bo)
+	team.Add(bo, client.Responder)
+	ana := m.User(murphytest.WithWebhook())
+	service := m.Service(murphytest.OwnedBy(team), murphytest.Pages(m.Schedule(team, ana).Target()))
+
+	incident := bo.Open(service, "Checkout is slow")
+
+	opened := incident.WaitFor(
+		murphytest.Paged(ana),
+		murphytest.ActedBy(client.TimelineEntryTypeTriggered, bo),
+		murphytest.Summaries(client.TimelineEntryTypeTriggered, "Opened by "+bo.Name),
+	)
+	assert.Equal(t, "Checkout is slow", opened.Title)
+	ana.Webhook().WaitForWebhooks(1)
+}
+
+func TestNotesStayOnTheTimelineAfterTheIncidentIsResolved(t *testing.T) {
+	m := murphytest.New(t)
+	team := m.Team()
+	bo := m.Member(murphytest.Bo)
+	team.Add(bo, client.Responder)
+	incident := m.Service(murphytest.OwnedBy(team), murphytest.Pages(m.User().Target())).Fire("disk-full")
+	bo.AddNote(incident, "Rolled back the deploy")
+	incident.Resolve()
+
+	note := bo.AddNote(incident, "Root cause: a missing index")
+
+	assert.Equal(t, bo.Name+" added a note", note.Summary)
+	incident.WaitFor(
+		murphytest.Notes("Rolled back the deploy", "Root cause: a missing index"),
+		murphytest.ActedBy(client.TimelineEntryTypeNote, bo, bo),
+	)
+}

@@ -31,6 +31,7 @@ type Repository interface {
 }
 
 type Catalog interface {
+	GetService(ctx context.Context, id string) (*murphy.Service, error)
 	GetIntegrationAndService(ctx context.Context, integrationID string) (*murphy.Integration, *murphy.Service, error)
 }
 
@@ -182,6 +183,54 @@ func (s *Service) notificationOutcome(ctx context.Context, messageID string, not
 		return nil
 	}
 	return s.record(ctx, &Change{MessageID: messageID, IncidentID: notification.GetIncident().GetId(), Decision: decision})
+}
+
+func (s *Service) Open(ctx context.Context, in *murphy.Incident, actor *murphy.Actor) (_ *murphy.Incident, err error) {
+	ctx, span := tracer.Span(ctx)
+	ctx = span.Set(ctx, telemetry.WithField("service.id", in.GetServiceId()))
+	defer span.End(&err)
+
+	service, err := s.catalog.GetService(ctx, in.GetServiceId())
+	if err != nil {
+		return nil, err
+	}
+	if service.GetStatus() != murphy.ServiceStatus_SERVICE_STATUS_ACTIVE {
+		return nil, &murphy.FieldError{Field: "service", Reason: "the service is disabled"}
+	}
+	policy, err := s.currentPolicy(ctx, service.GetEscalationPolicyId())
+	if err != nil {
+		return nil, err
+	}
+	decision := OpenIncidentByHand(in, service, policy, actor, murphy.Now())
+	if err := decision.Incident.Validate(); err != nil {
+		return nil, err
+	}
+	ctx = span.Set(ctx, telemetry.WithField("incident.id", decision.Incident.GetId()))
+	if err := s.record(ctx, &Change{IncidentID: decision.Incident.GetId(), Decision: decision}); err != nil {
+		return nil, err
+	}
+	return decision.Incident, nil
+}
+
+func (s *Service) AddNote(ctx context.Context, id, text string, actor *murphy.Actor) (_ *murphy.TimelineEntry, err error) {
+	ctx, span := tracer.Span(ctx)
+	ctx = span.Set(ctx, telemetry.WithField("incident.id", id))
+	defer span.End(&err)
+
+	if err := murphy.LookupID("incident", id); err != nil {
+		return nil, err
+	}
+	if err := murphy.ValidateNote(text); err != nil {
+		return nil, err
+	}
+	if _, err := s.repo.GetIncident(ctx, id); err != nil {
+		return nil, fmt.Errorf("get incident: %w", err)
+	}
+	decision := AddNote(id, text, actor, murphy.Now())
+	if err := s.record(ctx, &Change{IncidentID: id, Decision: decision}); err != nil {
+		return nil, err
+	}
+	return decision.Timeline[0], nil
 }
 
 func (s *Service) Acknowledge(ctx context.Context, id string, actor *murphy.Actor) (_ *murphy.Incident, err error) {

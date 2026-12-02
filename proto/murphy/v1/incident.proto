@@ -61,6 +61,7 @@ message TimelineEntry {
   TimelineEscalation escalation = 7;
   TimelineNotification notification = 8;
   Actor actor = 10;
+  string note = 11;
 }
 
 message TimelineEscalation {
@@ -95,6 +96,7 @@ enum TimelineEntryType {
   TIMELINE_ENTRY_TYPE_ESCALATION_EXHAUSTED = 7;
   TIMELINE_ENTRY_TYPE_NOTIFIED = 8;
   TIMELINE_ENTRY_TYPE_NOTIFICATION_FAILED = 9;
+  TIMELINE_ENTRY_TYPE_NOTE = 10;
 }
 
 message Timer {

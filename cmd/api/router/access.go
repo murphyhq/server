@@ -41,25 +41,26 @@ type IncidentResponders interface {
 }
 
 type rule struct {
-	adminOnly bool
-	person    bool
-	check     func(a *access, ctx context.Context, c caller, id string) error
-	owner     func(a *access, ctx context.Context, id string) ([]string, error)
-	covers    bool
+	adminOnly  bool
+	person     bool
+	check      func(a *access, ctx context.Context, c caller, id string) error
+	owner      func(a *access, ctx context.Context, id string) ([]string, error)
+	responders bool
 }
 
 var rules = map[string]rule{
 	"self":                {person: true},
 	"install:manage":      {adminOnly: true},
 	"users:self":          {check: (*access).isSelf},
+	"incidents:open":      {owner: (*access).teamOfService, responders: true},
 	"incidents:respond":   {check: (*access).respondsTo},
 	"teams:manage":        {owner: (*access).theTeam},
 	"policies:manage":     {owner: (*access).teamOfPolicy},
 	"services:manage":     {owner: (*access).teamOfService},
 	"integrations:manage": {owner: (*access).teamOfIntegration},
 	"schedules:manage":    {owner: (*access).teamsOfSchedule},
-	"overrides:create":    {owner: (*access).teamsOfSchedule, covers: true},
-	"overrides:manage":    {owner: (*access).teamsOfOverride, covers: true},
+	"overrides:create":    {owner: (*access).teamsOfSchedule, responders: true},
+	"overrides:manage":    {owner: (*access).teamsOfOverride, responders: true},
 }
 
 type grant struct {
@@ -143,7 +144,7 @@ func (a *access) allows(ctx context.Context, c caller, scope string, ids []strin
 		}
 		teams = append(teams, owners...)
 	}
-	if rule.covers {
+	if rule.responders {
 		return hasRoleIn(c, teams, "only the team's managers and responders can do this",
 			murphy.TeamRole_TEAM_ROLE_MANAGER, murphy.TeamRole_TEAM_ROLE_RESPONDER)
 	}

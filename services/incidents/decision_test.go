@@ -83,6 +83,46 @@ func TestAnIncidentWhosePolicyIsGoneOpensWithoutPaging(t *testing.T) {
 	assert.Equal(t, []murphy.TimelineEntryType{murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_TRIGGERED, murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ESCALATION_EXHAUSTED}, entries(decision))
 }
 
+func TestAnIncidentOpenedByHandPagesLikeOneOpenedByAnAlert(t *testing.T) {
+	policy := twoLevels()
+	service := &murphy.Service{Id: murphy.NewID(), Urgency: murphy.Urgency_URGENCY_LOW, EscalationPolicyId: policy.GetId()}
+
+	decision := incidents.OpenIncidentByHand(&murphy.Incident{Title: "Checkout is slow"}, service, policy, murphy.UserActor(ana), murphy.Now())
+
+	opened := decision.Incident
+	assert.True(t, decision.Created)
+	assert.Equal(t, service.GetId(), opened.GetServiceId())
+	assert.Equal(t, "Checkout is slow", opened.GetTitle())
+	assert.Equal(t, murphy.Urgency_URGENCY_LOW, opened.GetUrgency(), "the service's urgency")
+	assert.Equal(t, opened.GetId(), opened.GetDedupKey(), "no alert can join it")
+	assert.Equal(t, []murphy.IncidentVerb{murphy.IncidentVerb_INCIDENT_VERB_CREATED, murphy.IncidentVerb_INCIDENT_VERB_ESCALATED}, verbs(decision))
+	assert.Equal(t, []murphy.TimelineEntryType{murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_TRIGGERED}, entries(decision))
+	assert.Equal(t, murphy.UserActor(ana), decision.Timeline[0].GetActor())
+	assert.Equal(t, []int32{2, 1}, []int32{decision.NextTimer.GetEscalationLevel(), decision.NextTimer.GetEscalationRound()})
+}
+
+func TestAnIncidentOpenedByHandCanBeMoreUrgentThanItsService(t *testing.T) {
+	service := &murphy.Service{Id: murphy.NewID(), Urgency: murphy.Urgency_URGENCY_LOW}
+
+	decision := incidents.OpenIncidentByHand(&murphy.Incident{Title: "Checkout is down", Urgency: murphy.Urgency_URGENCY_HIGH}, service, twoLevels(), murphy.UserActor(ana), murphy.Now())
+
+	assert.Equal(t, murphy.Urgency_URGENCY_HIGH, decision.Incident.GetUrgency())
+}
+
+func TestANoteOnlyAddsToTheTimeline(t *testing.T) {
+	incident := murphy.NewID()
+
+	decision := incidents.AddNote(incident, "Rolled back the deploy", murphy.UserActor(ana), murphy.Now())
+
+	assert.Nil(t, decision.Incident, "the incident doesn't change")
+	assert.Empty(t, decision.Announce, "nobody is told")
+	require.Len(t, decision.Timeline, 1)
+	assert.Equal(t, incident, decision.Timeline[0].GetIncidentId())
+	assert.Equal(t, murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_NOTE, decision.Timeline[0].GetType())
+	assert.Equal(t, "Rolled back the deploy", decision.Timeline[0].GetNote())
+	assert.Equal(t, murphy.UserActor(ana), decision.Timeline[0].GetActor())
+}
+
 func TestAnAlertJoinsAnIncidentWhileAnythingStillFires(t *testing.T) {
 	incident := incidentAt(1, 1)
 
@@ -313,6 +353,16 @@ func TestWhoActedAndSomeoneDeletedAreNamed(t *testing.T) {
 	assert.Equal(t, "Acknowledged by Bo", incidents.Summary(acknowledged, named))
 	assert.Equal(t, "Resolved by someone since deleted", incidents.Summary(resolved, named))
 	assert.Equal(t, "Acknowledged by deploys", incidents.Summary(byScript, named), "a service account is named like a person")
+}
+
+func TestWhoOpenedAnIncidentOrAddedANoteIsNamed(t *testing.T) {
+	opened := &murphy.TimelineEntry{Type: murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_TRIGGERED, Actor: murphy.UserActor("bo")}
+	noted := &murphy.TimelineEntry{Type: murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_NOTE, Actor: murphy.UserActor("ana"), Note: "Rolled back"}
+	byAlert := &murphy.TimelineEntry{Type: murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_TRIGGERED, Summary: "Disk almost full"}
+
+	assert.Equal(t, "Opened by Bo", incidents.Summary(opened, named))
+	assert.Equal(t, "Ana added a note", incidents.Summary(noted, named))
+	assert.Equal(t, "Disk almost full", incidents.Summary(byAlert, named), "an alert's incident keeps the alert's summary")
 }
 
 func TestEntriesWithoutPeopleKeepTheirStoredSummary(t *testing.T) {

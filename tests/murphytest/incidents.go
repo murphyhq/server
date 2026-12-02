@@ -384,3 +384,29 @@ func Summaries(kind client.TimelineEntryType, want ...string) Expectation {
 		assert.Equal(c, want, got, "what the timeline says")
 	}
 }
+
+func (m *Member) Open(service *Service, title string) *Incident {
+	m.m.t.Helper()
+	got, err := m.API.OpenIncidentWithResponse(m.m.t.Context(), nil, client.IncidentInput{Service: client.Reference{Id: service.ID}, Title: title})
+	m.m.created(got, err, "open an incident")
+	return &Incident{ID: got.JSON201.Id, m: m.m}
+}
+
+func (m *Member) AddNote(incident *Incident, text string) client.TimelineEntry {
+	m.m.t.Helper()
+	got, err := m.API.AddIncidentNoteWithResponse(m.m.t.Context(), incident.ID, nil, client.NoteInput{Text: text})
+	m.m.created(got, err, "add a note")
+	return *got.JSON201
+}
+
+func Notes(want ...string) Expectation {
+	return func(c *assert.CollectT, incident *client.IncidentWithTimeline) {
+		var got []string
+		for _, entry := range incident.Timeline {
+			if entry.Note != nil {
+				got = append(got, *entry.Note)
+			}
+		}
+		assert.Equal(c, want, got, "the notes, oldest first")
+	}
+}

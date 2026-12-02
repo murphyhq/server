@@ -96,42 +96,7 @@ func (s *Server) GetIncident(ctx context.Context, request GetIncidentRequestObje
 	out := toIncident(incident, n)
 	entries := make([]TimelineEntry, len(timeline))
 	for i, entry := range timeline {
-		entries[i] = TimelineEntry{
-			Id:      entry.GetId(),
-			Type:    TimelineEntryType(entry.GetType().Text()),
-			Summary: entry.GetSummary(),
-			At:      entry.GetAt().AsTime(),
-		}
-		if actor := entry.GetActor(); actor != nil {
-			entries[i].Actor = new(n.actor(actor))
-		}
-		if id := entry.GetAlertId(); id != "" {
-			alert := ref(id)
-			entries[i].Alert = &alert
-		}
-		if escalation := entry.GetEscalation(); escalation != nil {
-			out := &TimelineEscalation{Level: escalation.GetLevel(), Round: escalation.GetRound(), Paged: []Page{}, ReachedNobody: []EscalationTarget{}}
-			for _, page := range escalation.GetPaged() {
-				out.Paged = append(out.Paged, Page{User: n.user(page.GetUserId()), Via: n.target(page.GetVia())})
-			}
-			for _, target := range escalation.GetReachedNobody() {
-				out.ReachedNobody = append(out.ReachedNobody, n.target(target))
-			}
-			entries[i].Escalation = out
-		}
-		if notification := entry.GetNotification(); notification != nil {
-			out := &TimelineNotification{Reason: TimelineNotificationReason(notification.GetReason().Text()), User: n.user(notification.GetUserId())}
-			if id := notification.GetContactMethodId(); id != "" {
-				method := ref(id)
-				out.ContactMethod = &method
-				channel := ContactMethodType(notification.GetChannel().Text())
-				out.Channel = &channel
-			}
-			if failure := notification.GetFailure(); failure != "" {
-				out.Failure = &failure
-			}
-			entries[i].Notification = out
-		}
+		entries[i] = toTimelineEntry(entry, n)
 	}
 	if err := s.name(ctx, n); err != nil {
 		return nil, err
@@ -186,6 +151,49 @@ func (s *Server) viewerOf(ctx context.Context, incident *murphy.Incident, timeli
 	return IncidentViewer{CanAcknowledge: can, CanResolve: can}, nil
 }
 
+func toTimelineEntry(entry *murphy.TimelineEntry, n *names) TimelineEntry {
+	out := TimelineEntry{
+		Id:      entry.GetId(),
+		Type:    TimelineEntryType(entry.GetType().Text()),
+		Summary: entry.GetSummary(),
+		At:      entry.GetAt().AsTime(),
+	}
+	if actor := entry.GetActor(); actor != nil {
+		out.Actor = new(n.actor(actor))
+	}
+	if id := entry.GetAlertId(); id != "" {
+		alert := ref(id)
+		out.Alert = &alert
+	}
+	if text := entry.GetNote(); text != "" {
+		out.Note = &text
+	}
+	if escalation := entry.GetEscalation(); escalation != nil {
+		paged := &TimelineEscalation{Level: escalation.GetLevel(), Round: escalation.GetRound(), Paged: []Page{}, ReachedNobody: []EscalationTarget{}}
+		for _, page := range escalation.GetPaged() {
+			paged.Paged = append(paged.Paged, Page{User: n.user(page.GetUserId()), Via: n.target(page.GetVia())})
+		}
+		for _, target := range escalation.GetReachedNobody() {
+			paged.ReachedNobody = append(paged.ReachedNobody, n.target(target))
+		}
+		out.Escalation = paged
+	}
+	if notification := entry.GetNotification(); notification != nil {
+		sent := &TimelineNotification{Reason: TimelineNotificationReason(notification.GetReason().Text()), User: n.user(notification.GetUserId())}
+		if id := notification.GetContactMethodId(); id != "" {
+			method := ref(id)
+			sent.ContactMethod = &method
+			channel := ContactMethodType(notification.GetChannel().Text())
+			sent.Channel = &channel
+		}
+		if failure := notification.GetFailure(); failure != "" {
+			sent.Failure = &failure
+		}
+		out.Notification = sent
+	}
+	return out
+}
+
 func pagedIn(timeline []*murphy.TimelineEntry, userID string) bool {
 	return slices.ContainsFunc(timeline, func(entry *murphy.TimelineEntry) bool {
 		return slices.ContainsFunc(entry.GetEscalation().GetPaged(), func(page *murphy.TimelinePage) bool { return page.GetUserId() == userID })
@@ -221,6 +229,40 @@ func toIncident(incident *murphy.Incident, n *names) Incident {
 		}
 	}
 	return out
+}
+
+func (s *Server) OpenIncident(ctx context.Context, request OpenIncidentRequestObject) (_ OpenIncidentResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	in := &murphy.Incident{ServiceId: request.Body.Service.Id, Title: request.Body.Title}
+	if urgency := request.Body.Urgency; urgency != nil {
+		in.Urgency = murphy.UrgencyFromText(string(*urgency))
+	}
+	incident, err := s.incidents.Open(ctx, in, sessionFrom(ctx).caller.Actor)
+	if err != nil {
+		return nil, err
+	}
+	telemetry.Collect(ctx, telemetry.WithField("incident.id", incident.GetId()))
+	return OpenIncident201JSONResponse(toIncident(incident, nil)), nil
+}
+
+func (s *Server) AddIncidentNote(ctx context.Context, request AddIncidentNoteRequestObject) (_ AddIncidentNoteResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	telemetry.Collect(ctx, telemetry.WithField("incident.id", request.Id))
+	entry, err := s.incidents.AddNote(ctx, request.Id, request.Body.Text, sessionFrom(ctx).caller.Actor)
+	if err != nil {
+		return nil, err
+	}
+	n := newNames()
+	out := toTimelineEntry(entry, n)
+	if err := s.name(ctx, n); err != nil {
+		return nil, err
+	}
+	out.Summary = incidents.Summary(entry, func(actor *murphy.Actor) string { return *n.actor(actor).Name })
+	return AddIncidentNote201JSONResponse(out), nil
 }
 
 func (s *Server) AcknowledgeIncident(ctx context.Context, request AcknowledgeIncidentRequestObject) (_ AcknowledgeIncidentResponseObject, err error) {

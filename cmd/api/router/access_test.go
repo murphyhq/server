@@ -509,6 +509,27 @@ func TestObserversOnlyWatch(t *testing.T) {
 	assert.ErrorIs(t, err, murphy.ErrForbidden)
 }
 
+func TestTheServicesRespondersOpenIncidentsOnIt(t *testing.T) {
+	i := newInstall(t)
+	bo := i.member("bo", payments, murphy.TeamRole_TEAM_ROLE_RESPONDER)
+
+	got := i.send(t, asMember(bo).to(http.MethodPost, "/v1/incidents", "/v1/incidents").with(`{"service":{"id":"`+service+`"},"title":"Checkout is slow"}`))
+
+	assert.Equal(t, http.StatusNoContent, got)
+}
+
+func TestObserversAndOtherTeamsDontOpenIncidentsOnTheService(t *testing.T) {
+	i := newInstall(t)
+	watching := i.access.caller(t.Context(), i.member("bo", payments, murphy.TeamRole_TEAM_ROLE_OBSERVER))
+	elsewhere := i.access.caller(t.Context(), i.member("cy", platform, murphy.TeamRole_TEAM_ROLE_RESPONDER))
+
+	observer := i.access.allows(t.Context(), watching, "incidents:open", []string{service})
+	otherTeam := i.access.allows(t.Context(), elsewhere, "incidents:open", []string{service})
+
+	assert.ErrorIs(t, observer, murphy.ErrForbidden)
+	assert.ErrorIs(t, otherTeam, murphy.ErrForbidden)
+}
+
 func TestSomeonePagedDirectlyRespondsFromOutsideTheTeam(t *testing.T) {
 	i := newInstall(t)
 	i.paged = []string{"cy"}
