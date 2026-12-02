@@ -74,6 +74,18 @@ func TestATestPagePushIsAboutTheTestPage(t *testing.T) {
 	assert.Equal(t, map[string]any{"type": "test", "id": "test-1"}, answer.received["subject"])
 }
 
+func TestACoverPushIsAboutTheScheduleSoItStillOpensOnceTheOverrideIsGone(t *testing.T) {
+	answer := &relayAnswer{status: http.StatusOK}
+	cover := notification(murphy.NotificationReason_NOTIFICATION_REASON_OVERRIDE_DELETED)
+	cover.Incident, cover.Cover = nil, &murphy.CoverNotice{Override: &murphy.Override{Id: "override-1", ScheduleId: "schedule-1"}}
+
+	err := pushesThrough(t, answer).Send(t.Context(), cover)
+
+	require.NoError(t, err)
+	assert.Equal(t, "update", answer.received["category"])
+	assert.Equal(t, map[string]any{"type": "schedule", "id": "schedule-1"}, answer.received["subject"])
+}
+
 func TestAPushCarriesTheTraceToThePhone(t *testing.T) {
 	previousProvider, previousPropagator := otel.GetTracerProvider(), otel.GetTextMapPropagator()
 	otel.SetTracerProvider(sdktrace.NewTracerProvider())
