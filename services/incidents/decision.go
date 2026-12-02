@@ -20,6 +20,37 @@ type Decision struct {
 	CancelTimers bool
 }
 
+type Actions struct {
+	Acknowledge   bool
+	Resolve       bool
+	Escalate      bool
+	AddResponders bool
+	AddNote       bool
+}
+
+var errExhausted = &murphy.FieldError{Field: "escalation", Reason: "escalation is exhausted: every level and repeat was paged"}
+
+func ActionsFor(incident *murphy.Incident, mayRespond bool) Actions {
+	open := mayRespond && incident.Open()
+	return Actions{
+		Acknowledge:   open,
+		Resolve:       open,
+		Escalate:      mayRespond && Escalatable(incident) == nil,
+		AddResponders: open,
+		AddNote:       mayRespond,
+	}
+}
+
+func Escalatable(incident *murphy.Incident) error {
+	switch {
+	case !incident.Open():
+		return &murphy.FieldError{Field: "status", Reason: "a resolved incident can't be escalated"}
+	case incident.GetEscalationExhausted():
+		return errExhausted
+	}
+	return nil
+}
+
 type Announcement struct {
 	Verb     murphy.IncidentVerb
 	Previous *murphy.Incident

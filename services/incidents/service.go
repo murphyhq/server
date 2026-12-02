@@ -259,8 +259,8 @@ func (s *Service) Escalate(ctx context.Context, id string, actor *murphy.Actor) 
 	defer span.End(&err)
 
 	return s.change(ctx, id, func(incident *murphy.Incident, now *timestamppb.Timestamp) (*Decision, error) {
-		if !incident.Open() {
-			return nil, &murphy.FieldError{Field: "status", Reason: "a resolved incident can't be escalated"}
+		if err := Escalatable(incident); err != nil {
+			return nil, err
 		}
 		policy, err := s.policyVersion(ctx, incident.GetEscalationPolicyId(), incident.GetEscalationPolicyVersion())
 		if errors.Is(err, murphy.ErrNotFound) {
@@ -271,7 +271,7 @@ func (s *Service) Escalate(ctx context.Context, id string, actor *murphy.Actor) 
 		}
 		decision := EscalateIncident(incident, policy, actor, now)
 		if decision == nil {
-			return nil, &murphy.FieldError{Field: "escalation", Reason: "escalation is exhausted: every level and repeat was paged"}
+			return nil, errExhausted
 		}
 		return decision, nil
 	})

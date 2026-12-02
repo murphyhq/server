@@ -125,28 +125,45 @@ func (s *Server) GetIncident(ctx context.Context, request GetIncidentRequestObje
 }
 
 func (s *Server) viewerOf(ctx context.Context, incident *murphy.Incident, timeline []*murphy.TimelineEntry, n *names) (IncidentViewer, error) {
-	current := sessionFrom(ctx)
-	can := current.caller.Role == murphy.UserRole_USER_ROLE_ADMIN || pagedIn(timeline, current.userID())
-	if !can && incident.GetEscalationPolicyId() != "" {
-		policy, err := s.escalation.GetPolicyRecord(ctx, incident.GetEscalationPolicyId())
-		if err != nil && !errors.Is(err, murphy.ErrNotFound) {
-			return IncidentViewer{}, err
-		}
-		if err == nil {
-			n.knowPolicy(policy.GetId(), policy.GetName())
-			c := caller{id: current.userID(), roles: func() (map[string]murphy.TeamRole, error) {
-				return s.people.TeamRolesOf(ctx, current.userID())
-			}}
-			refused := mayRespond(c, []string{policy.GetTeamId()})
-			var forbidden *murphy.ForbiddenError
-			if refused != nil && !errors.As(refused, &forbidden) {
-				return IncidentViewer{}, refused
-			}
-			can = refused == nil
-		}
+	mayRespond, err := s.mayRespond(ctx, incident, timeline, n)
+	if err != nil {
+		return IncidentViewer{}, err
 	}
-	open := can && incident.Open()
-	return IncidentViewer{CanAcknowledge: open, CanResolve: open, CanEscalate: open && !incident.GetEscalationExhausted(), CanAddResponders: open, CanAddNote: can}, nil
+	actions := incidents.ActionsFor(incident, mayRespond)
+	return IncidentViewer{
+		CanAcknowledge:   actions.Acknowledge,
+		CanResolve:       actions.Resolve,
+		CanEscalate:      actions.Escalate,
+		CanAddResponders: actions.AddResponders,
+		CanAddNote:       actions.AddNote,
+	}, nil
+}
+
+func (s *Server) mayRespond(ctx context.Context, incident *murphy.Incident, timeline []*murphy.TimelineEntry, n *names) (bool, error) {
+	current := sessionFrom(ctx)
+	if current.caller.Role == murphy.UserRole_USER_ROLE_ADMIN || pagedIn(timeline, current.userID()) {
+		return true, nil
+	}
+	if incident.GetEscalationPolicyId() == "" {
+		return false, nil
+	}
+	policy, err := s.escalation.GetPolicyRecord(ctx, incident.GetEscalationPolicyId())
+	if errors.Is(err, murphy.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	n.knowPolicy(policy.GetId(), policy.GetName())
+	c := caller{id: current.userID(), roles: func() (map[string]murphy.TeamRole, error) {
+		return s.people.TeamRolesOf(ctx, current.userID())
+	}}
+	refused := mayRespond(c, []string{policy.GetTeamId()})
+	var forbidden *murphy.ForbiddenError
+	if refused != nil && !errors.As(refused, &forbidden) {
+		return false, refused
+	}
+	return refused == nil, nil
 }
 
 func toTimelineEntry(entry *murphy.TimelineEntry, n *names) TimelineEntry {
