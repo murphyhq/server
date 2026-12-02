@@ -2313,12 +2313,12 @@ components:
       properties:
         targets:
           type: array
-          description: Between 1 and 10 people or schedules.
+          description: At least one person or schedule.
           items:
             $ref: "#/components/schemas/EscalationTarget"
         message:
           type: string
-          description: Why they're needed, at most 1,000 characters. It goes on the timeline and in their email and webhook.
+          description: Why they're needed, at most 5,000 characters. It goes on the timeline and in their email and webhook.
     ManualPage:
       type: object
       required: [paged, reached_nobody]

@@ -991,10 +991,10 @@ type Reference struct {
 
 // RespondersInput defines model for RespondersInput.
 type RespondersInput struct {
-	// Message Why they're needed, at most 1,000 characters. It goes on the timeline and in their email and webhook.
+	// Message Why they're needed, at most 5,000 characters. It goes on the timeline and in their email and webhook.
 	Message *string `json:"message,omitempty"`
 
-	// Targets Between 1 and 10 people or schedules.
+	// Targets At least one person or schedule.
 	Targets []EscalationTarget `json:"targets"`
 }
 

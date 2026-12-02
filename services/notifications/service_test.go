@@ -482,6 +482,6 @@ func TestPagingByHandIsRefusedForAResolvedIncidentOrWithoutTargets(t *testing.T)
 	require.ErrorIs(t, closed, murphy.ErrInvalid)
 	assert.Contains(t, closed.Error(), "a resolved incident can't page anyone")
 	require.ErrorIs(t, nobody, murphy.ErrInvalid)
-	assert.Contains(t, nobody.Error(), "must have between 1 and 10 targets")
+	assert.Contains(t, nobody.Error(), "must have at least one target")
 	assert.Nil(t, d.recorded)
 }

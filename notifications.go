@@ -7,15 +7,12 @@ import (
 	"unicode/utf8"
 )
 
-const (
-	maxManualTargets = 10
-	maxPageMessage   = 1000
-)
+const maxPageMessage = 5000
 
 func (p *ManualPage) Validate() error {
 	var errs []error
-	if len(p.GetTargets()) == 0 || len(p.GetTargets()) > maxManualTargets {
-		errs = append(errs, invalid("targets", "must have between 1 and 10 targets"))
+	if len(p.GetTargets()) == 0 {
+		errs = append(errs, invalid("targets", "must have at least one target"))
 	}
 	for i, target := range p.GetTargets() {
 		field := fmt.Sprintf("targets[%d]", i)
@@ -25,7 +22,7 @@ func (p *ManualPage) Validate() error {
 		errs = append(errs, requireID(field+".id", target.GetId()))
 	}
 	if utf8.RuneCountInString(p.GetMessage()) > maxPageMessage {
-		errs = append(errs, invalid("message", "must be at most 1000 characters"))
+		errs = append(errs, invalid("message", "must be at most 5000 characters"))
 	}
 	return errors.Join(errs...)
 }
