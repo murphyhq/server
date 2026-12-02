@@ -1,6 +1,22 @@
 package murphy
 
-import "google.golang.org/protobuf/types/known/timestamppb"
+import (
+	"errors"
+	"strings"
+	"unicode/utf8"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
+)
+
+const maxNoteLength = 5000
+
+func (i *Incident) Validate() error {
+	errs := []error{requireID("service_id", i.GetServiceId()), requireName("title", i.GetTitle())}
+	if !i.GetUrgency().valid() {
+		errs = append(errs, invalid("urgency", "must be high or low"))
+	}
+	return errors.Join(errs...)
+}
 
 func (i *Incident) Open() bool {
 	return i.GetStatus() != IncidentStatus_INCIDENT_STATUS_RESOLVED
@@ -14,6 +30,16 @@ func (i *Incident) Resolve(at *timestamppb.Timestamp) bool {
 	i.ResolvedAt = at
 	i.UpdatedAt = at
 	return true
+}
+
+func ValidateNote(text string) error {
+	switch {
+	case strings.TrimSpace(text) == "":
+		return invalid("text", "is required")
+	case utf8.RuneCountInString(text) > maxNoteLength:
+		return invalid("text", "must be at most 5000 characters")
+	}
+	return nil
 }
 
 func (s IncidentStatus) Text() string {

@@ -2,6 +2,7 @@ package incidents_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,10 +19,12 @@ import (
 type fixture struct {
 	service     *incidents.Service
 	repo        *MockRepository
+	catalog     *MockCatalog
 	policies    *MockPolicies
 	integration *murphy.Integration
 	policy      *murphy.EscalationPolicy
 	policyGone  bool
+	disabled    bool
 	recorded    *incidents.Change
 }
 
@@ -37,6 +40,7 @@ func setup(t *testing.T) *fixture {
 	f := &fixture{
 		service:  incidents.New(repo, catalog, policies),
 		repo:     repo,
+		catalog:  catalog,
 		policies: policies,
 		policy: &murphy.EscalationPolicy{
 			Id: murphy.NewID(), Version: 3, RepeatCount: 1,
@@ -54,12 +58,10 @@ func setup(t *testing.T) *fixture {
 		},
 	}
 	catalog.EXPECT().GetIntegrationAndService(mock.Anything, mock.Anything).RunAndReturn(func(context.Context, string) (*murphy.Integration, *murphy.Service, error) {
-		return f.integration, &murphy.Service{
-			Id:                 f.integration.GetServiceId(),
-			Urgency:            murphy.Urgency_URGENCY_LOW,
-			Status:             murphy.ServiceStatus_SERVICE_STATUS_ACTIVE,
-			EscalationPolicyId: f.policy.GetId(),
-		}, nil
+		return f.integration, f.theService(), nil
+	}).Maybe()
+	catalog.EXPECT().GetService(mock.Anything, mock.Anything).RunAndReturn(func(context.Context, string) (*murphy.Service, error) {
+		return f.theService(), nil
 	}).Maybe()
 	policies.EXPECT().CurrentVersion(mock.Anything, mock.Anything).RunAndReturn(func(context.Context, string) (int32, error) {
 		if f.policyGone {
@@ -75,6 +77,16 @@ func setup(t *testing.T) *fixture {
 		return true, nil
 	}).Maybe()
 	return f
+}
+
+func (f *fixture) theService() *murphy.Service {
+	status := map[bool]murphy.ServiceStatus{false: murphy.ServiceStatus_SERVICE_STATUS_ACTIVE, true: murphy.ServiceStatus_SERVICE_STATUS_DISABLED}[f.disabled]
+	return &murphy.Service{
+		Id:                 f.integration.GetServiceId(),
+		Urgency:            murphy.Urgency_URGENCY_LOW,
+		Status:             status,
+		EscalationPolicyId: f.policy.GetId(),
+	}
 }
 
 func (f *fixture) alert(status murphy.AlertStatus) *murphy.Alert {
@@ -371,4 +383,59 @@ func TestCountingRejectsAnUnknownUrgencyBeforeReadingAnything(t *testing.T) {
 	var fieldErr *murphy.FieldError
 	assert.ErrorAs(t, err, &fieldErr)
 	assert.Equal(t, "urgency", fieldErr.Field)
+}
+
+func TestOpeningAnIncidentByHandRecordsItWithWhoOpenedIt(t *testing.T) {
+	f := setup(t)
+
+	opened, err := f.service.Open(t.Context(), &murphy.Incident{ServiceId: f.integration.GetServiceId(), Title: "Checkout is slow"}, murphy.UserActor(bo))
+
+	require.NoError(t, err)
+	assert.Equal(t, opened.GetId(), f.recorded.IncidentID)
+	assert.Empty(t, f.recorded.MessageID, "nothing was delivered to handle")
+	assert.Equal(t, int32(3), opened.GetEscalationPolicyVersion(), "the service's current policy")
+	assert.Equal(t, murphy.UserActor(bo), f.recorded.Decision.Timeline[0].GetActor())
+}
+
+func TestAnIncidentCantBeOpenedOnADisabledService(t *testing.T) {
+	f := setup(t)
+	f.disabled = true
+
+	_, err := f.service.Open(t.Context(), &murphy.Incident{ServiceId: f.integration.GetServiceId(), Title: "Checkout is slow"}, murphy.UserActor(bo))
+
+	require.ErrorIs(t, err, murphy.ErrInvalid)
+	assert.Contains(t, err.Error(), "the service is disabled")
+	assert.Nil(t, f.recorded)
+}
+
+func TestAnIncidentNeedsATitle(t *testing.T) {
+	f := setup(t)
+
+	_, err := f.service.Open(t.Context(), &murphy.Incident{ServiceId: f.integration.GetServiceId(), Title: " "}, murphy.UserActor(bo))
+
+	require.ErrorIs(t, err, murphy.ErrInvalid)
+	assert.Contains(t, err.Error(), "title is required")
+	assert.Nil(t, f.recorded)
+}
+
+func TestAnEmptyOrOverlongNoteIsRefusedBeforeReadingAnything(t *testing.T) {
+	f := setup(t)
+
+	_, empty := f.service.AddNote(t.Context(), murphy.NewID(), "  ", murphy.UserActor(bo))
+	_, long := f.service.AddNote(t.Context(), murphy.NewID(), strings.Repeat("é", 5001), murphy.UserActor(bo))
+
+	require.ErrorIs(t, empty, murphy.ErrInvalid)
+	require.ErrorIs(t, long, murphy.ErrInvalid)
+	assert.Contains(t, long.Error(), "at most 5000 characters")
+	f.repo.AssertNotCalled(t, "GetIncident", mock.Anything, mock.Anything)
+}
+
+func TestANoteOnAnIncidentThatDoesntExistIsNotFound(t *testing.T) {
+	f := setup(t)
+	f.repo.EXPECT().GetIncident(mock.Anything, mock.Anything).Return(nil, &murphy.NotFoundError{Entity: "incident"})
+
+	_, err := f.service.AddNote(t.Context(), murphy.NewID(), "Rolled back", murphy.UserActor(bo))
+
+	require.ErrorIs(t, err, murphy.ErrNotFound)
+	assert.Nil(t, f.recorded)
 }

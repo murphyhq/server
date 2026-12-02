@@ -312,6 +312,7 @@ const (
 	TimelineEntryTypeEscalated           TimelineEntryType = "escalated"
 	TimelineEntryTypeEscalationExhausted TimelineEntryType = "escalation_exhausted"
 	TimelineEntryTypeEscalationSkipped   TimelineEntryType = "escalation_skipped"
+	TimelineEntryTypeNote                TimelineEntryType = "note"
 	TimelineEntryTypeNotificationFailed  TimelineEntryType = "notification_failed"
 	TimelineEntryTypeNotified            TimelineEntryType = "notified"
 	TimelineEntryTypeResolved            TimelineEntryType = "resolved"
@@ -330,6 +331,8 @@ func (e TimelineEntryType) Valid() bool {
 	case TimelineEntryTypeEscalationExhausted:
 		return true
 	case TimelineEntryTypeEscalationSkipped:
+		return true
+	case TimelineEntryTypeNote:
 		return true
 	case TimelineEntryTypeNotificationFailed:
 		return true
@@ -686,6 +689,14 @@ type IncidentEscalation struct {
 	Round int32 `json:"round"`
 }
 
+// IncidentInput defines model for IncidentInput.
+type IncidentInput struct {
+	// Service Points at another resource.
+	Service Reference `json:"service"`
+	Title   string    `json:"title"`
+	Urgency *Urgency  `json:"urgency,omitempty"`
+}
+
 // IncidentPage defines model for IncidentPage.
 type IncidentPage struct {
 	Counts *IncidentCounts `json:"counts,omitempty"`
@@ -800,6 +811,11 @@ type Layer struct {
 
 	// TurnLengthSeconds How long each turn lasts. Whole days hand over at the same local time every day, in the schedule's time zone.
 	TurnLengthSeconds int64 `json:"turn_length_seconds"`
+}
+
+// NoteInput defines model for NoteInput.
+type NoteInput struct {
+	Text string `json:"text"`
 }
 
 // NotificationKind `incident_updates`: an incident you were paged for was acknowledged or resolved. `shift_reminders`: your on-call shift starts in an hour, or has ended. `covers`: someone covers your shift, or you cover someone's.
@@ -1243,17 +1259,20 @@ type TimelineEntry struct {
 	Escalation *TimelineEscalation `json:"escalation,omitempty"`
 	Id         string              `json:"id"`
 
+	// Note The note's text, on `note`.
+	Note *string `json:"note,omitempty"`
+
 	// Notification A notification Murphy sent or failed to send. `notification_failed` without a contact method means the person had none.
 	Notification *TimelineNotification `json:"notification,omitempty"`
 
 	// Summary What happened, in a sentence that names the people involved as they're called now.
 	Summary string `json:"summary"`
 
-	// Type `notified` is a page that reached someone. Telling people an incident was acknowledged or resolved appears only when it fails, as `notification_failed`.
+	// Type `triggered` with an actor is an incident opened by hand. `notified` is a page that reached someone. Telling people an incident was acknowledged or resolved appears only when it fails, as `notification_failed`.
 	Type TimelineEntryType `json:"type"`
 }
 
-// TimelineEntryType `notified` is a page that reached someone. Telling people an incident was acknowledged or resolved appears only when it fails, as `notification_failed`.
+// TimelineEntryType `triggered` with an actor is an incident opened by hand. `notified` is a page that reached someone. Telling people an incident was acknowledged or resolved appears only when it fails, as `notification_failed`.
 type TimelineEntryType string
 
 // TimelineEscalation defines model for TimelineEscalation.
@@ -1437,8 +1456,20 @@ type ListIncidentsParams struct {
 // ListIncidentsParamsInclude defines parameters for ListIncidents.
 type ListIncidentsParamsInclude string
 
+// OpenIncidentParams defines parameters for OpenIncident.
+type OpenIncidentParams struct {
+	// IdempotencyKey Makes retries safe. A retry with the same key and request returns the original response for 24 hours; the same key with a different request is rejected with 422, and a retry while the first request is still running gets 409.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // AcknowledgeIncidentParams defines parameters for AcknowledgeIncident.
 type AcknowledgeIncidentParams struct {
+	// IdempotencyKey Makes retries safe. A retry with the same key and request returns the original response for 24 hours; the same key with a different request is rejected with 422, and a retry while the first request is still running gets 409.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// AddIncidentNoteParams defines parameters for AddIncidentNote.
+type AddIncidentNoteParams struct {
 	// IdempotencyKey Makes retries safe. A retry with the same key and request returns the original response for 24 hours; the same key with a different request is rejected with 422, and a retry while the first request is still running gets 409.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
@@ -1637,6 +1668,12 @@ type CreateEscalationPolicyJSONRequestBody = EscalationPolicyInput
 
 // UpdateEscalationPolicyJSONRequestBody defines body for UpdateEscalationPolicy for application/json ContentType.
 type UpdateEscalationPolicyJSONRequestBody = EscalationPolicyInput
+
+// OpenIncidentJSONRequestBody defines body for OpenIncident for application/json ContentType.
+type OpenIncidentJSONRequestBody = IncidentInput
+
+// AddIncidentNoteJSONRequestBody defines body for AddIncidentNote for application/json ContentType.
+type AddIncidentNoteJSONRequestBody = NoteInput
 
 // UpdateIntegrationJSONRequestBody defines body for UpdateIntegration for application/json ContentType.
 type UpdateIntegrationJSONRequestBody = IntegrationUpdate
@@ -1959,6 +1996,24 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/incidents (the `ListIncidents` operationId).
 	ListIncidents(ctx context.Context, params *ListIncidentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// OpenIncidentWithBody Open an incident by hand
+	//
+	// The incident pages through the service's escalation policy, the same as one opened by an alert. Alerts never join it, and each request opens a new incident.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/incidents (the `OpenIncident` operationId).
+	OpenIncidentWithBody(ctx context.Context, params *OpenIncidentParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// OpenIncident Open an incident by hand
+	//
+	// The incident pages through the service's escalation policy, the same as one opened by an alert. Alerts never join it, and each request opens a new incident.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/incidents (the `OpenIncident` operationId).
+	OpenIncident(ctx context.Context, params *OpenIncidentParams, body OpenIncidentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetIncident Get an incident with its timeline
 	//
 	// Corresponds with GET /v1/incidents/{id} (the `GetIncident` operationId).
@@ -1970,6 +2025,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/incidents/{id}/acknowledge (the `AcknowledgeIncident` operationId).
 	AcknowledgeIncident(ctx context.Context, id ID, params *AcknowledgeIncidentParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddIncidentNoteWithBody Add a note to an incident's timeline
+	//
+	// Notes are kept as written, and can be added to resolved incidents too. Adding one notifies nobody.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/incidents/{id}/notes (the `AddIncidentNote` operationId).
+	AddIncidentNoteWithBody(ctx context.Context, id ID, params *AddIncidentNoteParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddIncidentNote Add a note to an incident's timeline
+	//
+	// Notes are kept as written, and can be added to resolved incidents too. Adding one notifies nobody.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/incidents/{id}/notes (the `AddIncidentNote` operationId).
+	AddIncidentNote(ctx context.Context, id ID, params *AddIncidentNoteParams, body AddIncidentNoteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ResolveIncident Resolve an incident
 	//
@@ -2958,6 +3031,44 @@ func (c *Client) ListIncidents(ctx context.Context, params *ListIncidentsParams,
 	return c.Client.Do(req)
 }
 
+// OpenIncidentWithBody Open an incident by hand
+//
+// The incident pages through the service's escalation policy, the same as one opened by an alert. Alerts never join it, and each request opens a new incident.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/incidents (the `OpenIncident` operationId).
+func (c *Client) OpenIncidentWithBody(ctx context.Context, params *OpenIncidentParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewOpenIncidentRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// OpenIncident Open an incident by hand
+//
+// The incident pages through the service's escalation policy, the same as one opened by an alert. Alerts never join it, and each request opens a new incident.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/incidents (the `OpenIncident` operationId).
+func (c *Client) OpenIncident(ctx context.Context, params *OpenIncidentParams, body OpenIncidentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewOpenIncidentRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetIncident Get an incident with its timeline
 //
 // Corresponds with GET /v1/incidents/{id} (the `GetIncident` operationId).
@@ -2980,6 +3091,44 @@ func (c *Client) GetIncident(ctx context.Context, id ID, reqEditors ...RequestEd
 // Corresponds with POST /v1/incidents/{id}/acknowledge (the `AcknowledgeIncident` operationId).
 func (c *Client) AcknowledgeIncident(ctx context.Context, id ID, params *AcknowledgeIncidentParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAcknowledgeIncidentRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddIncidentNoteWithBody Add a note to an incident's timeline
+//
+// Notes are kept as written, and can be added to resolved incidents too. Adding one notifies nobody.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/incidents/{id}/notes (the `AddIncidentNote` operationId).
+func (c *Client) AddIncidentNoteWithBody(ctx context.Context, id ID, params *AddIncidentNoteParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddIncidentNoteRequestWithBody(c.Server, id, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddIncidentNote Add a note to an incident's timeline
+//
+// Notes are kept as written, and can be added to resolved incidents too. Adding one notifies nobody.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/incidents/{id}/notes (the `AddIncidentNote` operationId).
+func (c *Client) AddIncidentNote(ctx context.Context, id ID, params *AddIncidentNoteParams, body AddIncidentNoteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddIncidentNoteRequest(c.Server, id, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -5410,6 +5559,61 @@ func NewListIncidentsRequest(server string, params *ListIncidentsParams) (*http.
 	return req, nil
 }
 
+// NewOpenIncidentRequest calls the generic OpenIncident builder with application/json body
+func NewOpenIncidentRequest(server string, params *OpenIncidentParams, body OpenIncidentJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewOpenIncidentRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewOpenIncidentRequestWithBody constructs an http.Request for the OpenIncident method, with any body, and a specified content type
+func NewOpenIncidentRequestWithBody(server string, params *OpenIncidentParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/incidents")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
 // NewGetIncidentRequest constructs an http.Request for the GetIncident method
 func NewGetIncidentRequest(server string, id ID) (*http.Request, error) {
 	var err error
@@ -5474,6 +5678,68 @@ func NewAcknowledgeIncidentRequest(server string, id ID, params *AcknowledgeInci
 	if err != nil {
 		return nil, err
 	}
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewAddIncidentNoteRequest calls the generic AddIncidentNote builder with application/json body
+func NewAddIncidentNoteRequest(server string, id ID, params *AddIncidentNoteParams, body AddIncidentNoteJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddIncidentNoteRequestWithBody(server, id, params, "application/json", bodyReader)
+}
+
+// NewAddIncidentNoteRequestWithBody constructs an http.Request for the AddIncidentNote method, with any body, and a specified content type
+func NewAddIncidentNoteRequestWithBody(server string, id ID, params *AddIncidentNoteParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/incidents/%s/notes", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	if params != nil {
 
@@ -8542,6 +8808,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/incidents (the `ListIncidents` operationId).
 	ListIncidentsWithResponse(ctx context.Context, params *ListIncidentsParams, reqEditors ...RequestEditorFn) (*ListIncidentsResponse, error)
 
+	// OpenIncidentWithBodyWithResponse Open an incident by hand
+	//
+	// The incident pages through the service's escalation policy, the same as one opened by an alert. Alerts never join it, and each request opens a new incident.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/incidents (the `OpenIncident` operationId).
+	OpenIncidentWithBodyWithResponse(ctx context.Context, params *OpenIncidentParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*OpenIncidentResponse, error)
+
+	// OpenIncidentWithResponse Open an incident by hand
+	//
+	// The incident pages through the service's escalation policy, the same as one opened by an alert. Alerts never join it, and each request opens a new incident.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/incidents (the `OpenIncident` operationId).
+	OpenIncidentWithResponse(ctx context.Context, params *OpenIncidentParams, body OpenIncidentJSONRequestBody, reqEditors ...RequestEditorFn) (*OpenIncidentResponse, error)
+
 	// GetIncidentWithResponse Get an incident with its timeline
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -8557,6 +8841,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/incidents/{id}/acknowledge (the `AcknowledgeIncident` operationId).
 	AcknowledgeIncidentWithResponse(ctx context.Context, id ID, params *AcknowledgeIncidentParams, reqEditors ...RequestEditorFn) (*AcknowledgeIncidentResponse, error)
+
+	// AddIncidentNoteWithBodyWithResponse Add a note to an incident's timeline
+	//
+	// Notes are kept as written, and can be added to resolved incidents too. Adding one notifies nobody.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/incidents/{id}/notes (the `AddIncidentNote` operationId).
+	AddIncidentNoteWithBodyWithResponse(ctx context.Context, id ID, params *AddIncidentNoteParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddIncidentNoteResponse, error)
+
+	// AddIncidentNoteWithResponse Add a note to an incident's timeline
+	//
+	// Notes are kept as written, and can be added to resolved incidents too. Adding one notifies nobody.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/incidents/{id}/notes (the `AddIncidentNote` operationId).
+	AddIncidentNoteWithResponse(ctx context.Context, id ID, params *AddIncidentNoteParams, body AddIncidentNoteJSONRequestBody, reqEditors ...RequestEditorFn) (*AddIncidentNoteResponse, error)
 
 	// ResolveIncidentWithResponse Resolve an incident
 	//
@@ -10234,6 +10536,75 @@ func (r ListIncidentsResponse) ContentType() string {
 	return ""
 }
 
+type OpenIncidentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Incident
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Problem
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Problem
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r OpenIncidentResponse) GetJSON201() *Incident {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r OpenIncidentResponse) GetApplicationproblemJSON400() *Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r OpenIncidentResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r OpenIncidentResponse) GetApplicationproblemJSON409() *Problem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r OpenIncidentResponse) GetApplicationproblemJSON422() *Problem {
+	return r.ApplicationproblemJSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r OpenIncidentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r OpenIncidentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r OpenIncidentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r OpenIncidentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetIncidentResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -10338,6 +10709,75 @@ func (r AcknowledgeIncidentResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r AcknowledgeIncidentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddIncidentNoteResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *TimelineEntry
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Problem
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Problem
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r AddIncidentNoteResponse) GetJSON201() *TimelineEntry {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r AddIncidentNoteResponse) GetApplicationproblemJSON400() *Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r AddIncidentNoteResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r AddIncidentNoteResponse) GetApplicationproblemJSON409() *Problem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r AddIncidentNoteResponse) GetApplicationproblemJSON422() *Problem {
+	return r.ApplicationproblemJSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r AddIncidentNoteResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddIncidentNoteResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddIncidentNoteResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddIncidentNoteResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -13720,6 +14160,36 @@ func (c *ClientWithResponses) ListIncidentsWithResponse(ctx context.Context, par
 	return ParseListIncidentsResponse(rsp)
 }
 
+// OpenIncidentWithBodyWithResponse Open an incident by hand
+//
+// The incident pages through the service's escalation policy, the same as one opened by an alert. Alerts never join it, and each request opens a new incident.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/incidents (the `OpenIncident` operationId).
+func (c *ClientWithResponses) OpenIncidentWithBodyWithResponse(ctx context.Context, params *OpenIncidentParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*OpenIncidentResponse, error) {
+	rsp, err := c.OpenIncidentWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseOpenIncidentResponse(rsp)
+}
+
+// OpenIncidentWithResponse Open an incident by hand
+//
+// The incident pages through the service's escalation policy, the same as one opened by an alert. Alerts never join it, and each request opens a new incident.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/incidents (the `OpenIncident` operationId).
+func (c *ClientWithResponses) OpenIncidentWithResponse(ctx context.Context, params *OpenIncidentParams, body OpenIncidentJSONRequestBody, reqEditors ...RequestEditorFn) (*OpenIncidentResponse, error) {
+	rsp, err := c.OpenIncident(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseOpenIncidentResponse(rsp)
+}
+
 // GetIncidentWithResponse Get an incident with its timeline
 //
 // Returns a wrapper object for the known response body format(s).
@@ -13746,6 +14216,36 @@ func (c *ClientWithResponses) AcknowledgeIncidentWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseAcknowledgeIncidentResponse(rsp)
+}
+
+// AddIncidentNoteWithBodyWithResponse Add a note to an incident's timeline
+//
+// Notes are kept as written, and can be added to resolved incidents too. Adding one notifies nobody.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/incidents/{id}/notes (the `AddIncidentNote` operationId).
+func (c *ClientWithResponses) AddIncidentNoteWithBodyWithResponse(ctx context.Context, id ID, params *AddIncidentNoteParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddIncidentNoteResponse, error) {
+	rsp, err := c.AddIncidentNoteWithBody(ctx, id, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddIncidentNoteResponse(rsp)
+}
+
+// AddIncidentNoteWithResponse Add a note to an incident's timeline
+//
+// Notes are kept as written, and can be added to resolved incidents too. Adding one notifies nobody.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/incidents/{id}/notes (the `AddIncidentNote` operationId).
+func (c *ClientWithResponses) AddIncidentNoteWithResponse(ctx context.Context, id ID, params *AddIncidentNoteParams, body AddIncidentNoteJSONRequestBody, reqEditors ...RequestEditorFn) (*AddIncidentNoteResponse, error) {
+	rsp, err := c.AddIncidentNote(ctx, id, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddIncidentNoteResponse(rsp)
 }
 
 // ResolveIncidentWithResponse Resolve an incident
@@ -15612,6 +16112,60 @@ func ParseListIncidentsResponse(rsp *http.Response) (*ListIncidentsResponse, err
 	return response, nil
 }
 
+// ParseOpenIncidentResponse parses an HTTP response from a OpenIncidentWithResponse call
+func ParseOpenIncidentResponse(rsp *http.Response) (*OpenIncidentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &OpenIncidentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Incident
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetIncidentResponse parses an HTTP response from a GetIncidentWithResponse call
 func ParseGetIncidentResponse(rsp *http.Response) (*GetIncidentResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -15665,6 +16219,60 @@ func ParseAcknowledgeIncidentResponse(rsp *http.Response) (*AcknowledgeIncidentR
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddIncidentNoteResponse parses an HTTP response from a AddIncidentNoteWithResponse call
+func ParseAddIncidentNoteResponse(rsp *http.Response) (*AddIncidentNoteResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddIncidentNoteResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest TimelineEntry
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest Problem

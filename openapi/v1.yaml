@@ -549,6 +549,39 @@ paths:
                 $ref: "#/components/schemas/IncidentPage"
         "400":
           $ref: "#/components/responses/Problem"
+    post:
+      operationId: openIncident
+      security:
+        - session: [incidents:open]
+        - sessionCookie: [incidents:open]
+      x-murphy-resources:
+        incidents:open: body.service.id
+      summary: Open an incident by hand
+      description: The incident pages through the service's escalation policy, the same as one opened by an alert. Alerts never join it, and each request opens a new incident.
+      tags: [incidents]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IncidentInput"
+      responses:
+        "201":
+          description: The opened incident.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Incident"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
   /v1/incidents/{id}:
     parameters:
       - $ref: "#/components/parameters/ID"
@@ -610,6 +643,40 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Incident"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+  /v1/incidents/{id}/notes:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+    post:
+      operationId: addIncidentNote
+      security:
+        - session: [incidents:respond]
+        - sessionCookie: [incidents:respond]
+      summary: Add a note to an incident's timeline
+      description: Notes are kept as written, and can be added to resolved incidents too. Adding one notifies nobody.
+      tags: [incidents]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NoteInput"
+      responses:
+        "201":
+          description: The note's timeline entry.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimelineEntry"
+        "400":
+          $ref: "#/components/responses/Problem"
         "404":
           $ref: "#/components/responses/Problem"
         "409":
@@ -1879,7 +1946,7 @@ components:
     session:
       type: http
       scheme: bearer
-      description: A session token from `POST /v1/auth/sessions`, or a service account's API token. Requests without a valid session or token get 401, and changes the caller's roles don't allow get 403. Service accounts are admins, and can't use what belongs to a person, such as contact methods, notification rules and preferences, test pages and sessions. Everyone signed in can read; admins set up the install, team managers manage their team's escalation policies, services, schedules and members, responders cover for each other with schedule overrides, responders and anyone paged respond to incidents, and everyone manages themselves.
+      description: A session token from `POST /v1/auth/sessions`, or a service account's API token. Requests without a valid session or token get 401, and changes the caller's roles don't allow get 403. Service accounts are admins, and can't use what belongs to a person, such as contact methods, notification rules and preferences, test pages and sessions. Everyone signed in can read; admins set up the install, team managers manage their team's escalation policies, services, schedules and members, responders cover for each other with schedule overrides, responders open incidents on their team's services, responders and anyone paged respond to incidents and add notes, and everyone manages themselves.
     sessionCookie:
       type: apiKey
       in: cookie
@@ -2160,6 +2227,23 @@ components:
           format: date-time
         escalation:
           $ref: "#/components/schemas/IncidentEscalation"
+    IncidentInput:
+      type: object
+      required: [service, title]
+      properties:
+        service:
+          $ref: "#/components/schemas/Reference"
+        title:
+          type: string
+        urgency:
+          $ref: "#/components/schemas/Urgency"
+          description: The service's urgency when absent.
+    NoteInput:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
     IncidentEscalation:
       type: object
       required: [policy, level, round, exhausted]
@@ -2185,8 +2269,8 @@ components:
           type: string
         type:
           type: string
-          enum: [triggered, alerted, acknowledged, resolved, escalated, escalation_skipped, escalation_exhausted, notified, notification_failed]
-          description: "`notified` is a page that reached someone. Telling people an incident was acknowledged or resolved appears only when it fails, as `notification_failed`."
+          enum: [triggered, alerted, acknowledged, resolved, escalated, escalation_skipped, escalation_exhausted, notified, notification_failed, note]
+          description: "`triggered` with an actor is an incident opened by hand. `notified` is a page that reached someone. Telling people an incident was acknowledged or resolved appears only when it fails, as `notification_failed`."
         alert:
           $ref: "#/components/schemas/Reference"
         actor:
@@ -2202,6 +2286,9 @@ components:
           $ref: "#/components/schemas/TimelineEscalation"
         notification:
           $ref: "#/components/schemas/TimelineNotification"
+        note:
+          type: string
+          description: The note's text, on `note`.
     TimelineNotification:
       type: object
       required: [reason, user]

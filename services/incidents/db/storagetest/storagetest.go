@@ -172,6 +172,23 @@ func Run(t *testing.T, open func(t *testing.T) incidents.Repository) {
 		assert.Equal(t, []incidents.MessageKind{incidents.MessageEvent, incidents.MessageEvent}, kinds)
 	})
 
+	t.Run("keeps a note with who wrote it", func(t *testing.T) {
+		repo := open(t)
+		outcome, ana := opened(murphy.NewID(), "disk-full"), murphy.NewID()
+		_, err := repo.Record(t.Context(), outcome)
+		require.NoError(t, err)
+
+		_, err = repo.Record(t.Context(), &incidents.Change{IncidentID: outcome.IncidentID, Decision: incidents.AddNote(outcome.IncidentID, "Rolled back the deploy", murphy.UserActor(ana), murphy.Now())})
+
+		require.NoError(t, err)
+		timeline, err := repo.ListTimeline(t.Context(), outcome.IncidentID)
+		require.NoError(t, err)
+		require.Len(t, timeline, 2)
+		assert.Equal(t, murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_NOTE, timeline[1].GetType())
+		assert.Equal(t, "Rolled back the deploy", timeline[1].GetNote())
+		assert.Equal(t, murphy.UserActor(ana), timeline[1].GetActor())
+	})
+
 	t.Run("records a message only once", func(t *testing.T) {
 		repo := open(t)
 		outcome := opened(murphy.NewID(), "disk-full")

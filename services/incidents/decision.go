@@ -26,23 +26,45 @@ type Announcement struct {
 }
 
 func OpenIncident(alert *murphy.Alert, service *murphy.Service, policy *murphy.EscalationPolicy, now *timestamppb.Timestamp) *Decision {
-	incident := &murphy.Incident{
+	incident := newIncident(service, alert.GetSummary(), service.GetUrgency(), now)
+	incident.DedupKey = alert.GetDedupKey()
+	return open(incident, alertEntry(incident, murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_TRIGGERED, alert, now), policy, now)
+}
+
+func OpenIncidentByHand(in *murphy.Incident, service *murphy.Service, policy *murphy.EscalationPolicy, actor *murphy.Actor, now *timestamppb.Timestamp) *Decision {
+	incident := newIncident(service, in.GetTitle(), murphy.Or(in.GetUrgency(), service.GetUrgency()), now)
+	incident.DedupKey = incident.GetId()
+	opened := note(incident, murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_TRIGGERED, "Opened through the API", now)
+	opened.Actor = actor
+	return open(incident, opened, policy, now)
+}
+
+func AddNote(incidentID, text string, actor *murphy.Actor, now *timestamppb.Timestamp) *Decision {
+	return &Decision{Timeline: []*murphy.TimelineEntry{{
+		Id: murphy.NewID(), IncidentId: incidentID, Type: murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_NOTE, Summary: "Note added", Note: text, Actor: actor, At: now,
+	}}}
+}
+
+func newIncident(service *murphy.Service, title string, urgency murphy.Urgency, now *timestamppb.Timestamp) *murphy.Incident {
+	return &murphy.Incident{
 		Id:                 murphy.NewID(),
-		ServiceId:          alert.GetServiceId(),
-		DedupKey:           alert.GetDedupKey(),
-		Title:              alert.GetSummary(),
+		ServiceId:          service.GetId(),
+		Title:              title,
 		Status:             murphy.IncidentStatus_INCIDENT_STATUS_TRIGGERED,
-		Urgency:            service.GetUrgency(),
+		Urgency:            urgency,
 		Version:            1,
 		CreatedAt:          now,
 		UpdatedAt:          now,
 		EscalationPolicyId: service.GetEscalationPolicyId(),
 	}
+}
+
+func open(incident *murphy.Incident, triggered *murphy.TimelineEntry, policy *murphy.EscalationPolicy, now *timestamppb.Timestamp) *Decision {
 	decision := &Decision{
 		Incident: incident,
 		Created:  true,
 		Announce: []Announcement{{Verb: murphy.IncidentVerb_INCIDENT_VERB_CREATED}},
-		Timeline: []*murphy.TimelineEntry{alertEntry(incident, murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_TRIGGERED, alert, now)},
+		Timeline: []*murphy.TimelineEntry{triggered},
 	}
 	if policy == nil {
 		incident.EscalationExhausted = true
@@ -276,6 +298,10 @@ func Summary(entry *murphy.TimelineEntry, nameOf func(actor *murphy.Actor) strin
 		return notificationSummary(entry, person(entry.GetNotification().GetUserId()))
 	case entry.GetType() == murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ESCALATED && len(entry.GetEscalation().GetPaged()) > 0:
 		return escalationSummary(entry.GetEscalation(), person)
+	case entry.GetActor() != nil && entry.GetType() == murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_TRIGGERED:
+		return "Opened by " + someone(entry.GetActor())
+	case entry.GetActor() != nil && entry.GetType() == murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_NOTE:
+		return someone(entry.GetActor()) + " added a note"
 	case entry.GetActor() != nil && entry.GetType() == murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ACKNOWLEDGED:
 		return "Acknowledged by " + someone(entry.GetActor())
 	case entry.GetActor() != nil && entry.GetType() == murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_RESOLVED:
