@@ -62,11 +62,11 @@ func (r *Repository) GetService(ctx context.Context, id string) (_ *murphy.Servi
 	return toService(row), nil
 }
 
-func (r *Repository) ListServices(ctx context.Context, before string, limit int) (_ []*murphy.Service, err error) {
+func (r *Repository) ListServices(ctx context.Context, policyIDs []string, before string, limit int) (_ []*murphy.Service, err error) {
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	rows, err := r.queries.ListServices(ctx, ListServicesParams{Before: before, MaxRows: int32(limit)})
+	rows, err := r.queries.ListServices(ctx, ListServicesParams{Before: before, EscalationPolicyIds: policyIDs, MaxRows: int32(limit)})
 	if err != nil {
 		return nil, murphypostgres.Error("service", err)
 	}

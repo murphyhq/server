@@ -232,17 +232,33 @@ const listServices = `-- name: ListServices :many
 SELECT id, name, description, escalation_policy_id, urgency, status, created_at, updated_at
 FROM services
 WHERE id < ?
+  AND (? OR escalation_policy_id IN (/*SLICE:escalation_policy_ids*/?))
 ORDER BY id DESC
 LIMIT ?
 `
 
 type ListServicesParams struct {
-	Before string
-	Limit  int32
+	Before              string
+	AnyPolicy           interface{}
+	EscalationPolicyIds []string
+	Limit               int32
 }
 
 func (q *Queries) ListServices(ctx context.Context, arg ListServicesParams) ([]Service, error) {
-	rows, err := q.db.QueryContext(ctx, listServices, arg.Before, arg.Limit)
+	query := listServices
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.Before)
+	queryParams = append(queryParams, arg.AnyPolicy)
+	if len(arg.EscalationPolicyIds) > 0 {
+		for _, v := range arg.EscalationPolicyIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:escalation_policy_ids*/?", strings.Repeat(",?", len(arg.EscalationPolicyIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:escalation_policy_ids*/?", "NULL", 1)
+	}
+	queryParams = append(queryParams, arg.Limit)
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
 	if err != nil {
 		return nil, err
 	}

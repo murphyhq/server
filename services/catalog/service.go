@@ -14,7 +14,7 @@ import (
 type Repository interface {
 	CreateService(ctx context.Context, service *murphy.Service) error
 	GetService(ctx context.Context, id string) (*murphy.Service, error)
-	ListServices(ctx context.Context, before string, limit int) ([]*murphy.Service, error)
+	ListServices(ctx context.Context, policyIDs []string, before string, limit int) ([]*murphy.Service, error)
 	UpdateService(ctx context.Context, service *murphy.Service) error
 	DeleteService(ctx context.Context, id string) error
 	CreateIntegration(ctx context.Context, integration *murphy.Integration) error
@@ -79,7 +79,7 @@ func (s *Service) GetService(ctx context.Context, id string) (_ *murphy.Service,
 	return service, nil
 }
 
-func (s *Service) ListServices(ctx context.Context, page pagination.Page) (_ []*murphy.Service, _ string, err error) {
+func (s *Service) ListServices(ctx context.Context, policyIDs []string, page pagination.Page) (_ []*murphy.Service, _ string, err error) {
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
@@ -87,7 +87,7 @@ func (s *Service) ListServices(ctx context.Context, page pagination.Page) (_ []*
 	if err != nil {
 		return nil, "", err
 	}
-	services, err := s.repo.ListServices(ctx, window.Before, window.Rows())
+	services, err := s.repo.ListServices(ctx, policyIDs, window.Before, window.Rows())
 	if err != nil {
 		return nil, "", fmt.Errorf("list services: %w", err)
 	}

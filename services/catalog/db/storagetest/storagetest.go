@@ -49,13 +49,26 @@ func Run(t *testing.T, open func(t *testing.T) catalog.Repository) {
 		require.NoError(t, repo.CreateService(t.Context(), first))
 		require.NoError(t, repo.CreateService(t.Context(), second))
 
-		all, err := repo.ListServices(t.Context(), maxID, 10)
+		all, err := repo.ListServices(t.Context(), nil, maxID, 10)
 		require.NoError(t, err)
 		assert.Equal(t, []string{second.GetId(), first.GetId()}, serviceIDs(all))
 
-		page, err := repo.ListServices(t.Context(), second.GetId(), 10)
+		page, err := repo.ListServices(t.Context(), nil, second.GetId(), 10)
 		require.NoError(t, err)
 		assert.Equal(t, []string{first.GetId()}, serviceIDs(page))
+	})
+
+	t.Run("lists only the services of the given policies", func(t *testing.T) {
+		repo := open(t)
+		first, second, other := newService("first"), newService("second"), newService("other")
+		for _, service := range []*murphy.Service{first, second, other} {
+			require.NoError(t, repo.CreateService(t.Context(), service))
+		}
+
+		got, err := repo.ListServices(t.Context(), []string{first.GetEscalationPolicyId(), second.GetEscalationPolicyId()}, maxID, 10)
+
+		require.NoError(t, err)
+		assert.Equal(t, []string{second.GetId(), first.GetId()}, serviceIDs(got))
 	})
 
 	t.Run("updates a service, even to the same values", func(t *testing.T) {

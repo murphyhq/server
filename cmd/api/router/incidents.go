@@ -126,9 +126,6 @@ func (s *Server) GetIncident(ctx context.Context, request GetIncidentRequestObje
 
 func (s *Server) viewerOf(ctx context.Context, incident *murphy.Incident, timeline []*murphy.TimelineEntry, n *names) (IncidentViewer, error) {
 	current := sessionFrom(ctx)
-	if !incident.Open() {
-		return IncidentViewer{}, nil
-	}
 	can := current.caller.Role == murphy.UserRole_USER_ROLE_ADMIN || pagedIn(timeline, current.userID())
 	if !can && incident.GetEscalationPolicyId() != "" {
 		policy, err := s.escalation.GetPolicyRecord(ctx, incident.GetEscalationPolicyId())
@@ -148,7 +145,8 @@ func (s *Server) viewerOf(ctx context.Context, incident *murphy.Incident, timeli
 			can = refused == nil
 		}
 	}
-	return IncidentViewer{CanAcknowledge: can, CanResolve: can}, nil
+	open := can && incident.Open()
+	return IncidentViewer{CanAcknowledge: open, CanResolve: open, CanAddNote: can}, nil
 }
 
 func toTimelineEntry(entry *murphy.TimelineEntry, n *names) TimelineEntry {

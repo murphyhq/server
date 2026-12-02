@@ -569,8 +569,8 @@ func (_c *MockRepository_ListIntegrations_Call) RunAndReturn(run func(ctx contex
 }
 
 // ListServices provides a mock function for the type MockRepository
-func (_mock *MockRepository) ListServices(ctx context.Context, before string, limit int) ([]*murphy.Service, error) {
-	ret := _mock.Called(ctx, before, limit)
+func (_mock *MockRepository) ListServices(ctx context.Context, policyIDs []string, before string, limit int) ([]*murphy.Service, error) {
+	ret := _mock.Called(ctx, policyIDs, before, limit)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListServices")
@@ -578,18 +578,18 @@ func (_mock *MockRepository) ListServices(ctx context.Context, before string, li
 
 	var r0 []*murphy.Service
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int) ([]*murphy.Service, error)); ok {
-		return returnFunc(ctx, before, limit)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, string, int) ([]*murphy.Service, error)); ok {
+		return returnFunc(ctx, policyIDs, before, limit)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int) []*murphy.Service); ok {
-		r0 = returnFunc(ctx, before, limit)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, string, int) []*murphy.Service); ok {
+		r0 = returnFunc(ctx, policyIDs, before, limit)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*murphy.Service)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int) error); ok {
-		r1 = returnFunc(ctx, before, limit)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []string, string, int) error); ok {
+		r1 = returnFunc(ctx, policyIDs, before, limit)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -603,30 +603,36 @@ type MockRepository_ListServices_Call struct {
 
 // ListServices is a helper method to define mock.On call
 //   - ctx context.Context
+//   - policyIDs []string
 //   - before string
 //   - limit int
-func (_e *MockRepository_Expecter) ListServices(ctx any, before any, limit any) *MockRepository_ListServices_Call {
-	return &MockRepository_ListServices_Call{Call: _e.mock.On("ListServices", ctx, before, limit)}
+func (_e *MockRepository_Expecter) ListServices(ctx any, policyIDs any, before any, limit any) *MockRepository_ListServices_Call {
+	return &MockRepository_ListServices_Call{Call: _e.mock.On("ListServices", ctx, policyIDs, before, limit)}
 }
 
-func (_c *MockRepository_ListServices_Call) Run(run func(ctx context.Context, before string, limit int)) *MockRepository_ListServices_Call {
+func (_c *MockRepository_ListServices_Call) Run(run func(ctx context.Context, policyIDs []string, before string, limit int)) *MockRepository_ListServices_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 string
+		var arg1 []string
 		if args[1] != nil {
-			arg1 = args[1].(string)
+			arg1 = args[1].([]string)
 		}
-		var arg2 int
+		var arg2 string
 		if args[2] != nil {
-			arg2 = args[2].(int)
+			arg2 = args[2].(string)
+		}
+		var arg3 int
+		if args[3] != nil {
+			arg3 = args[3].(int)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
 		)
 	})
 	return _c
@@ -637,7 +643,7 @@ func (_c *MockRepository_ListServices_Call) Return(services []*murphy.Service, e
 	return _c
 }
 
-func (_c *MockRepository_ListServices_Call) RunAndReturn(run func(ctx context.Context, before string, limit int) ([]*murphy.Service, error)) *MockRepository_ListServices_Call {
+func (_c *MockRepository_ListServices_Call) RunAndReturn(run func(ctx context.Context, policyIDs []string, before string, limit int) ([]*murphy.Service, error)) *MockRepository_ListServices_Call {
 	_c.Call.Return(run)
 	return _c
 }

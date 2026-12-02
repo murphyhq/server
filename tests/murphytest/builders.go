@@ -470,3 +470,11 @@ func escalationLevels(levels []Level) []client.EscalationLevel {
 func Within(delay time.Duration, targets ...client.EscalationTarget) Level {
 	return Level{Delay: delay, Targets: targets}
 }
+
+func ServiceIDs(services []client.Service) []string {
+	ids := make([]string, len(services))
+	for i, service := range services {
+		ids[i] = service.Id
+	}
+	return ids
+}

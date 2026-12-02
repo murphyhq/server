@@ -11,6 +11,7 @@ WHERE id = sqlc.arg(id);
 SELECT id, name, description, escalation_policy_id, urgency, status, created_at, updated_at
 FROM services
 WHERE id < sqlc.arg(before)
+  AND (sqlc.arg(any_policy) OR escalation_policy_id IN (sqlc.slice(escalation_policy_ids)))
 ORDER BY id DESC
 LIMIT ?;
 
