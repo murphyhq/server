@@ -333,3 +333,37 @@ func TestNotesStayOnTheTimelineAfterTheIncidentIsResolved(t *testing.T) {
 		murphytest.ActedBy(client.TimelineEntryTypeNote, bo, bo),
 	)
 }
+
+func TestEscalatingNowPagesTheNextLevelWithoutWaiting(t *testing.T) {
+	m := murphytest.New(t)
+	ana := m.Member(murphytest.Ana)
+	bo, cy := m.User(murphytest.WithWebhook()), m.User(murphytest.WithWebhook())
+	service := m.Service(murphytest.Levels(murphytest.Within(time.Hour, bo.Target()), murphytest.Within(time.Hour, cy.Target())))
+	incident := service.Fire("disk-full")
+	incident.WaitFor(murphytest.Paged(bo))
+
+	escalated := incident.Escalate()
+
+	assert.Equal(t, int32(2), escalated.Escalation.Level)
+	incident.WaitFor(
+		murphytest.Paged(bo, cy),
+		murphytest.ActedBy(client.TimelineEntryTypeEscalated, ana.User),
+		murphytest.Summaries(client.TimelineEntryTypeEscalated, "Level 1 paged "+bo.Name, "Escalated to level 2 by "+ana.Name, "Level 2 paged "+cy.Name),
+	)
+	cy.Webhook().WaitForWebhooks(1)
+}
+
+func TestEscalatingAnAcknowledgedIncidentTriggersItForTheNextLevel(t *testing.T) {
+	m := murphytest.New(t)
+	bo, cy := m.User(murphytest.WithWebhook()), m.User(murphytest.WithWebhook())
+	service := m.Service(murphytest.Levels(murphytest.Within(time.Hour, bo.Target()), murphytest.Within(time.Hour, cy.Target())))
+	incident := service.Fire("disk-full")
+	incident.WaitFor(murphytest.Paged(bo))
+	incident.Acknowledge()
+
+	escalated := incident.Escalate()
+
+	assert.Equal(t, client.IncidentStatusTriggered, escalated.Status)
+	assert.Nil(t, escalated.AcknowledgedAt)
+	incident.WaitFor(murphytest.Paged(bo, cy))
+}

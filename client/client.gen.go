@@ -715,7 +715,10 @@ type IncidentViewer struct {
 
 	// CanAddNote Also after the incident is resolved.
 	CanAddNote bool `json:"can_add_note"`
-	CanResolve bool `json:"can_resolve"`
+
+	// CanEscalate False once escalation is exhausted.
+	CanEscalate bool `json:"can_escalate"`
+	CanResolve  bool `json:"can_resolve"`
 }
 
 // IncidentWithTimeline defines model for IncidentWithTimeline.
@@ -1271,11 +1274,11 @@ type TimelineEntry struct {
 	// Summary What happened, in a sentence that names the people involved as they're called now.
 	Summary string `json:"summary"`
 
-	// Type `triggered` with an actor is an incident opened by hand. `notified` is a page that reached someone. Telling people an incident was acknowledged or resolved appears only when it fails, as `notification_failed`.
+	// Type `triggered` with an actor is an incident opened by hand, and `escalated` with an actor was escalated by hand; the page that follows is its own `escalated` entry. `notified` is a page that reached someone. Telling people an incident was acknowledged or resolved appears only when it fails, as `notification_failed`.
 	Type TimelineEntryType `json:"type"`
 }
 
-// TimelineEntryType `triggered` with an actor is an incident opened by hand. `notified` is a page that reached someone. Telling people an incident was acknowledged or resolved appears only when it fails, as `notification_failed`.
+// TimelineEntryType `triggered` with an actor is an incident opened by hand, and `escalated` with an actor was escalated by hand; the page that follows is its own `escalated` entry. `notified` is a page that reached someone. Telling people an incident was acknowledged or resolved appears only when it fails, as `notification_failed`.
 type TimelineEntryType string
 
 // TimelineEscalation defines model for TimelineEscalation.
@@ -1467,6 +1470,12 @@ type OpenIncidentParams struct {
 
 // AcknowledgeIncidentParams defines parameters for AcknowledgeIncident.
 type AcknowledgeIncidentParams struct {
+	// IdempotencyKey Makes retries safe. A retry with the same key and request returns the original response for 24 hours; the same key with a different request is rejected with 422, and a retry while the first request is still running gets 409.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// EscalateIncidentParams defines parameters for EscalateIncident.
+type EscalateIncidentParams struct {
 	// IdempotencyKey Makes retries safe. A retry with the same key and request returns the original response for 24 hours; the same key with a different request is rejected with 422, and a retry while the first request is still running gets 409.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
@@ -2031,6 +2040,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/incidents/{id}/acknowledge (the `AcknowledgeIncident` operationId).
 	AcknowledgeIncident(ctx context.Context, id ID, params *AcknowledgeIncidentParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EscalateIncident Escalate an incident to its next level now
+	//
+	// Pages the next level without waiting for the current level's delay, and goes on from there as usual. After the last level, a repeat starts again at the first. An acknowledged incident is triggered again, so the next level has to acknowledge it. A resolved incident, or one whose escalation is exhausted, can't be escalated.
+	//
+	// Corresponds with POST /v1/incidents/{id}/escalate (the `EscalateIncident` operationId).
+	EscalateIncident(ctx context.Context, id ID, params *EscalateIncidentParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AddIncidentNoteWithBody Add a note to an incident's timeline
 	//
@@ -3097,6 +3113,23 @@ func (c *Client) GetIncident(ctx context.Context, id ID, reqEditors ...RequestEd
 // Corresponds with POST /v1/incidents/{id}/acknowledge (the `AcknowledgeIncident` operationId).
 func (c *Client) AcknowledgeIncident(ctx context.Context, id ID, params *AcknowledgeIncidentParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAcknowledgeIncidentRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EscalateIncident Escalate an incident to its next level now
+//
+// Pages the next level without waiting for the current level's delay, and goes on from there as usual. After the last level, a repeat starts again at the first. An acknowledged incident is triggered again, so the next level has to acknowledge it. A resolved incident, or one whose escalation is exhausted, can't be escalated.
+//
+// Corresponds with POST /v1/incidents/{id}/escalate (the `EscalateIncident` operationId).
+func (c *Client) EscalateIncident(ctx context.Context, id ID, params *EscalateIncidentParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEscalateIncidentRequest(c.Server, id, params)
 	if err != nil {
 		return nil, err
 	}
@@ -5671,6 +5704,55 @@ func NewAcknowledgeIncidentRequest(server string, id ID, params *AcknowledgeInci
 	}
 
 	operationPath := fmt.Sprintf("/v1/incidents/%s/acknowledge", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewEscalateIncidentRequest constructs an http.Request for the EscalateIncident method
+func NewEscalateIncidentRequest(server string, id ID, params *EscalateIncidentParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/incidents/%s/escalate", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -8860,6 +8942,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/incidents/{id}/acknowledge (the `AcknowledgeIncident` operationId).
 	AcknowledgeIncidentWithResponse(ctx context.Context, id ID, params *AcknowledgeIncidentParams, reqEditors ...RequestEditorFn) (*AcknowledgeIncidentResponse, error)
 
+	// EscalateIncidentWithResponse Escalate an incident to its next level now
+	//
+	// Pages the next level without waiting for the current level's delay, and goes on from there as usual. After the last level, a repeat starts again at the first. An acknowledged incident is triggered again, so the next level has to acknowledge it. A resolved incident, or one whose escalation is exhausted, can't be escalated.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/incidents/{id}/escalate (the `EscalateIncident` operationId).
+	EscalateIncidentWithResponse(ctx context.Context, id ID, params *EscalateIncidentParams, reqEditors ...RequestEditorFn) (*EscalateIncidentResponse, error)
+
 	// AddIncidentNoteWithBodyWithResponse Add a note to an incident's timeline
 	//
 	// Notes are kept as written, and can be added to resolved incidents too. Adding one notifies nobody.
@@ -10727,6 +10818,68 @@ func (r AcknowledgeIncidentResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r AcknowledgeIncidentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type EscalateIncidentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Incident
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Problem
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r EscalateIncidentResponse) GetJSON200() *Incident {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r EscalateIncidentResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r EscalateIncidentResponse) GetApplicationproblemJSON409() *Problem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r EscalateIncidentResponse) GetApplicationproblemJSON422() *Problem {
+	return r.ApplicationproblemJSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r EscalateIncidentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EscalateIncidentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EscalateIncidentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EscalateIncidentResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -14236,6 +14389,21 @@ func (c *ClientWithResponses) AcknowledgeIncidentWithResponse(ctx context.Contex
 	return ParseAcknowledgeIncidentResponse(rsp)
 }
 
+// EscalateIncidentWithResponse Escalate an incident to its next level now
+//
+// Pages the next level without waiting for the current level's delay, and goes on from there as usual. After the last level, a repeat starts again at the first. An acknowledged incident is triggered again, so the next level has to acknowledge it. A resolved incident, or one whose escalation is exhausted, can't be escalated.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/incidents/{id}/escalate (the `EscalateIncident` operationId).
+func (c *ClientWithResponses) EscalateIncidentWithResponse(ctx context.Context, id ID, params *EscalateIncidentParams, reqEditors ...RequestEditorFn) (*EscalateIncidentResponse, error) {
+	rsp, err := c.EscalateIncident(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEscalateIncidentResponse(rsp)
+}
+
 // AddIncidentNoteWithBodyWithResponse Add a note to an incident's timeline
 //
 // Notes are kept as written, and can be added to resolved incidents too. Adding one notifies nobody.
@@ -16226,6 +16394,53 @@ func ParseAcknowledgeIncidentResponse(rsp *http.Response) (*AcknowledgeIncidentR
 	}
 
 	response := &AcknowledgeIncidentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Incident
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseEscalateIncidentResponse parses an HTTP response from a EscalateIncidentWithResponse call
+func ParseEscalateIncidentResponse(rsp *http.Response) (*EscalateIncidentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EscalateIncidentResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

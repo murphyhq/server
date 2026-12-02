@@ -170,6 +170,45 @@ func TestEscalationIsExhaustedAfterItsRepeats(t *testing.T) {
 	assert.Equal(t, []murphy.TimelineEntryType{murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ESCALATION_EXHAUSTED}, entries(decision))
 }
 
+func TestEscalatingNowPagesTheNextLevelAndRestartsItsDelay(t *testing.T) {
+	decision := incidents.EscalateIncident(incidentAt(1, 1), twoLevels(), murphy.UserActor(ana), murphy.Now())
+
+	assert.Equal(t, []int32{2, 1}, []int32{decision.Incident.GetEscalationLevel(), decision.Incident.GetEscalationRound()})
+	assert.True(t, decision.CancelTimers, "the current level's timer no longer applies")
+	assert.Equal(t, []murphy.IncidentVerb{murphy.IncidentVerb_INCIDENT_VERB_ESCALATED}, verbs(decision))
+	assert.Equal(t, []int32{1, 2}, []int32{decision.NextTimer.GetEscalationLevel(), decision.NextTimer.GetEscalationRound()}, "the repeat after the last level")
+	assert.WithinDuration(t, time.Now().Add(10*time.Minute), decision.NextTimer.GetDueAt().AsTime(), time.Second, "after the second level's delay")
+	require.Len(t, decision.Timeline, 1)
+	assert.Equal(t, murphy.UserActor(ana), decision.Timeline[0].GetActor())
+	assert.Equal(t, int32(2), decision.Timeline[0].GetEscalation().GetLevel())
+}
+
+func TestEscalatingAnAcknowledgedIncidentTriggersItAgain(t *testing.T) {
+	acknowledged := incidentAt(1, 1)
+	acknowledged.Status, acknowledged.AcknowledgedAt = murphy.IncidentStatus_INCIDENT_STATUS_ACKNOWLEDGED, murphy.Now()
+
+	decision := incidents.EscalateIncident(acknowledged, twoLevels(), murphy.UserActor(ana), murphy.Now())
+
+	assert.Equal(t, murphy.IncidentStatus_INCIDENT_STATUS_TRIGGERED, decision.Incident.GetStatus())
+	assert.Nil(t, decision.Incident.GetAcknowledgedAt())
+	assert.Equal(t, murphy.IncidentStatus_INCIDENT_STATUS_ACKNOWLEDGED, decision.Announce[0].Previous.GetStatus())
+}
+
+func TestEscalatingFromTheLastLevelStartsTheRepeat(t *testing.T) {
+	decision := incidents.EscalateIncident(incidentAt(2, 1), twoLevels(), murphy.UserActor(ana), murphy.Now())
+
+	assert.Equal(t, []int32{1, 2}, []int32{decision.Incident.GetEscalationLevel(), decision.Incident.GetEscalationRound()})
+}
+
+func TestThereIsNothingToEscalateToOnceTheRepeatsAreUsedOrTheIncidentIsResolved(t *testing.T) {
+	resolved := incidentAt(1, 1)
+	resolved.Status = murphy.IncidentStatus_INCIDENT_STATUS_RESOLVED
+
+	assert.Nil(t, incidents.EscalateIncident(incidentAt(2, 2), twoLevels(), murphy.UserActor(ana), murphy.Now()))
+	assert.Nil(t, incidents.EscalateIncident(resolved, twoLevels(), murphy.UserActor(ana), murphy.Now()))
+	assert.Nil(t, incidents.EscalateIncident(incidentAt(1, 1), nil, murphy.UserActor(ana), murphy.Now()), "the policy is gone")
+}
+
 func TestATimerThatIsNoLongerNeededDecidesNothing(t *testing.T) {
 	acknowledged := incidentAt(1, 1)
 	acknowledged.Status = murphy.IncidentStatus_INCIDENT_STATUS_ACKNOWLEDGED
@@ -355,12 +394,15 @@ func TestWhoActedAndSomeoneDeletedAreNamed(t *testing.T) {
 	assert.Equal(t, "Acknowledged by deploys", incidents.Summary(byScript, named), "a service account is named like a person")
 }
 
-func TestWhoOpenedAnIncidentOrAddedANoteIsNamed(t *testing.T) {
+func TestWhoOpenedEscalatedOrAddedANoteIsNamed(t *testing.T) {
 	opened := &murphy.TimelineEntry{Type: murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_TRIGGERED, Actor: murphy.UserActor("bo")}
 	noted := &murphy.TimelineEntry{Type: murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_NOTE, Actor: murphy.UserActor("ana"), Note: "Rolled back"}
 	byAlert := &murphy.TimelineEntry{Type: murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_TRIGGERED, Summary: "Disk almost full"}
 
 	assert.Equal(t, "Opened by Bo", incidents.Summary(opened, named))
+	assert.Equal(t, "Escalated to level 2 by Ana", incidents.Summary(&murphy.TimelineEntry{
+		Type: murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ESCALATED, Actor: murphy.UserActor("ana"), Escalation: &murphy.TimelineEscalation{Level: 2, Round: 1},
+	}, named))
 	assert.Equal(t, "Ana added a note", incidents.Summary(noted, named))
 	assert.Equal(t, "Disk almost full", incidents.Summary(byAlert, named), "an alert's incident keeps the alert's summary")
 }

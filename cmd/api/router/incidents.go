@@ -146,7 +146,7 @@ func (s *Server) viewerOf(ctx context.Context, incident *murphy.Incident, timeli
 		}
 	}
 	open := can && incident.Open()
-	return IncidentViewer{CanAcknowledge: open, CanResolve: open, CanAddNote: can}, nil
+	return IncidentViewer{CanAcknowledge: open, CanResolve: open, CanEscalate: open && !incident.GetEscalationExhausted(), CanAddNote: can}, nil
 }
 
 func toTimelineEntry(entry *murphy.TimelineEntry, n *names) TimelineEntry {
@@ -273,6 +273,18 @@ func (s *Server) AcknowledgeIncident(ctx context.Context, request AcknowledgeInc
 		return nil, err
 	}
 	return AcknowledgeIncident200JSONResponse(toIncident(incident, nil)), nil
+}
+
+func (s *Server) EscalateIncident(ctx context.Context, request EscalateIncidentRequestObject) (_ EscalateIncidentResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	telemetry.Collect(ctx, telemetry.WithField("incident.id", request.Id))
+	incident, err := s.incidents.Escalate(ctx, request.Id, sessionFrom(ctx).caller.Actor)
+	if err != nil {
+		return nil, err
+	}
+	return EscalateIncident200JSONResponse(toIncident(incident, nil)), nil
 }
 
 func (s *Server) ResolveIncident(ctx context.Context, request ResolveIncidentRequestObject) (_ ResolveIncidentResponseObject, err error) {
