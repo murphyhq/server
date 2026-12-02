@@ -42,7 +42,6 @@ type IncidentResponders interface {
 
 type rule struct {
 	adminOnly bool
-	anyone    bool
 	person    bool
 	check     func(a *access, ctx context.Context, c caller, id string) error
 	owner     func(a *access, ctx context.Context, id string) ([]string, error)
@@ -50,7 +49,7 @@ type rule struct {
 }
 
 var rules = map[string]rule{
-	"sessions:own":        {anyone: true, person: true},
+	"self":                {person: true},
 	"install:manage":      {adminOnly: true},
 	"users:self":          {check: (*access).isSelf},
 	"incidents:respond":   {check: (*access).respondsTo},
@@ -94,7 +93,7 @@ func requireAccess(a *access) MiddlewareFunc {
 			current := sessionFrom(r.Context())
 			grants := a.grants[r.Pattern]
 			if current != nil && !current.caller.Actor.IsUser() && slices.ContainsFunc(grants, personal) {
-				httpserver.WriteError(w, r, &murphy.ForbiddenError{Reason: "this belongs to a person, and service accounts can't use it"})
+				httpserver.WriteError(w, r, &murphy.ForbiddenError{Reason: "only people can do this, not service accounts"})
 				return
 			}
 			if current == nil || len(grants) == 0 || current.caller.Role == murphy.UserRole_USER_ROLE_ADMIN {
@@ -129,7 +128,7 @@ func personal(g grant) bool {
 func (a *access) allows(ctx context.Context, c caller, scope string, ids []string) error {
 	rule := rules[scope]
 	switch {
-	case rule.anyone:
+	case rule.person:
 		return nil
 	case rule.adminOnly:
 		return &murphy.ForbiddenError{Reason: "only admins can do this"}
@@ -328,7 +327,7 @@ func resourceOf(path string, rule rule, declared any) (resource, error) {
 		field, optional := strings.CutSuffix(strings.TrimPrefix(text, "body."), "?")
 		return resource{inBody: strings.Split(field, "."), optional: optional}, nil
 	}
-	if rule.anyone || rule.adminOnly {
+	if rule.person || rule.adminOnly {
 		return resource{}, nil
 	}
 	if !strings.Contains(path, "{id}") {

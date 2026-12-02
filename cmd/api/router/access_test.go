@@ -304,7 +304,7 @@ func TestChangingSomeoneElseIsRefused(t *testing.T) {
 func TestYourOwnSessionsAreAlwaysYours(t *testing.T) {
 	i := newInstall(t)
 
-	err := i.access.allows(t.Context(), i.access.caller(t.Context(), "bo"), "sessions:own", nil)
+	err := i.access.allows(t.Context(), i.access.caller(t.Context(), "bo"), "self", nil)
 
 	assert.NoError(t, err)
 }

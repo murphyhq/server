@@ -118,8 +118,8 @@ paths:
     get:
       operationId: listSessions
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: List your sessions
       description: Your sessions that are still active, newest first.
       tags: [auth]
@@ -138,8 +138,8 @@ paths:
     delete:
       operationId: signOutEverywhere
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Sign out everywhere
       description: Ends all your sessions at once, this one included, and discards your unused one-time codes, such as connect codes.
       tags: [auth]
@@ -177,8 +177,8 @@ paths:
     delete:
       operationId: endSession
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: End one of your sessions
       description: Ends one of your own sessions at once, such as a lost phone's.
       tags: [auth]
@@ -193,8 +193,8 @@ paths:
     post:
       operationId: createConnectCode
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Connect the app
       description: Creates a one-time code that signs the app in as you, valid for 45 seconds. Show its link as a QR code for the app to scan.
       tags: [auth]
@@ -211,8 +211,8 @@ paths:
     get:
       operationId: getSession
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Get the current session
       tags: [auth]
       responses:
@@ -225,8 +225,8 @@ paths:
     delete:
       operationId: signOut
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Sign out
       description: Ends the current session at once.
       tags: [auth]
@@ -759,8 +759,8 @@ paths:
     get:
       operationId: listContactMethods
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: List your contact methods
       tags: [people]
       responses:
@@ -773,8 +773,8 @@ paths:
     post:
       operationId: createContactMethod
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Add a contact method
       tags: [people]
       parameters:
@@ -802,8 +802,8 @@ paths:
     get:
       operationId: listNotificationRules
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: How you're paged, for each urgency
       description: "Always lists both urgencies. If you haven't set your own steps for an urgency you get the default (`custom` is false), worked out from your working contact methods: pushes at once, everything else 2 minutes later, or everything at once when they have no push."
       tags: [people]
@@ -824,8 +824,8 @@ paths:
     put:
       operationId: setNotificationRule
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Set how you're paged for an urgency
       description: "Replaces all of the urgency's steps. A page starts every step whose delay has passed, counted from when you were paged, and acknowledging or resolving the incident cancels the steps still waiting. One step must have a delay of 0, so a page always reaches someone at once."
       tags: [people]
@@ -847,8 +847,8 @@ paths:
     delete:
       operationId: resetNotificationRule
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Go back to the default for an urgency
       tags: [people]
       responses:
@@ -858,8 +858,8 @@ paths:
     get:
       operationId: listNotificationPreferences
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Which channels bring you each kind of informational notification
       description: "Always lists every kind. If you haven't chosen for a kind, you get the default (`custom` is false): incident updates by push, shift reminders by push and email, covers by email. Pages don't follow preferences; they follow your paging rules."
       tags: [people]
@@ -880,8 +880,8 @@ paths:
     put:
       operationId: setNotificationPreference
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Choose the channels for a kind of informational notification
       description: "A channel means every working contact method of that type: `email` reaches all of your email addresses. No channels turns the kind off."
       tags: [people]
@@ -903,8 +903,8 @@ paths:
     delete:
       operationId: resetNotificationPreference
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Go back to the default for a kind
       tags: [people]
       responses:
@@ -914,8 +914,8 @@ paths:
     post:
       operationId: sendTestPage
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Send yourself a test page, to check you can be reached
       description: "Sends a test to every contact method in your steps for high urgency, all at once rather than with their delays, or only to the one named. Sending is asynchronous: each delivery starts `pending`, and reading the test page shows whether it was sent or why it failed. A test page is on no incident, and only ever goes to the person who signed in. One test page per person per minute."
       tags: [people]
@@ -948,8 +948,8 @@ paths:
     get:
       operationId: getTestPage
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: See whether your test page reached each contact method
       description: Only your own test pages; anyone else's is not found.
       tags: [people]
@@ -968,8 +968,8 @@ paths:
     get:
       operationId: getContactMethod
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Get a contact method
       tags: [people]
       responses:
@@ -984,8 +984,8 @@ paths:
     put:
       operationId: updateContactMethod
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Update a contact method
       tags: [people]
       requestBody:
@@ -1008,8 +1008,8 @@ paths:
     delete:
       operationId: deleteContactMethod
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Delete a contact method
       tags: [people]
       responses:
