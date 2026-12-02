@@ -35,6 +35,39 @@ func TestASessionMurphyNeverIssuedIsRefused(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, got.StatusCode())
 }
 
+func TestAServiceAccountsTokenSetsUpTheInstallLikeAnAdmin(t *testing.T) {
+	m := murphytest.New(t)
+	terraform := m.ServiceAccount()
+
+	got, err := terraform.API.CreateTeamWithResponse(t.Context(), nil, client.TeamInput{Name: m.Name("team")})
+
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusCreated, got.StatusCode())
+}
+
+func TestARevokedTokenStopsWorkingAtOnce(t *testing.T) {
+	m := murphytest.New(t)
+	terraform := m.ServiceAccount()
+	revoked, err := m.API.DeleteApiTokenWithResponse(t.Context(), terraform.ID, terraform.TokenID)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusNoContent, revoked.StatusCode())
+
+	got, err := terraform.API.ListServicesWithResponse(t.Context(), nil)
+
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusUnauthorized, got.StatusCode())
+}
+
+func TestAServiceAccountHasNothingOfAPersons(t *testing.T) {
+	m := murphytest.New(t)
+	terraform := m.ServiceAccount()
+
+	got, err := terraform.API.ListContactMethodsWithResponse(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusForbidden, got.StatusCode(), "no contact methods, rules, preferences or sessions")
+}
+
 func TestAnInvalidIdentityTokenSignsNobodyIn(t *testing.T) {
 	m := murphytest.New(t)
 

@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/murphyhq/server"
+	"github.com/murphyhq/server/services/people"
 )
 
 const (
@@ -81,7 +82,7 @@ func (i *install) member(userID, team string, role murphy.TeamRole) string {
 
 type call struct {
 	role    murphy.UserRole
-	userID  string
+	actor   *murphy.Actor
 	method  string
 	pattern string
 	target  string
@@ -99,7 +100,7 @@ func (i *install) send(t *testing.T, c call) int {
 	mux.Handle(c.method+" "+c.pattern, requireAccess(rules)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })))
 	request := httptest.NewRequest(c.method, c.target, strings.NewReader(c.body))
 	if c.signed {
-		session := &currentSession{session: &murphy.Session{UserId: c.userID}, role: c.role}
+		session := &currentSession{caller: &people.Caller{Actor: c.actor, Role: c.role}}
 		request = request.WithContext(context.WithValue(request.Context(), sessionContext{}, session))
 	}
 	answer := httptest.NewRecorder()
@@ -107,8 +108,12 @@ func (i *install) send(t *testing.T, c call) int {
 	return answer.Code
 }
 
+func asServiceAccount() call {
+	return call{role: murphy.UserRole_USER_ROLE_ADMIN, actor: murphy.ServiceAccountActor("terraform"), signed: true}
+}
+
 func asMember(userID string) call {
-	return call{role: murphy.UserRole_USER_ROLE_MEMBER, userID: userID, signed: true}
+	return call{role: murphy.UserRole_USER_ROLE_MEMBER, actor: murphy.UserActor(userID), signed: true}
 }
 
 func (c call) to(method, pattern, target string) call {
@@ -170,11 +175,27 @@ func TestAScopeWithNothingToCheckStopsTheServerFromStarting(t *testing.T) {
 
 func TestAdminsPassWithoutLookingAnythingUp(t *testing.T) {
 	i := newInstall(t)
-	admin := call{role: murphy.UserRole_USER_ROLE_ADMIN, userID: "ana", signed: true}
+	admin := call{role: murphy.UserRole_USER_ROLE_ADMIN, actor: murphy.UserActor("ana"), signed: true}
 
 	got := i.send(t, admin.to(http.MethodDelete, "/v1/services/{id}", "/v1/services/a-service-nobody-looks-up"))
 
 	assert.Equal(t, http.StatusNoContent, got)
+}
+
+func TestAServiceAccountManagesTheInstallLikeAnAdmin(t *testing.T) {
+	i := newInstall(t)
+
+	got := i.send(t, asServiceAccount().to(http.MethodPost, "/v1/teams", "/v1/teams").with(`{"name":"payments"}`))
+
+	assert.Equal(t, http.StatusNoContent, got)
+}
+
+func TestAServiceAccountCantUseWhatBelongsToAPerson(t *testing.T) {
+	i := newInstall(t)
+
+	got := i.send(t, asServiceAccount().to(http.MethodGet, "/v1/contact-methods", "/v1/contact-methods"))
+
+	assert.Equal(t, http.StatusForbidden, got, "it has no contact methods, rules, preferences or sessions of its own")
 }
 
 func TestAMemberAllowedReachesTheHandler(t *testing.T) {
@@ -283,7 +304,7 @@ func TestChangingSomeoneElseIsRefused(t *testing.T) {
 func TestYourOwnSessionsAreAlwaysYours(t *testing.T) {
 	i := newInstall(t)
 
-	err := i.access.allows(t.Context(), i.access.caller(t.Context(), "bo"), "sessions:own", nil)
+	err := i.access.allows(t.Context(), i.access.caller(t.Context(), "bo"), "self", nil)
 
 	assert.NoError(t, err)
 }

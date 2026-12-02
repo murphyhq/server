@@ -42,14 +42,14 @@ type IncidentResponders interface {
 
 type rule struct {
 	adminOnly bool
-	anyone    bool
+	person    bool
 	check     func(a *access, ctx context.Context, c caller, id string) error
 	owner     func(a *access, ctx context.Context, id string) ([]string, error)
 	covers    bool
 }
 
 var rules = map[string]rule{
-	"sessions:own":        {anyone: true},
+	"self":                {person: true},
 	"install:manage":      {adminOnly: true},
 	"users:self":          {check: (*access).isSelf},
 	"incidents:respond":   {check: (*access).respondsTo},
@@ -92,7 +92,11 @@ func requireAccess(a *access) MiddlewareFunc {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			current := sessionFrom(r.Context())
 			grants := a.grants[r.Pattern]
-			if current == nil || len(grants) == 0 || current.role == murphy.UserRole_USER_ROLE_ADMIN {
+			if current != nil && !current.caller.Actor.IsUser() && slices.ContainsFunc(grants, personal) {
+				httpserver.WriteError(w, r, &murphy.ForbiddenError{Reason: "only people can do this, not service accounts"})
+				return
+			}
+			if current == nil || len(grants) == 0 || current.caller.Role == murphy.UserRole_USER_ROLE_ADMIN {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -101,7 +105,7 @@ func requireAccess(a *access) MiddlewareFunc {
 				httpserver.WriteProblem(w, r, http.StatusBadRequest, "the request body is not valid JSON")
 				return
 			}
-			c := a.caller(r.Context(), current.session.GetUserId())
+			c := a.caller(r.Context(), current.userID())
 			for _, g := range grants {
 				ids, applies := g.resource.in(r, body)
 				if !applies {
@@ -117,10 +121,14 @@ func requireAccess(a *access) MiddlewareFunc {
 	}
 }
 
+func personal(g grant) bool {
+	return rules[g.scope].person
+}
+
 func (a *access) allows(ctx context.Context, c caller, scope string, ids []string) error {
 	rule := rules[scope]
 	switch {
-	case rule.anyone:
+	case rule.person:
 		return nil
 	case rule.adminOnly:
 		return &murphy.ForbiddenError{Reason: "only admins can do this"}
@@ -319,7 +327,7 @@ func resourceOf(path string, rule rule, declared any) (resource, error) {
 		field, optional := strings.CutSuffix(strings.TrimPrefix(text, "body."), "?")
 		return resource{inBody: strings.Split(field, "."), optional: optional}, nil
 	}
-	if rule.anyone || rule.adminOnly {
+	if rule.person || rule.adminOnly {
 		return resource{}, nil
 	}
 	if !strings.Contains(path, "{id}") {

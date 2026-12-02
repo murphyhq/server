@@ -8,6 +8,17 @@ import (
 	"time"
 )
 
+type ApiToken struct {
+	ID               string
+	ServiceAccountID string
+	Name             string
+	TokenHash        []byte
+	ExpiresAt        *time.Time
+	LastUsedAt       *time.Time
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
 type ContactMethod struct {
 	ID             string
 	UserID         string
@@ -66,6 +77,13 @@ type Password struct {
 	ID        string
 	UserID    string
 	Hash      string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type ServiceAccount struct {
+	ID        string
+	Name      string
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }

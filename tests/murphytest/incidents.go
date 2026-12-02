@@ -324,13 +324,17 @@ func notification(kind client.TimelineEntryType, user *User, channel client.Cont
 	}
 }
 
-func ActedBy(kind client.TimelineEntryType, users ...*User) Expectation {
-	want := make([]client.Reference, len(users))
-	for i, user := range users {
-		want[i] = user.Reference()
+type Acting interface {
+	Actor() client.Actor
+}
+
+func ActedBy(kind client.TimelineEntryType, who ...Acting) Expectation {
+	want := make([]client.Actor, len(who))
+	for i, actor := range who {
+		want[i] = actor.Actor()
 	}
 	return func(c *assert.CollectT, incident *client.IncidentWithTimeline) {
-		var actors []client.Reference
+		var actors []client.Actor
 		for _, entry := range incident.Timeline {
 			if entry.Type == kind && entry.Actor != nil {
 				actors = append(actors, *entry.Actor)

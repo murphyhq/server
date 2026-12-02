@@ -363,6 +363,72 @@ func Run(t *testing.T, open func(t *testing.T) Storage) {
 		assert.ErrorIs(t, repo.CreateTeam(t.Context(), newTeam("platform")), murphy.ErrConflict)
 	})
 
+	t.Run("refuses a second service account with the same name", func(t *testing.T) {
+		repo := open(t)
+		require.NoError(t, repo.CreateServiceAccount(t.Context(), newServiceAccount("terraform")))
+
+		assert.ErrorIs(t, repo.CreateServiceAccount(t.Context(), newServiceAccount("terraform")), murphy.ErrConflict)
+	})
+
+	t.Run("an API token works until it expires, and says when it was last used", func(t *testing.T) {
+		repo := open(t)
+		account := newServiceAccount("terraform")
+		now := time.Now().UTC()
+		lasting, expired := newApiToken(account, "lasting", nil), newApiToken(account, "expired", timestamppb.New(now.Add(-time.Minute)))
+		require.NoError(t, repo.CreateServiceAccount(t.Context(), account))
+		require.NoError(t, repo.CreateApiToken(t.Context(), lasting))
+		require.NoError(t, repo.CreateApiToken(t.Context(), expired))
+
+		active, err := repo.GetActiveApiToken(t.Context(), []byte("lasting"), now)
+		require.NoError(t, err)
+		_, past := repo.GetActiveApiToken(t.Context(), []byte("expired"), now)
+		require.NoError(t, repo.MarkApiTokenUsed(t.Context(), lasting.GetId(), now))
+		listed, err := repo.ListApiTokens(t.Context(), account.GetId(), maxID, 10)
+		require.NoError(t, err)
+
+		assert.Equal(t, account.GetId(), active.GetServiceAccountId())
+		assert.ErrorIs(t, past, murphy.ErrNotFound)
+		assert.Equal(t, []string{expired.GetId(), lasting.GetId()}, tokenIDs(listed), "newest first")
+		assert.WithinDuration(t, now, listed[1].GetLastUsedAt().AsTime(), time.Millisecond)
+	})
+
+	t.Run("an API token is revoked only through its own service account, and goes with it", func(t *testing.T) {
+		repo := open(t)
+		terraform, ci := newServiceAccount("terraform"), newServiceAccount("ci")
+		first, second := newApiToken(terraform, "first", nil), newApiToken(terraform, "second", nil)
+		require.NoError(t, repo.CreateServiceAccount(t.Context(), terraform))
+		require.NoError(t, repo.CreateServiceAccount(t.Context(), ci))
+		require.NoError(t, repo.CreateApiToken(t.Context(), first))
+		require.NoError(t, repo.CreateApiToken(t.Context(), second))
+
+		otherAccount := repo.DeleteApiToken(t.Context(), ci.GetId(), first.GetId())
+		require.NoError(t, repo.DeleteApiToken(t.Context(), terraform.GetId(), first.GetId()))
+		_, revoked := repo.GetActiveApiToken(t.Context(), []byte("first"), time.Now())
+		require.NoError(t, repo.DeleteServiceAccount(t.Context(), terraform.GetId()))
+		_, deleted := repo.GetActiveApiToken(t.Context(), []byte("second"), time.Now())
+
+		assert.ErrorIs(t, otherAccount, murphy.ErrNotFound)
+		assert.ErrorIs(t, revoked, murphy.ErrNotFound)
+		assert.ErrorIs(t, deleted, murphy.ErrNotFound)
+	})
+
+	t.Run("lists service accounts newest first, and names many in one call", func(t *testing.T) {
+		repo := open(t)
+		terraform, ci := newServiceAccount("terraform"), newServiceAccount("ci")
+		require.NoError(t, repo.CreateServiceAccount(t.Context(), terraform))
+		require.NoError(t, repo.CreateServiceAccount(t.Context(), ci))
+		ci.Name, ci.UpdatedAt = "github actions", murphy.Now()
+		require.NoError(t, repo.UpdateServiceAccount(t.Context(), ci))
+
+		all, err := repo.ListServiceAccounts(t.Context(), maxID, 10)
+		require.NoError(t, err)
+		names, err := repo.ServiceAccountNames(t.Context(), []string{terraform.GetId(), ci.GetId(), murphy.NewID()})
+		require.NoError(t, err)
+
+		assert.Equal(t, []string{ci.GetId(), terraform.GetId()}, []string{all[0].GetId(), all[1].GetId()})
+		assert.Equal(t, map[string]string{terraform.GetId(): "terraform", ci.GetId(): "github actions"}, names)
+	})
+
 	t.Run("lists teams newest first from a cursor", func(t *testing.T) {
 		repo := open(t)
 		first, second := newTeam("platform"), newTeam("payments")
@@ -609,6 +675,26 @@ func newSession(user *murphy.User, token string, expiresAt time.Time) *murphy.Se
 func newContactMethod(user *murphy.User, kind murphy.ContactMethodType) *murphy.ContactMethod {
 	now := murphy.Now()
 	return &murphy.ContactMethod{Id: murphy.NewID(), UserId: user.GetId(), Type: kind, Address: "https://example.com/" + murphy.NewID(), CreatedAt: now, UpdatedAt: now}
+}
+
+func newServiceAccount(name string) *murphy.ServiceAccount {
+	now := murphy.Now()
+	return &murphy.ServiceAccount{Id: murphy.NewID(), Name: name, CreatedAt: now, UpdatedAt: now}
+}
+
+func newApiToken(account *murphy.ServiceAccount, token string, expiresAt *timestamppb.Timestamp) *murphy.ApiToken {
+	now := murphy.Now()
+	return &murphy.ApiToken{
+		Id: murphy.NewID(), ServiceAccountId: account.GetId(), Name: token, TokenHash: []byte(token), ExpiresAt: expiresAt, CreatedAt: now, UpdatedAt: now,
+	}
+}
+
+func tokenIDs(tokens []*murphy.ApiToken) []string {
+	ids := make([]string, len(tokens))
+	for i, token := range tokens {
+		ids[i] = token.GetId()
+	}
+	return ids
 }
 
 func newTeam(name string) *murphy.Team {

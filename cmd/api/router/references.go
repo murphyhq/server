@@ -19,11 +19,14 @@ func ids(references []Reference) []string {
 }
 
 type names struct {
-	users, teams, schedules, services, policies map[string]*string
+	users, serviceAccounts, teams, schedules, services, policies map[string]*string
 }
 
 func newNames() *names {
-	return &names{users: map[string]*string{}, teams: map[string]*string{}, schedules: map[string]*string{}, services: map[string]*string{}, policies: map[string]*string{}}
+	return &names{
+		users: map[string]*string{}, serviceAccounts: map[string]*string{}, teams: map[string]*string{},
+		schedules: map[string]*string{}, services: map[string]*string{}, policies: map[string]*string{},
+	}
 }
 
 func (n *names) user(id string) Reference     { return named(n.of().users, id) }
@@ -31,6 +34,14 @@ func (n *names) team(id string) Reference     { return named(n.of().teams, id) }
 func (n *names) schedule(id string) Reference { return named(n.of().schedules, id) }
 func (n *names) service(id string) Reference  { return named(n.of().services, id) }
 func (n *names) policy(id string) Reference   { return named(n.of().policies, id) }
+
+func (n *names) actor(actor *murphy.Actor) Actor {
+	reference := n.user(actor.GetId())
+	if !actor.IsUser() {
+		reference = named(n.of().serviceAccounts, actor.GetId())
+	}
+	return Actor{Type: ActorType(actor.GetType().Text()), Id: reference.Id, Name: reference.Name}
+}
 
 func (n *names) of() *names {
 	if n == nil {
@@ -79,6 +90,7 @@ func (s *Server) name(ctx context.Context, n *names) error {
 		find  func(ctx context.Context, ids []string) (map[string]string, error)
 	}{
 		{n.users, s.people.UserNames},
+		{n.serviceAccounts, s.people.ServiceAccountNames},
 		{n.teams, s.people.TeamNames},
 		{n.schedules, s.oncall.ScheduleNames},
 		{n.services, s.catalog.ServiceNames},

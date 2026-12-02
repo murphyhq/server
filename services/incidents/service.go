@@ -184,23 +184,23 @@ func (s *Service) notificationOutcome(ctx context.Context, messageID string, not
 	return s.record(ctx, &Change{MessageID: messageID, IncidentID: notification.GetIncident().GetId(), Decision: decision})
 }
 
-func (s *Service) Acknowledge(ctx context.Context, id, actorID string) (_ *murphy.Incident, err error) {
+func (s *Service) Acknowledge(ctx context.Context, id string, actor *murphy.Actor) (_ *murphy.Incident, err error) {
 	ctx, span := tracer.Span(ctx)
 	ctx = span.Set(ctx, telemetry.WithField("incident.id", id))
 	defer span.End(&err)
 
 	return s.change(ctx, id, func(incident *murphy.Incident, now *timestamppb.Timestamp) *Decision {
-		return AcknowledgeIncident(incident, actorID, now)
+		return AcknowledgeIncident(incident, actor, now)
 	})
 }
 
-func (s *Service) Resolve(ctx context.Context, id, actorID string) (_ *murphy.Incident, err error) {
+func (s *Service) Resolve(ctx context.Context, id string, actor *murphy.Actor) (_ *murphy.Incident, err error) {
 	ctx, span := tracer.Span(ctx)
 	ctx = span.Set(ctx, telemetry.WithField("incident.id", id))
 	defer span.End(&err)
 
 	return s.change(ctx, id, func(incident *murphy.Incident, now *timestamppb.Timestamp) *Decision {
-		return ResolveIncident(incident, actorID, now)
+		return ResolveIncident(incident, actor, now)
 	})
 }
 

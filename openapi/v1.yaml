@@ -118,8 +118,8 @@ paths:
     get:
       operationId: listSessions
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: List your sessions
       description: Your sessions that are still active, newest first.
       tags: [auth]
@@ -138,8 +138,8 @@ paths:
     delete:
       operationId: signOutEverywhere
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Sign out everywhere
       description: Ends all your sessions at once, this one included, and discards your unused one-time codes, such as connect codes.
       tags: [auth]
@@ -177,8 +177,8 @@ paths:
     delete:
       operationId: endSession
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: End one of your sessions
       description: Ends one of your own sessions at once, such as a lost phone's.
       tags: [auth]
@@ -193,8 +193,8 @@ paths:
     post:
       operationId: createConnectCode
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Connect the app
       description: Creates a one-time code that signs the app in as you, valid for 45 seconds. Show its link as a QR code for the app to scan.
       tags: [auth]
@@ -211,8 +211,8 @@ paths:
     get:
       operationId: getSession
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Get the current session
       tags: [auth]
       responses:
@@ -225,8 +225,8 @@ paths:
     delete:
       operationId: signOut
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Sign out
       description: Ends the current session at once.
       tags: [auth]
@@ -759,8 +759,8 @@ paths:
     get:
       operationId: listContactMethods
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: List your contact methods
       tags: [people]
       responses:
@@ -773,8 +773,8 @@ paths:
     post:
       operationId: createContactMethod
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Add a contact method
       tags: [people]
       parameters:
@@ -802,8 +802,8 @@ paths:
     get:
       operationId: listNotificationRules
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: How you're paged, for each urgency
       description: "Always lists both urgencies. If you haven't set your own steps for an urgency you get the default (`custom` is false), worked out from your working contact methods: pushes at once, everything else 2 minutes later, or everything at once when they have no push."
       tags: [people]
@@ -824,8 +824,8 @@ paths:
     put:
       operationId: setNotificationRule
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Set how you're paged for an urgency
       description: "Replaces all of the urgency's steps. A page starts every step whose delay has passed, counted from when you were paged, and acknowledging or resolving the incident cancels the steps still waiting. One step must have a delay of 0, so a page always reaches someone at once."
       tags: [people]
@@ -847,8 +847,8 @@ paths:
     delete:
       operationId: resetNotificationRule
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Go back to the default for an urgency
       tags: [people]
       responses:
@@ -858,8 +858,8 @@ paths:
     get:
       operationId: listNotificationPreferences
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Which channels bring you each kind of informational notification
       description: "Always lists every kind. If you haven't chosen for a kind, you get the default (`custom` is false): incident updates by push, shift reminders by push and email, covers by email. Pages don't follow preferences; they follow your paging rules."
       tags: [people]
@@ -880,8 +880,8 @@ paths:
     put:
       operationId: setNotificationPreference
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Choose the channels for a kind of informational notification
       description: "A channel means every working contact method of that type: `email` reaches all of your email addresses. No channels turns the kind off."
       tags: [people]
@@ -903,8 +903,8 @@ paths:
     delete:
       operationId: resetNotificationPreference
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Go back to the default for a kind
       tags: [people]
       responses:
@@ -914,8 +914,8 @@ paths:
     post:
       operationId: sendTestPage
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Send yourself a test page, to check you can be reached
       description: "Sends a test to every contact method in your steps for high urgency, all at once rather than with their delays, or only to the one named. Sending is asynchronous: each delivery starts `pending`, and reading the test page shows whether it was sent or why it failed. A test page is on no incident, and only ever goes to the person who signed in. One test page per person per minute."
       tags: [people]
@@ -948,8 +948,8 @@ paths:
     get:
       operationId: getTestPage
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: See whether your test page reached each contact method
       description: Only your own test pages; anyone else's is not found.
       tags: [people]
@@ -968,8 +968,8 @@ paths:
     get:
       operationId: getContactMethod
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Get a contact method
       tags: [people]
       responses:
@@ -984,8 +984,8 @@ paths:
     put:
       operationId: updateContactMethod
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Update a contact method
       tags: [people]
       requestBody:
@@ -1008,13 +1008,196 @@ paths:
     delete:
       operationId: deleteContactMethod
       security:
-        - session: [sessions:own]
-        - sessionCookie: [sessions:own]
+        - session: [self]
+        - sessionCookie: [self]
       summary: Delete a contact method
       tags: [people]
       responses:
         "204":
           description: Done.
+        "404":
+          $ref: "#/components/responses/Problem"
+  /v1/service-accounts:
+    get:
+      operationId: listServiceAccounts
+      security:
+        - session: [install:manage]
+        - sessionCookie: [install:manage]
+      summary: List service accounts
+      description: Service accounts let scripts, CI and controllers use the API with an API token instead of a person's session. Every service account is an admin, and what it does is recorded as done by it.
+      tags: [people]
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Service accounts, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceAccountPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createServiceAccount
+      security:
+        - session: [install:manage]
+        - sessionCookie: [install:manage]
+      summary: Create a service account
+      tags: [people]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServiceAccountInput"
+      responses:
+        "201":
+          description: The created service account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceAccount"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+  /v1/service-accounts/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+    get:
+      operationId: getServiceAccount
+      security:
+        - session: [install:manage]
+        - sessionCookie: [install:manage]
+      summary: Get a service account
+      tags: [people]
+      responses:
+        "200":
+          description: The service account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceAccount"
+        "404":
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updateServiceAccount
+      security:
+        - session: [install:manage]
+        - sessionCookie: [install:manage]
+      summary: Update a service account
+      tags: [people]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServiceAccountInput"
+      responses:
+        "200":
+          description: The updated service account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceAccount"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteServiceAccount
+      security:
+        - session: [install:manage]
+        - sessionCookie: [install:manage]
+      summary: Delete a service account
+      description: Its API tokens stop working at once.
+      tags: [people]
+      responses:
+        "204":
+          description: The service account was deleted.
+        "404":
+          $ref: "#/components/responses/Problem"
+  /v1/service-accounts/{id}/tokens:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+    get:
+      operationId: listApiTokens
+      security:
+        - session: [install:manage]
+        - sessionCookie: [install:manage]
+      summary: List a service account's API tokens
+      tags: [people]
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: The service account's API tokens, newest first, without their secrets.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiTokenPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createApiToken
+      security:
+        - session: [install:manage]
+        - sessionCookie: [install:manage]
+      summary: Create an API token for a service account
+      description: "The token is in this response only; Murphy keeps just its hash. Send it as `Authorization: Bearer <token>`."
+      tags: [people]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApiTokenInput"
+      responses:
+        "201":
+          description: The created token, with its secret.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedApiToken"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+  /v1/service-accounts/{id}/tokens/{token_id}:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+      - name: token_id
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteApiToken
+      security:
+        - session: [install:manage]
+        - sessionCookie: [install:manage]
+      summary: Revoke an API token
+      description: The token stops working at once.
+      tags: [people]
+      responses:
+        "204":
+          description: The token was revoked.
         "404":
           $ref: "#/components/responses/Problem"
   /v1/teams:
@@ -1696,7 +1879,7 @@ components:
     session:
       type: http
       scheme: bearer
-      description: A session token from `POST /v1/auth/sessions`. Requests without a valid session get 401, and changes the person's roles don't allow get 403. Everyone signed in can read; admins set up the install, team managers manage their team's escalation policies, services, schedules and members, responders cover for each other with schedule overrides, responders and anyone paged respond to incidents, and everyone manages themselves.
+      description: A session token from `POST /v1/auth/sessions`, or a service account's API token. Requests without a valid session or token get 401, and changes the caller's roles don't allow get 403. Service accounts are admins, and can't use what belongs to a person, such as contact methods, notification rules and preferences, test pages and sessions. Everyone signed in can read; admins set up the install, team managers manage their team's escalation policies, services, schedules and members, responders cover for each other with schedule overrides, responders and anyone paged respond to incidents, and everyone manages themselves.
     sessionCookie:
       type: apiKey
       in: cookie
@@ -2007,8 +2190,8 @@ components:
         alert:
           $ref: "#/components/schemas/Reference"
         actor:
-          $ref: "#/components/schemas/Reference"
-          description: The person who did it; absent for what Murphy did on its own.
+          $ref: "#/components/schemas/Actor"
+          description: The person or service account who did it; absent for what Murphy did on its own.
         summary:
           type: string
           description: What happened, in a sentence that names the people involved as they're called now.
@@ -2450,6 +2633,99 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ContactMethod"
+    ServiceAccount:
+      type: object
+      required: [id, name, created_at, updated_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ServiceAccountInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: Unique on the install, as in terraform or ci.
+    ServiceAccountPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ServiceAccount"
+        next_cursor:
+          type: string
+    ApiToken:
+      type: object
+      required: [id, name, created_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          description: What the token is for, as in "github actions".
+        expires_at:
+          type: string
+          format: date-time
+          description: Absent when the token never expires.
+        last_used_at:
+          type: string
+          format: date-time
+          description: When the token was last used, to within five minutes; absent if it never was.
+        created_at:
+          type: string
+          format: date-time
+    ApiTokenInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+          description: When the token stops working; never, if absent.
+    CreatedApiToken:
+      type: object
+      required: [token, api_token]
+      properties:
+        token:
+          type: string
+          description: The secret, shown only now.
+        api_token:
+          $ref: "#/components/schemas/ApiToken"
+    ApiTokenPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApiToken"
+        next_cursor:
+          type: string
+    Actor:
+      type: object
+      required: [type, id]
+      description: Who did something, a person or a service account.
+      properties:
+        type:
+          type: string
+          enum: [user, service_account]
+        id:
+          type: string
+        name:
+          type: string
+          description: The current name; empty once deleted.
     Team:
       type: object
       required: [id, name, created_at, updated_at]

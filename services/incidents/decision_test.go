@@ -202,7 +202,7 @@ func TestAnEmptyPageForALevelAlreadyLeftOnlyRecordsIt(t *testing.T) {
 }
 
 func TestAcknowledgingCancelsTimersAndAnnouncesIt(t *testing.T) {
-	decision := incidents.AcknowledgeIncident(incidentAt(1, 1), ana, murphy.Now())
+	decision := incidents.AcknowledgeIncident(incidentAt(1, 1), murphy.UserActor(ana), murphy.Now())
 
 	assert.Equal(t, murphy.IncidentStatus_INCIDENT_STATUS_ACKNOWLEDGED, decision.Incident.GetStatus())
 	assert.NotNil(t, decision.Incident.GetAcknowledgedAt())
@@ -215,8 +215,8 @@ func TestAResolvedIncidentCantBeAcknowledgedOrResolvedAgain(t *testing.T) {
 	resolved := incidentAt(1, 1)
 	resolved.Status = murphy.IncidentStatus_INCIDENT_STATUS_RESOLVED
 
-	assert.Nil(t, incidents.AcknowledgeIncident(resolved, ana, murphy.Now()))
-	assert.Nil(t, incidents.ResolveIncident(resolved, ana, murphy.Now()))
+	assert.Nil(t, incidents.AcknowledgeIncident(resolved, murphy.UserActor(ana), murphy.Now()))
+	assert.Nil(t, incidents.ResolveIncident(resolved, murphy.UserActor(ana), murphy.Now()))
 }
 
 func TestAcknowledgingAnAcknowledgedIncidentOnlyAddsToTheTimeline(t *testing.T) {
@@ -224,10 +224,10 @@ func TestAcknowledgingAnAcknowledgedIncidentOnlyAddsToTheTimeline(t *testing.T) 
 	acknowledged.Status, acknowledged.AcknowledgedAt = murphy.IncidentStatus_INCIDENT_STATUS_ACKNOWLEDGED, murphy.Now()
 	first := acknowledged.GetAcknowledgedAt()
 
-	decision := incidents.AcknowledgeIncident(acknowledged, ana, murphy.Now())
+	decision := incidents.AcknowledgeIncident(acknowledged, murphy.UserActor(ana), murphy.Now())
 
 	assert.Equal(t, []murphy.TimelineEntryType{murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ACKNOWLEDGED}, entries(decision))
-	assert.Equal(t, ana, decision.Timeline[0].GetActorUserId())
+	assert.Equal(t, murphy.UserActor(ana), decision.Timeline[0].GetActor())
 	assert.Empty(t, decision.Announce, "nobody is told again")
 	assert.False(t, decision.CancelTimers)
 	assert.Equal(t, murphy.IncidentStatus_INCIDENT_STATUS_ACKNOWLEDGED, decision.Incident.GetStatus())
@@ -235,11 +235,11 @@ func TestAcknowledgingAnAcknowledgedIncidentOnlyAddsToTheTimeline(t *testing.T) 
 }
 
 func TestWhoAcknowledgesOrResolvesGoesOnTheTimeline(t *testing.T) {
-	acknowledged := incidents.AcknowledgeIncident(incidentAt(1, 1), ana, murphy.Now())
-	resolved := incidents.ResolveIncident(incidentAt(1, 1), ana, murphy.Now())
+	acknowledged := incidents.AcknowledgeIncident(incidentAt(1, 1), murphy.UserActor(ana), murphy.Now())
+	resolved := incidents.ResolveIncident(incidentAt(1, 1), murphy.UserActor(ana), murphy.Now())
 
-	assert.Equal(t, ana, acknowledged.Timeline[0].GetActorUserId())
-	assert.Equal(t, ana, resolved.Timeline[0].GetActorUserId())
+	assert.Equal(t, murphy.UserActor(ana), acknowledged.Timeline[0].GetActor())
+	assert.Equal(t, murphy.UserActor(ana), resolved.Timeline[0].GetActor())
 }
 
 func TestANotificationOutcomeGoesOnTheTimeline(t *testing.T) {
@@ -277,8 +277,8 @@ func TestTellingSomeoneItWasAcknowledgedOrResolvedStaysOffTheTimelineUnlessItFai
 	assert.Equal(t, []murphy.TimelineEntryType{murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_NOTIFIED}, entries(paged), "who a page reached always stays")
 }
 
-func named(userID string) string {
-	return map[string]string{"ana": "Ana", "bo": "Bo", "cy": "Cy"}[userID]
+func named(actor *murphy.Actor) string {
+	return map[string]string{"user/ana": "Ana", "user/bo": "Bo", "user/cy": "Cy", "service_account/deploys": "deploys"}[actor.GetType().Text()+"/"+actor.GetId()]
 }
 
 func notifiedEntry(kind murphy.TimelineEntryType, reason murphy.NotificationReason, channel murphy.ContactMethodType, failure string) *murphy.TimelineEntry {
@@ -306,11 +306,13 @@ func TestALevelNamesEveryoneItPagedOnce(t *testing.T) {
 }
 
 func TestWhoActedAndSomeoneDeletedAreNamed(t *testing.T) {
-	acknowledged := &murphy.TimelineEntry{Type: murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ACKNOWLEDGED, ActorUserId: "bo"}
-	resolved := &murphy.TimelineEntry{Type: murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_RESOLVED, ActorUserId: "someone-deleted"}
+	acknowledged := &murphy.TimelineEntry{Type: murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ACKNOWLEDGED, Actor: murphy.UserActor("bo")}
+	resolved := &murphy.TimelineEntry{Type: murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_RESOLVED, Actor: murphy.UserActor("someone-deleted")}
+	byScript := &murphy.TimelineEntry{Type: murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ACKNOWLEDGED, Actor: murphy.ServiceAccountActor("deploys")}
 
 	assert.Equal(t, "Acknowledged by Bo", incidents.Summary(acknowledged, named))
 	assert.Equal(t, "Resolved by someone since deleted", incidents.Summary(resolved, named))
+	assert.Equal(t, "Acknowledged by deploys", incidents.Summary(byScript, named), "a service account is named like a person")
 }
 
 func TestEntriesWithoutPeopleKeepTheirStoredSummary(t *testing.T) {

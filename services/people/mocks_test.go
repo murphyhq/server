@@ -731,6 +731,80 @@ func (_c *MockAuthRepository_EndSessionsOfUser_Call) RunAndReturn(run func(ctx c
 	return _c
 }
 
+// GetActiveApiToken provides a mock function for the type MockAuthRepository
+func (_mock *MockAuthRepository) GetActiveApiToken(ctx context.Context, tokenHash []byte, now time.Time) (*murphy.ApiToken, error) {
+	ret := _mock.Called(ctx, tokenHash, now)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetActiveApiToken")
+	}
+
+	var r0 *murphy.ApiToken
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []byte, time.Time) (*murphy.ApiToken, error)); ok {
+		return returnFunc(ctx, tokenHash, now)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []byte, time.Time) *murphy.ApiToken); ok {
+		r0 = returnFunc(ctx, tokenHash, now)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*murphy.ApiToken)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []byte, time.Time) error); ok {
+		r1 = returnFunc(ctx, tokenHash, now)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockAuthRepository_GetActiveApiToken_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetActiveApiToken'
+type MockAuthRepository_GetActiveApiToken_Call struct {
+	*mock.Call
+}
+
+// GetActiveApiToken is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tokenHash []byte
+//   - now time.Time
+func (_e *MockAuthRepository_Expecter) GetActiveApiToken(ctx any, tokenHash any, now any) *MockAuthRepository_GetActiveApiToken_Call {
+	return &MockAuthRepository_GetActiveApiToken_Call{Call: _e.mock.On("GetActiveApiToken", ctx, tokenHash, now)}
+}
+
+func (_c *MockAuthRepository_GetActiveApiToken_Call) Run(run func(ctx context.Context, tokenHash []byte, now time.Time)) *MockAuthRepository_GetActiveApiToken_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []byte
+		if args[1] != nil {
+			arg1 = args[1].([]byte)
+		}
+		var arg2 time.Time
+		if args[2] != nil {
+			arg2 = args[2].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAuthRepository_GetActiveApiToken_Call) Return(apiToken *murphy.ApiToken, err error) *MockAuthRepository_GetActiveApiToken_Call {
+	_c.Call.Return(apiToken, err)
+	return _c
+}
+
+func (_c *MockAuthRepository_GetActiveApiToken_Call) RunAndReturn(run func(ctx context.Context, tokenHash []byte, now time.Time) (*murphy.ApiToken, error)) *MockAuthRepository_GetActiveApiToken_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetActiveSession provides a mock function for the type MockAuthRepository
 func (_mock *MockAuthRepository) GetActiveSession(ctx context.Context, tokenHash []byte, now time.Time) (*murphy.Session, murphy.UserRole, error) {
 	ret := _mock.Called(ctx, tokenHash, now)
@@ -1169,6 +1243,69 @@ func (_c *MockAuthRepository_ListActiveSessions_Call) Return(sessions []*murphy.
 }
 
 func (_c *MockAuthRepository_ListActiveSessions_Call) RunAndReturn(run func(ctx context.Context, userID string, before string, limit int, now time.Time) ([]*murphy.Session, error)) *MockAuthRepository_ListActiveSessions_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// MarkApiTokenUsed provides a mock function for the type MockAuthRepository
+func (_mock *MockAuthRepository) MarkApiTokenUsed(ctx context.Context, id string, at time.Time) error {
+	ret := _mock.Called(ctx, id, at)
+
+	if len(ret) == 0 {
+		panic("no return value specified for MarkApiTokenUsed")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time) error); ok {
+		r0 = returnFunc(ctx, id, at)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockAuthRepository_MarkApiTokenUsed_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MarkApiTokenUsed'
+type MockAuthRepository_MarkApiTokenUsed_Call struct {
+	*mock.Call
+}
+
+// MarkApiTokenUsed is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id string
+//   - at time.Time
+func (_e *MockAuthRepository_Expecter) MarkApiTokenUsed(ctx any, id any, at any) *MockAuthRepository_MarkApiTokenUsed_Call {
+	return &MockAuthRepository_MarkApiTokenUsed_Call{Call: _e.mock.On("MarkApiTokenUsed", ctx, id, at)}
+}
+
+func (_c *MockAuthRepository_MarkApiTokenUsed_Call) Run(run func(ctx context.Context, id string, at time.Time)) *MockAuthRepository_MarkApiTokenUsed_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 time.Time
+		if args[2] != nil {
+			arg2 = args[2].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAuthRepository_MarkApiTokenUsed_Call) Return(err error) *MockAuthRepository_MarkApiTokenUsed_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockAuthRepository_MarkApiTokenUsed_Call) RunAndReturn(run func(ctx context.Context, id string, at time.Time) error) *MockAuthRepository_MarkApiTokenUsed_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2057,6 +2194,63 @@ func (_c *MockRepository_ActiveUsers_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
+// CreateApiToken provides a mock function for the type MockRepository
+func (_mock *MockRepository) CreateApiToken(ctx context.Context, token *murphy.ApiToken) error {
+	ret := _mock.Called(ctx, token)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateApiToken")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *murphy.ApiToken) error); ok {
+		r0 = returnFunc(ctx, token)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_CreateApiToken_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateApiToken'
+type MockRepository_CreateApiToken_Call struct {
+	*mock.Call
+}
+
+// CreateApiToken is a helper method to define mock.On call
+//   - ctx context.Context
+//   - token *murphy.ApiToken
+func (_e *MockRepository_Expecter) CreateApiToken(ctx any, token any) *MockRepository_CreateApiToken_Call {
+	return &MockRepository_CreateApiToken_Call{Call: _e.mock.On("CreateApiToken", ctx, token)}
+}
+
+func (_c *MockRepository_CreateApiToken_Call) Run(run func(ctx context.Context, token *murphy.ApiToken)) *MockRepository_CreateApiToken_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *murphy.ApiToken
+		if args[1] != nil {
+			arg1 = args[1].(*murphy.ApiToken)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_CreateApiToken_Call) Return(err error) *MockRepository_CreateApiToken_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_CreateApiToken_Call) RunAndReturn(run func(ctx context.Context, token *murphy.ApiToken) error) *MockRepository_CreateApiToken_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateContactMethod provides a mock function for the type MockRepository
 func (_mock *MockRepository) CreateContactMethod(ctx context.Context, method *murphy.ContactMethod) error {
 	ret := _mock.Called(ctx, method)
@@ -2110,6 +2304,63 @@ func (_c *MockRepository_CreateContactMethod_Call) Return(err error) *MockReposi
 }
 
 func (_c *MockRepository_CreateContactMethod_Call) RunAndReturn(run func(ctx context.Context, method *murphy.ContactMethod) error) *MockRepository_CreateContactMethod_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// CreateServiceAccount provides a mock function for the type MockRepository
+func (_mock *MockRepository) CreateServiceAccount(ctx context.Context, account *murphy.ServiceAccount) error {
+	ret := _mock.Called(ctx, account)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateServiceAccount")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *murphy.ServiceAccount) error); ok {
+		r0 = returnFunc(ctx, account)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_CreateServiceAccount_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateServiceAccount'
+type MockRepository_CreateServiceAccount_Call struct {
+	*mock.Call
+}
+
+// CreateServiceAccount is a helper method to define mock.On call
+//   - ctx context.Context
+//   - account *murphy.ServiceAccount
+func (_e *MockRepository_Expecter) CreateServiceAccount(ctx any, account any) *MockRepository_CreateServiceAccount_Call {
+	return &MockRepository_CreateServiceAccount_Call{Call: _e.mock.On("CreateServiceAccount", ctx, account)}
+}
+
+func (_c *MockRepository_CreateServiceAccount_Call) Run(run func(ctx context.Context, account *murphy.ServiceAccount)) *MockRepository_CreateServiceAccount_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *murphy.ServiceAccount
+		if args[1] != nil {
+			arg1 = args[1].(*murphy.ServiceAccount)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_CreateServiceAccount_Call) Return(err error) *MockRepository_CreateServiceAccount_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_CreateServiceAccount_Call) RunAndReturn(run func(ctx context.Context, account *murphy.ServiceAccount) error) *MockRepository_CreateServiceAccount_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2224,6 +2475,69 @@ func (_c *MockRepository_CreateUser_Call) Return(err error) *MockRepository_Crea
 }
 
 func (_c *MockRepository_CreateUser_Call) RunAndReturn(run func(ctx context.Context, user *murphy.User) error) *MockRepository_CreateUser_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteApiToken provides a mock function for the type MockRepository
+func (_mock *MockRepository) DeleteApiToken(ctx context.Context, serviceAccountID string, id string) error {
+	ret := _mock.Called(ctx, serviceAccountID, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteApiToken")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
+		r0 = returnFunc(ctx, serviceAccountID, id)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_DeleteApiToken_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteApiToken'
+type MockRepository_DeleteApiToken_Call struct {
+	*mock.Call
+}
+
+// DeleteApiToken is a helper method to define mock.On call
+//   - ctx context.Context
+//   - serviceAccountID string
+//   - id string
+func (_e *MockRepository_Expecter) DeleteApiToken(ctx any, serviceAccountID any, id any) *MockRepository_DeleteApiToken_Call {
+	return &MockRepository_DeleteApiToken_Call{Call: _e.mock.On("DeleteApiToken", ctx, serviceAccountID, id)}
+}
+
+func (_c *MockRepository_DeleteApiToken_Call) Run(run func(ctx context.Context, serviceAccountID string, id string)) *MockRepository_DeleteApiToken_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_DeleteApiToken_Call) Return(err error) *MockRepository_DeleteApiToken_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_DeleteApiToken_Call) RunAndReturn(run func(ctx context.Context, serviceAccountID string, id string) error) *MockRepository_DeleteApiToken_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2476,6 +2790,63 @@ func (_c *MockRepository_DeleteNotificationRule_Call) Return(err error) *MockRep
 }
 
 func (_c *MockRepository_DeleteNotificationRule_Call) RunAndReturn(run func(ctx context.Context, userID string, urgency murphy.Urgency) error) *MockRepository_DeleteNotificationRule_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteServiceAccount provides a mock function for the type MockRepository
+func (_mock *MockRepository) DeleteServiceAccount(ctx context.Context, id string) error {
+	ret := _mock.Called(ctx, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteServiceAccount")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
+		r0 = returnFunc(ctx, id)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_DeleteServiceAccount_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteServiceAccount'
+type MockRepository_DeleteServiceAccount_Call struct {
+	*mock.Call
+}
+
+// DeleteServiceAccount is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id string
+func (_e *MockRepository_Expecter) DeleteServiceAccount(ctx any, id any) *MockRepository_DeleteServiceAccount_Call {
+	return &MockRepository_DeleteServiceAccount_Call{Call: _e.mock.On("DeleteServiceAccount", ctx, id)}
+}
+
+func (_c *MockRepository_DeleteServiceAccount_Call) Run(run func(ctx context.Context, id string)) *MockRepository_DeleteServiceAccount_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_DeleteServiceAccount_Call) Return(err error) *MockRepository_DeleteServiceAccount_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_DeleteServiceAccount_Call) RunAndReturn(run func(ctx context.Context, id string) error) *MockRepository_DeleteServiceAccount_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2799,6 +3170,74 @@ func (_c *MockRepository_GetMembership_Call) RunAndReturn(run func(ctx context.C
 	return _c
 }
 
+// GetServiceAccount provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetServiceAccount(ctx context.Context, id string) (*murphy.ServiceAccount, error) {
+	ret := _mock.Called(ctx, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetServiceAccount")
+	}
+
+	var r0 *murphy.ServiceAccount
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*murphy.ServiceAccount, error)); ok {
+		return returnFunc(ctx, id)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *murphy.ServiceAccount); ok {
+		r0 = returnFunc(ctx, id)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*murphy.ServiceAccount)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, id)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetServiceAccount_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetServiceAccount'
+type MockRepository_GetServiceAccount_Call struct {
+	*mock.Call
+}
+
+// GetServiceAccount is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id string
+func (_e *MockRepository_Expecter) GetServiceAccount(ctx any, id any) *MockRepository_GetServiceAccount_Call {
+	return &MockRepository_GetServiceAccount_Call{Call: _e.mock.On("GetServiceAccount", ctx, id)}
+}
+
+func (_c *MockRepository_GetServiceAccount_Call) Run(run func(ctx context.Context, id string)) *MockRepository_GetServiceAccount_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetServiceAccount_Call) Return(serviceAccount *murphy.ServiceAccount, err error) *MockRepository_GetServiceAccount_Call {
+	_c.Call.Return(serviceAccount, err)
+	return _c
+}
+
+func (_c *MockRepository_GetServiceAccount_Call) RunAndReturn(run func(ctx context.Context, id string) (*murphy.ServiceAccount, error)) *MockRepository_GetServiceAccount_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetTeam provides a mock function for the type MockRepository
 func (_mock *MockRepository) GetTeam(ctx context.Context, id string) (*murphy.Team, error) {
 	ret := _mock.Called(ctx, id)
@@ -2931,6 +3370,86 @@ func (_c *MockRepository_GetUser_Call) Return(user *murphy.User, err error) *Moc
 }
 
 func (_c *MockRepository_GetUser_Call) RunAndReturn(run func(ctx context.Context, id string) (*murphy.User, error)) *MockRepository_GetUser_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListApiTokens provides a mock function for the type MockRepository
+func (_mock *MockRepository) ListApiTokens(ctx context.Context, serviceAccountID string, before string, limit int) ([]*murphy.ApiToken, error) {
+	ret := _mock.Called(ctx, serviceAccountID, before, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListApiTokens")
+	}
+
+	var r0 []*murphy.ApiToken
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, int) ([]*murphy.ApiToken, error)); ok {
+		return returnFunc(ctx, serviceAccountID, before, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, int) []*murphy.ApiToken); ok {
+		r0 = returnFunc(ctx, serviceAccountID, before, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*murphy.ApiToken)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, int) error); ok {
+		r1 = returnFunc(ctx, serviceAccountID, before, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_ListApiTokens_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListApiTokens'
+type MockRepository_ListApiTokens_Call struct {
+	*mock.Call
+}
+
+// ListApiTokens is a helper method to define mock.On call
+//   - ctx context.Context
+//   - serviceAccountID string
+//   - before string
+//   - limit int
+func (_e *MockRepository_Expecter) ListApiTokens(ctx any, serviceAccountID any, before any, limit any) *MockRepository_ListApiTokens_Call {
+	return &MockRepository_ListApiTokens_Call{Call: _e.mock.On("ListApiTokens", ctx, serviceAccountID, before, limit)}
+}
+
+func (_c *MockRepository_ListApiTokens_Call) Run(run func(ctx context.Context, serviceAccountID string, before string, limit int)) *MockRepository_ListApiTokens_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 int
+		if args[3] != nil {
+			arg3 = args[3].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_ListApiTokens_Call) Return(apiTokens []*murphy.ApiToken, err error) *MockRepository_ListApiTokens_Call {
+	_c.Call.Return(apiTokens, err)
+	return _c
+}
+
+func (_c *MockRepository_ListApiTokens_Call) RunAndReturn(run func(ctx context.Context, serviceAccountID string, before string, limit int) ([]*murphy.ApiToken, error)) *MockRepository_ListApiTokens_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -3491,6 +4010,80 @@ func (_c *MockRepository_ListNotificationRulesOfUsers_Call) RunAndReturn(run fun
 	return _c
 }
 
+// ListServiceAccounts provides a mock function for the type MockRepository
+func (_mock *MockRepository) ListServiceAccounts(ctx context.Context, before string, limit int) ([]*murphy.ServiceAccount, error) {
+	ret := _mock.Called(ctx, before, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListServiceAccounts")
+	}
+
+	var r0 []*murphy.ServiceAccount
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int) ([]*murphy.ServiceAccount, error)); ok {
+		return returnFunc(ctx, before, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int) []*murphy.ServiceAccount); ok {
+		r0 = returnFunc(ctx, before, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*murphy.ServiceAccount)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int) error); ok {
+		r1 = returnFunc(ctx, before, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_ListServiceAccounts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListServiceAccounts'
+type MockRepository_ListServiceAccounts_Call struct {
+	*mock.Call
+}
+
+// ListServiceAccounts is a helper method to define mock.On call
+//   - ctx context.Context
+//   - before string
+//   - limit int
+func (_e *MockRepository_Expecter) ListServiceAccounts(ctx any, before any, limit any) *MockRepository_ListServiceAccounts_Call {
+	return &MockRepository_ListServiceAccounts_Call{Call: _e.mock.On("ListServiceAccounts", ctx, before, limit)}
+}
+
+func (_c *MockRepository_ListServiceAccounts_Call) Run(run func(ctx context.Context, before string, limit int)) *MockRepository_ListServiceAccounts_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_ListServiceAccounts_Call) Return(serviceAccounts []*murphy.ServiceAccount, err error) *MockRepository_ListServiceAccounts_Call {
+	_c.Call.Return(serviceAccounts, err)
+	return _c
+}
+
+func (_c *MockRepository_ListServiceAccounts_Call) RunAndReturn(run func(ctx context.Context, before string, limit int) ([]*murphy.ServiceAccount, error)) *MockRepository_ListServiceAccounts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListTeams provides a mock function for the type MockRepository
 func (_mock *MockRepository) ListTeams(ctx context.Context, before string, limit int) ([]*murphy.Team, error) {
 	ret := _mock.Called(ctx, before, limit)
@@ -3698,6 +4291,74 @@ func (_c *MockRepository_ReplaceNotificationRule_Call) Return(err error) *MockRe
 }
 
 func (_c *MockRepository_ReplaceNotificationRule_Call) RunAndReturn(run func(ctx context.Context, rule *murphy.NotificationRule, at time.Time) error) *MockRepository_ReplaceNotificationRule_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ServiceAccountNames provides a mock function for the type MockRepository
+func (_mock *MockRepository) ServiceAccountNames(ctx context.Context, ids []string) (map[string]string, error) {
+	ret := _mock.Called(ctx, ids)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ServiceAccountNames")
+	}
+
+	var r0 map[string]string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) (map[string]string, error)); ok {
+		return returnFunc(ctx, ids)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) map[string]string); ok {
+		r0 = returnFunc(ctx, ids)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[string]string)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []string) error); ok {
+		r1 = returnFunc(ctx, ids)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_ServiceAccountNames_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ServiceAccountNames'
+type MockRepository_ServiceAccountNames_Call struct {
+	*mock.Call
+}
+
+// ServiceAccountNames is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ids []string
+func (_e *MockRepository_Expecter) ServiceAccountNames(ctx any, ids any) *MockRepository_ServiceAccountNames_Call {
+	return &MockRepository_ServiceAccountNames_Call{Call: _e.mock.On("ServiceAccountNames", ctx, ids)}
+}
+
+func (_c *MockRepository_ServiceAccountNames_Call) Run(run func(ctx context.Context, ids []string)) *MockRepository_ServiceAccountNames_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []string
+		if args[1] != nil {
+			arg1 = args[1].([]string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_ServiceAccountNames_Call) Return(stringToString map[string]string, err error) *MockRepository_ServiceAccountNames_Call {
+	_c.Call.Return(stringToString, err)
+	return _c
+}
+
+func (_c *MockRepository_ServiceAccountNames_Call) RunAndReturn(run func(ctx context.Context, ids []string) (map[string]string, error)) *MockRepository_ServiceAccountNames_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -3943,6 +4604,63 @@ func (_c *MockRepository_UpdateContactMethod_Call) Return(err error) *MockReposi
 }
 
 func (_c *MockRepository_UpdateContactMethod_Call) RunAndReturn(run func(ctx context.Context, method *murphy.ContactMethod) error) *MockRepository_UpdateContactMethod_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateServiceAccount provides a mock function for the type MockRepository
+func (_mock *MockRepository) UpdateServiceAccount(ctx context.Context, account *murphy.ServiceAccount) error {
+	ret := _mock.Called(ctx, account)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateServiceAccount")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *murphy.ServiceAccount) error); ok {
+		r0 = returnFunc(ctx, account)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_UpdateServiceAccount_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateServiceAccount'
+type MockRepository_UpdateServiceAccount_Call struct {
+	*mock.Call
+}
+
+// UpdateServiceAccount is a helper method to define mock.On call
+//   - ctx context.Context
+//   - account *murphy.ServiceAccount
+func (_e *MockRepository_Expecter) UpdateServiceAccount(ctx any, account any) *MockRepository_UpdateServiceAccount_Call {
+	return &MockRepository_UpdateServiceAccount_Call{Call: _e.mock.On("UpdateServiceAccount", ctx, account)}
+}
+
+func (_c *MockRepository_UpdateServiceAccount_Call) Run(run func(ctx context.Context, account *murphy.ServiceAccount)) *MockRepository_UpdateServiceAccount_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *murphy.ServiceAccount
+		if args[1] != nil {
+			arg1 = args[1].(*murphy.ServiceAccount)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_UpdateServiceAccount_Call) Return(err error) *MockRepository_UpdateServiceAccount_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_UpdateServiceAccount_Call) RunAndReturn(run func(ctx context.Context, account *murphy.ServiceAccount) error) *MockRepository_UpdateServiceAccount_Call {
 	_c.Call.Return(run)
 	return _c
 }

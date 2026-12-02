@@ -275,3 +275,58 @@ WHERE user_id = ANY(@user_ids::uuid[]) AND kind = @kind;
 SELECT id, time_zone
 FROM users
 WHERE id = ANY(@ids::uuid[]) AND status = 'active';
+
+-- name: CreateServiceAccount :exec
+INSERT INTO service_accounts (id, name, created_at, updated_at)
+VALUES (@id, @name, @created_at, @updated_at);
+
+-- name: GetServiceAccount :one
+SELECT id, name, created_at, updated_at
+FROM service_accounts
+WHERE id = @id;
+
+-- name: ListServiceAccounts :many
+SELECT id, name, created_at, updated_at
+FROM service_accounts
+WHERE id < @before
+ORDER BY id DESC
+LIMIT @max_rows;
+
+-- name: UpdateServiceAccount :execrows
+UPDATE service_accounts
+SET name = @name, updated_at = @updated_at
+WHERE id = @id;
+
+-- name: DeleteServiceAccount :execrows
+DELETE FROM service_accounts
+WHERE id = @id;
+
+-- name: ServiceAccountNames :many
+SELECT id, name
+FROM service_accounts
+WHERE id = ANY(@ids::uuid[]);
+
+-- name: CreateApiToken :exec
+INSERT INTO api_tokens (id, service_account_id, name, token_hash, expires_at, created_at, updated_at)
+VALUES (@id, @service_account_id, @name, @token_hash, sqlc.narg(expires_at), @created_at, @updated_at);
+
+-- name: ListApiTokens :many
+SELECT id, service_account_id, name, token_hash, expires_at, last_used_at, created_at, updated_at
+FROM api_tokens
+WHERE service_account_id = @service_account_id AND id < @before
+ORDER BY id DESC
+LIMIT @max_rows;
+
+-- name: DeleteApiToken :execrows
+DELETE FROM api_tokens
+WHERE service_account_id = @service_account_id AND id = @id;
+
+-- name: GetActiveApiToken :one
+SELECT api_tokens.id, api_tokens.service_account_id, api_tokens.name, api_tokens.token_hash, api_tokens.expires_at, api_tokens.last_used_at, api_tokens.created_at, api_tokens.updated_at
+FROM api_tokens
+WHERE api_tokens.token_hash = @token_hash AND (api_tokens.expires_at IS NULL OR api_tokens.expires_at > @now);
+
+-- name: MarkApiTokenUsed :exec
+UPDATE api_tokens
+SET last_used_at = @last_used_at
+WHERE id = @id;

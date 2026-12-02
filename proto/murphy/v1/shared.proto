@@ -21,3 +21,14 @@ enum NotificationReason {
   NOTIFICATION_REASON_OVERRIDE_CREATED = 7;
   NOTIFICATION_REASON_OVERRIDE_DELETED = 8;
 }
+
+message Actor {
+  ActorType type = 1;
+  string id = 2;
+}
+
+enum ActorType {
+  ACTOR_TYPE_UNSPECIFIED = 0;
+  ACTOR_TYPE_USER = 1;
+  ACTOR_TYPE_SERVICE_ACCOUNT = 2;
+}

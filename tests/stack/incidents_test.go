@@ -231,6 +231,20 @@ func TestAnIncidentNamesWhatItPointsAtAndWhoActed(t *testing.T) {
 	assert.Equal(t, &service.PolicyName, got.Escalation.Policy.Name)
 }
 
+func TestAServiceAccountActsOnAnIncidentUnderItsOwnName(t *testing.T) {
+	m := murphytest.New(t)
+	bo := m.User(murphytest.WithWebhook())
+	incident := m.Service(murphytest.Pages(bo.Target())).Fire("disk-full")
+	incident.WaitFor(murphytest.Paged(bo))
+	controller := m.ServiceAccount()
+
+	got, err := controller.API.ResolveIncidentWithResponse(t.Context(), incident.ID, nil)
+
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, got.StatusCode())
+	incident.WaitFor(murphytest.ActedBy(client.TimelineEntryTypeResolved, controller))
+}
+
 func TestEveryoneWhoAcknowledgesGoesOnTheTimeline(t *testing.T) {
 	m := murphytest.New(t)
 	team := m.Team()

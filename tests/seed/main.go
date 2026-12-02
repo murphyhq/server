@@ -46,6 +46,9 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := seedServiceAccounts(ctx, api); err != nil {
+		return err
+	}
 	api, own, err := signInEveryone(ctx, api, s.APIURL, users)
 	if err != nil {
 		return err

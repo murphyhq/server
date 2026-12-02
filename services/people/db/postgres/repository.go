@@ -699,3 +699,132 @@ func (r *Repository) ActiveUserTimeZones(ctx context.Context, ids []string) (_ m
 	}
 	return zones, nil
 }
+
+func (r *Repository) CreateServiceAccount(ctx context.Context, account *murphy.ServiceAccount) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	return murphypostgres.Error("service account", r.queries.CreateServiceAccount(ctx, CreateServiceAccountParams{
+		ID: account.GetId(), Name: account.GetName(), CreatedAt: account.GetCreatedAt().AsTime(), UpdatedAt: account.GetUpdatedAt().AsTime(),
+	}))
+}
+
+func (r *Repository) GetServiceAccount(ctx context.Context, id string) (_ *murphy.ServiceAccount, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	row, err := r.queries.GetServiceAccount(ctx, id)
+	if err != nil {
+		return nil, murphypostgres.Error("service account", err)
+	}
+	return toServiceAccount(row), nil
+}
+
+func (r *Repository) ListServiceAccounts(ctx context.Context, before string, limit int) (_ []*murphy.ServiceAccount, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	rows, err := r.queries.ListServiceAccounts(ctx, ListServiceAccountsParams{Before: before, MaxRows: int32(limit)})
+	if err != nil {
+		return nil, murphypostgres.Error("service account", err)
+	}
+	accounts := make([]*murphy.ServiceAccount, len(rows))
+	for i, row := range rows {
+		accounts[i] = toServiceAccount(row)
+	}
+	return accounts, nil
+}
+
+func (r *Repository) UpdateServiceAccount(ctx context.Context, account *murphy.ServiceAccount) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	rows, err := r.queries.UpdateServiceAccount(ctx, UpdateServiceAccountParams{ID: account.GetId(), Name: account.GetName(), UpdatedAt: account.GetUpdatedAt().AsTime()})
+	return murphypostgres.Changed("service account", rows, err)
+}
+
+func (r *Repository) DeleteServiceAccount(ctx context.Context, id string) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	rows, err := r.queries.DeleteServiceAccount(ctx, id)
+	return murphypostgres.Changed("service account", rows, err)
+}
+
+func (r *Repository) ServiceAccountNames(ctx context.Context, ids []string) (_ map[string]string, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	rows, err := r.queries.ServiceAccountNames(ctx, ids)
+	if err != nil {
+		return nil, murphypostgres.Error("service account", err)
+	}
+	names := make(map[string]string, len(rows))
+	for _, row := range rows {
+		names[row.ID] = row.Name
+	}
+	return names, nil
+}
+
+func (r *Repository) CreateApiToken(ctx context.Context, token *murphy.ApiToken) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	return murphypostgres.Error("API token", r.queries.CreateApiToken(ctx, CreateApiTokenParams{
+		ID: token.GetId(), ServiceAccountID: token.GetServiceAccountId(), Name: token.GetName(), TokenHash: token.GetTokenHash(),
+		ExpiresAt: database.Time(token.GetExpiresAt()), CreatedAt: token.GetCreatedAt().AsTime(), UpdatedAt: token.GetUpdatedAt().AsTime(),
+	}))
+}
+
+func (r *Repository) ListApiTokens(ctx context.Context, serviceAccountID, before string, limit int) (_ []*murphy.ApiToken, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	rows, err := r.queries.ListApiTokens(ctx, ListApiTokensParams{ServiceAccountID: serviceAccountID, Before: before, MaxRows: int32(limit)})
+	if err != nil {
+		return nil, murphypostgres.Error("API token", err)
+	}
+	tokens := make([]*murphy.ApiToken, len(rows))
+	for i, row := range rows {
+		tokens[i] = toApiToken(row)
+	}
+	return tokens, nil
+}
+
+func (r *Repository) DeleteApiToken(ctx context.Context, serviceAccountID, id string) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	rows, err := r.queries.DeleteApiToken(ctx, DeleteApiTokenParams{ServiceAccountID: serviceAccountID, ID: id})
+	return murphypostgres.Changed("API token", rows, err)
+}
+
+func (r *Repository) GetActiveApiToken(ctx context.Context, tokenHash []byte, now time.Time) (_ *murphy.ApiToken, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	row, err := r.queries.GetActiveApiToken(ctx, GetActiveApiTokenParams{TokenHash: tokenHash, Now: &now})
+	if err != nil {
+		return nil, murphypostgres.Error("API token", err)
+	}
+	return toApiToken(row), nil
+}
+
+func (r *Repository) MarkApiTokenUsed(ctx context.Context, id string, at time.Time) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	return murphypostgres.Error("API token", r.queries.MarkApiTokenUsed(ctx, MarkApiTokenUsedParams{ID: id, LastUsedAt: &at}))
+}
+
+func toServiceAccount(row ServiceAccount) *murphy.ServiceAccount {
+	return &murphy.ServiceAccount{Id: row.ID, Name: row.Name, CreatedAt: timestamppb.New(row.CreatedAt), UpdatedAt: timestamppb.New(row.UpdatedAt)}
+}
+
+func toApiToken(row ApiToken) *murphy.ApiToken {
+	return &murphy.ApiToken{
+		Id: row.ID, ServiceAccountId: row.ServiceAccountID, Name: row.Name, TokenHash: row.TokenHash,
+		ExpiresAt: database.Timestamp(row.ExpiresAt), LastUsedAt: database.Timestamp(row.LastUsedAt),
+		CreatedAt: timestamppb.New(row.CreatedAt), UpdatedAt: timestamppb.New(row.UpdatedAt),
+	}
+}

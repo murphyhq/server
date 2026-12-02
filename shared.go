@@ -165,3 +165,19 @@ func enumFromText[E ~int32](values map[string]int32, prefix, text string) E {
 	}
 	return E(value)
 }
+
+func UserActor(id string) *Actor {
+	return &Actor{Type: ActorType_ACTOR_TYPE_USER, Id: id}
+}
+
+func ServiceAccountActor(id string) *Actor {
+	return &Actor{Type: ActorType_ACTOR_TYPE_SERVICE_ACCOUNT, Id: id}
+}
+
+func (t ActorType) Text() string {
+	return enumText(t, "ACTOR_TYPE_")
+}
+
+func (a *Actor) IsUser() bool {
+	return a.GetType() == ActorType_ACTOR_TYPE_USER
+}
