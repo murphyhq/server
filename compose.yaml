@@ -441,7 +441,7 @@ services:
       - ./openapi:/usr/share/nginx/html:ro
 
   db-viewer:
-    image: dbgate/dbgate:7.3.6
+    image: dbgate/dbgate:7.3.7
     environment:
       CONNECTIONS: postgres,mysql
       LABEL_postgres: PostgreSQL
