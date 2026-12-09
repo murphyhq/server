@@ -100,7 +100,7 @@ services:
       retries: 30
 
   lgtm:
-    image: grafana/otel-lgtm:0.41.1
+    image: grafana/otel-lgtm:0.41.2
     ports:
       - "3000:3000"
       - "4317:4317"
@@ -380,7 +380,7 @@ services:
       retries: 10
 
   mail-certs:
-    image: alpine/openssl:3.5.8
+    image: alpine/openssl:3.5.9
     entrypoint: ["sh", "-ec"]
     command:
       - |
@@ -395,7 +395,7 @@ services:
       - ./.murphy/mail:/certs
 
   mailpit:
-    image: axllent/mailpit:v1.34.0
+    image: axllent/mailpit:v1.34.1
     ports:
       - "1025:1025"
       - "8025:8025"
@@ -427,21 +427,21 @@ services:
       retries: 10
 
   hub:
-    image: nginx:1.27-alpine
+    image: nginx:1.31-alpine
     ports:
       - "8000:80"
     volumes:
       - ./tests/provision/local/hub:/usr/share/nginx/html:ro
 
   api-docs:
-    image: nginx:1.27-alpine
+    image: nginx:1.31-alpine
     ports:
       - "8090:80"
     volumes:
       - ./openapi:/usr/share/nginx/html:ro
 
   db-viewer:
-    image: dbgate/dbgate:7.3.6
+    image: dbgate/dbgate:7.3.7
     environment:
       CONNECTIONS: postgres,mysql
       LABEL_postgres: PostgreSQL
