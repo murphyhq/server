@@ -174,7 +174,9 @@ func fromGroup(body []byte) ([]*murphy.Alert, error) {
 			}
 		}
 		alerts[i] = &murphy.Alert{
-			DedupKey:    group.GroupKey,
+			DedupKey: group.GroupKey,
+			// An instance is one firing episode, not a host: a resolved instance stays resolved,
+			// so an alert that fires again must get a new key, here through its new startsAt.
 			Instance:    a.Fingerprint + "@" + a.StartsAt.UTC().Format(time.RFC3339Nano),
 			Status:      murphy.AlertStatusFromText(a.Status),
 			Summary:     firstOf(a.Annotations["summary"], a.Annotations["description"], group.CommonAnnotations["summary"], group.Title, a.Labels["alertname"]),
