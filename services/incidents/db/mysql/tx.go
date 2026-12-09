@@ -191,3 +191,31 @@ func (t *Tx) CreatePages(ctx context.Context, entries []*murphy.TimelineEntry, a
 	}
 	return murphymysql.Error("page", murphymysql.Insert(ctx, t.tx, rows))
 }
+
+func (t *Tx) DeleteAssignees(ctx context.Context, incidentID string) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	return murphymysql.Error("assignee", t.queries.DeleteAssignees(ctx, incidentID))
+}
+
+func (t *Tx) DeleteAssigneesAmong(ctx context.Context, incidentID string, userIDs []string) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	if len(userIDs) == 0 {
+		return nil
+	}
+	return murphymysql.Error("assignee", t.queries.DeleteAssigneesAmong(ctx, DeleteAssigneesAmongParams{IncidentID: incidentID, UserIds: userIDs}))
+}
+
+func (t *Tx) CreateAssignees(ctx context.Context, incidentID string, userIDs []string, at time.Time) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	rows := murphymysql.Rows{Name: "CreateAssignees", Table: "incident_assignees", Columns: []string{"id", "incident_id", "user_id", "created_at"}}
+	for _, user := range userIDs {
+		rows.Values = append(rows.Values, []any{murphy.NewID(), incidentID, user, at})
+	}
+	return murphymysql.Error("assignee", murphymysql.Insert(ctx, t.tx, rows))
+}

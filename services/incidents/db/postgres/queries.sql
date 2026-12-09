@@ -36,6 +36,7 @@ WHERE incidents.id < @before
   AND (coalesce(cardinality(@escalation_policy_ids::uuid[]), 0) = 0 OR escalation_policy_id = ANY(@escalation_policy_ids::uuid[]))
   AND (cardinality(@urgencies::text[]) = 0 OR urgency = ANY(@urgencies::text[]))
   AND (coalesce(cardinality(@paged_user_ids::uuid[]), 0) = 0 OR incidents.id IN (SELECT p.incident_id FROM incident_pages AS p WHERE p.user_id = ANY(@paged_user_ids::uuid[])))
+  AND (coalesce(cardinality(@assignee_ids::uuid[]), 0) = 0 OR incidents.id IN (SELECT a.incident_id FROM incident_assignees AS a WHERE a.user_id = ANY(@assignee_ids::uuid[])))
   AND (sqlc.narg(created_after)::timestamptz IS NULL OR incidents.created_at > sqlc.narg(created_after)::timestamptz)
   AND (sqlc.narg(created_before)::timestamptz IS NULL OR incidents.created_at < sqlc.narg(created_before)::timestamptz)
 ORDER BY id DESC
@@ -117,6 +118,25 @@ WHERE status IN ('triggered', 'acknowledged')
   AND (coalesce(cardinality(@escalation_policy_ids::uuid[]), 0) = 0 OR escalation_policy_id = ANY(@escalation_policy_ids::uuid[]))
   AND (coalesce(cardinality(@urgencies::text[]), 0) = 0 OR urgency = ANY(@urgencies::text[]))
   AND (coalesce(cardinality(@paged_user_ids::uuid[]), 0) = 0 OR incidents.id IN (SELECT p.incident_id FROM incident_pages AS p WHERE p.user_id = ANY(@paged_user_ids::uuid[])))
+  AND (coalesce(cardinality(@assignee_ids::uuid[]), 0) = 0 OR incidents.id IN (SELECT a.incident_id FROM incident_assignees AS a WHERE a.user_id = ANY(@assignee_ids::uuid[])))
   AND (sqlc.narg(created_after)::timestamptz IS NULL OR incidents.created_at > sqlc.narg(created_after)::timestamptz)
   AND (sqlc.narg(created_before)::timestamptz IS NULL OR incidents.created_at < sqlc.narg(created_before)::timestamptz)
 GROUP BY service_id, status;
+
+-- name: DeleteAssignees :exec
+DELETE FROM incident_assignees
+WHERE incident_id = @incident_id;
+
+-- name: DeleteAssigneesAmong :exec
+DELETE FROM incident_assignees
+WHERE incident_id = @incident_id AND user_id = ANY(@user_ids::uuid[]);
+
+-- name: CreateAssignees :exec
+INSERT INTO incident_assignees (id, incident_id, user_id, created_at)
+SELECT unnest(@ids::uuid[]), @incident_id::uuid, unnest(@user_ids::uuid[]), @created_at::timestamptz;
+
+-- name: AssigneesOf :many
+SELECT incident_id, user_id
+FROM incident_assignees
+WHERE incident_id = ANY(@incident_ids::uuid[])
+ORDER BY incident_id, id;

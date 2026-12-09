@@ -98,3 +98,15 @@ CREATE TABLE incident_pages (
 
 CREATE INDEX incident_pages_user_id_incident_id_idx ON incident_pages (user_id, incident_id);
 CREATE INDEX incident_pages_incident_id_idx ON incident_pages (incident_id);
+
+CREATE TABLE incident_assignees (
+  id uuid NOT NULL,
+  incident_id uuid NOT NULL,
+  user_id uuid NOT NULL,
+  created_at timestamptz NOT NULL,
+  CONSTRAINT incident_assignees_pkey PRIMARY KEY (id),
+  CONSTRAINT incident_assignees_incident_id_fkey FOREIGN KEY (incident_id) REFERENCES incidents (id) ON DELETE CASCADE,
+  CONSTRAINT incident_assignees_incident_id_user_id_key UNIQUE (incident_id, user_id)
+);
+
+CREATE INDEX incident_assignees_user_id_incident_id_idx ON incident_assignees (user_id, incident_id);

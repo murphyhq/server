@@ -407,3 +407,22 @@ func TestPagingAScheduleWithNobodyOnCallSaysSo(t *testing.T) {
 	require.Len(t, page.ReachedNobody, 1)
 	assert.Equal(t, nobody.Target().Id, page.ReachedNobody[0].Id)
 }
+
+func TestEscalatingMovesTheAssignmentAndPagingByHandAddsToIt(t *testing.T) {
+	m := murphytest.New(t)
+	ana := m.Member(murphytest.Ana)
+	bo, cy, dee := m.User(murphytest.WithWebhook()), m.User(murphytest.WithWebhook()), m.User(murphytest.WithWebhook())
+	service := m.Service(murphytest.Levels(murphytest.Within(time.Hour, bo.Target()), murphytest.Within(time.Hour, cy.Target())))
+	incident := service.Fire("disk-full")
+	incident.WaitFor(murphytest.Assigned(bo))
+	incident.Escalate()
+	incident.WaitFor(murphytest.Assigned(cy))
+
+	ana.AddResponders(incident, "", dee.Target())
+
+	incident.WaitFor(murphytest.Assigned(cy, dee))
+	incident.Acknowledge()
+	incident.WaitFor(murphytest.Status(client.IncidentStatusAcknowledged), murphytest.Assigned(cy, dee))
+	assert.Equal(t, []string{incident.ID}, m.IncidentsMatching(client.ListIncidentsParams{AssigneeId: &[]string{dee.ID}}))
+	assert.Empty(t, m.IncidentsMatching(client.ListIncidentsParams{AssigneeId: &[]string{bo.ID}}), "escalating took the incident off bo")
+}

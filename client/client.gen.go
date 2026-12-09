@@ -653,8 +653,11 @@ type EscalationTargetType string
 // Incident defines model for Incident.
 type Incident struct {
 	AcknowledgedAt *time.Time `json:"acknowledged_at,omitempty"`
-	CreatedAt      time.Time  `json:"created_at"`
-	DedupKey       string     `json:"dedup_key"`
+
+	// Assignees Who is working on it. A level's page assigns whoever it reached, replacing whoever was assigned, so escalating moves the assignment; paging someone by hand adds them. Acknowledging and resolving change nobody's assignment.
+	Assignees []Reference `json:"assignees"`
+	CreatedAt time.Time   `json:"created_at"`
+	DedupKey  string      `json:"dedup_key"`
 
 	// Escalation Where the incident is in its escalation policy. Level 0 means no level has been paged yet.
 	Escalation *IncidentEscalation `json:"escalation,omitempty"`
@@ -728,8 +731,11 @@ type IncidentViewer struct {
 // IncidentWithTimeline defines model for IncidentWithTimeline.
 type IncidentWithTimeline struct {
 	AcknowledgedAt *time.Time `json:"acknowledged_at,omitempty"`
-	CreatedAt      time.Time  `json:"created_at"`
-	DedupKey       string     `json:"dedup_key"`
+
+	// Assignees Who is working on it. A level's page assigns whoever it reached, replacing whoever was assigned, so escalating moves the assignment; paging someone by hand adds them. Acknowledging and resolving change nobody's assignment.
+	Assignees []Reference `json:"assignees"`
+	CreatedAt time.Time   `json:"created_at"`
+	DedupKey  string      `json:"dedup_key"`
 
 	// Escalation Where the incident is in its escalation policy. Level 0 means no level has been paged yet.
 	Escalation *IncidentEscalation `json:"escalation,omitempty"`
@@ -1469,6 +1475,9 @@ type ListIncidentsParams struct {
 
 	// PagedUserId Only incidents that paged one of these people.
 	PagedUserId *[]string `form:"paged_user_id,omitempty" json:"paged_user_id,omitempty"`
+
+	// AssigneeId Only incidents assigned to one of these people.
+	AssigneeId *[]string `form:"assignee_id,omitempty" json:"assignee_id,omitempty"`
 
 	// Urgency Only incidents with one of these urgencies.
 	Urgency *[]Urgency `form:"urgency,omitempty" json:"urgency,omitempty"`
@@ -5625,6 +5634,18 @@ func NewListIncidentsRequest(server string, params *ListIncidentsParams) (*http.
 		if params.PagedUserId != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "paged_user_id", *params.PagedUserId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AssigneeId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "assignee_id", *params.AssigneeId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {

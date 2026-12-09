@@ -10,6 +10,38 @@ import (
 	"time"
 )
 
+const assigneesOf = `-- name: AssigneesOf :many
+SELECT incident_id, user_id
+FROM incident_assignees
+WHERE incident_id = ANY($1::uuid[])
+ORDER BY incident_id, id
+`
+
+type AssigneesOfRow struct {
+	IncidentID string
+	UserID     string
+}
+
+func (q *Queries) AssigneesOf(ctx context.Context, incidentIds []string) ([]AssigneesOfRow, error) {
+	rows, err := q.db.Query(ctx, assigneesOf, incidentIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AssigneesOfRow
+	for rows.Next() {
+		var i AssigneesOfRow
+		if err := rows.Scan(&i.IncidentID, &i.UserID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const claimMessages = `-- name: ClaimMessages :exec
 UPDATE scheduled_messages
 SET claimed_until = $1
@@ -34,8 +66,9 @@ WHERE status IN ('triggered', 'acknowledged')
   AND (coalesce(cardinality($2::uuid[]), 0) = 0 OR escalation_policy_id = ANY($2::uuid[]))
   AND (coalesce(cardinality($3::text[]), 0) = 0 OR urgency = ANY($3::text[]))
   AND (coalesce(cardinality($4::uuid[]), 0) = 0 OR incidents.id IN (SELECT p.incident_id FROM incident_pages AS p WHERE p.user_id = ANY($4::uuid[])))
-  AND ($5::timestamptz IS NULL OR incidents.created_at > $5::timestamptz)
-  AND ($6::timestamptz IS NULL OR incidents.created_at < $6::timestamptz)
+  AND (coalesce(cardinality($5::uuid[]), 0) = 0 OR incidents.id IN (SELECT a.incident_id FROM incident_assignees AS a WHERE a.user_id = ANY($5::uuid[])))
+  AND ($6::timestamptz IS NULL OR incidents.created_at > $6::timestamptz)
+  AND ($7::timestamptz IS NULL OR incidents.created_at < $7::timestamptz)
 GROUP BY service_id, status
 `
 
@@ -44,6 +77,7 @@ type CountOpenIncidentsParams struct {
 	EscalationPolicyIds []string
 	Urgencies           []string
 	PagedUserIds        []string
+	AssigneeIds         []string
 	CreatedAfter        *time.Time
 	CreatedBefore       *time.Time
 }
@@ -60,6 +94,7 @@ func (q *Queries) CountOpenIncidents(ctx context.Context, arg CountOpenIncidents
 		arg.EscalationPolicyIds,
 		arg.Urgencies,
 		arg.PagedUserIds,
+		arg.AssigneeIds,
 		arg.CreatedAfter,
 		arg.CreatedBefore,
 	)
@@ -117,6 +152,28 @@ func (q *Queries) CreateAlert(ctx context.Context, arg CreateAlertParams) error 
 		arg.Source,
 		arg.Instance,
 		arg.Annotations,
+	)
+	return err
+}
+
+const createAssignees = `-- name: CreateAssignees :exec
+INSERT INTO incident_assignees (id, incident_id, user_id, created_at)
+SELECT unnest($1::uuid[]), $2::uuid, unnest($3::uuid[]), $4::timestamptz
+`
+
+type CreateAssigneesParams struct {
+	Ids        []string
+	IncidentID string
+	UserIds    []string
+	CreatedAt  time.Time
+}
+
+func (q *Queries) CreateAssignees(ctx context.Context, arg CreateAssigneesParams) error {
+	_, err := q.db.Exec(ctx, createAssignees,
+		arg.Ids,
+		arg.IncidentID,
+		arg.UserIds,
+		arg.CreatedAt,
 	)
 	return err
 }
@@ -244,6 +301,31 @@ func (q *Queries) CreateTimelineEntries(ctx context.Context, arg CreateTimelineE
 	return err
 }
 
+const deleteAssignees = `-- name: DeleteAssignees :exec
+DELETE FROM incident_assignees
+WHERE incident_id = $1
+`
+
+func (q *Queries) DeleteAssignees(ctx context.Context, incidentID string) error {
+	_, err := q.db.Exec(ctx, deleteAssignees, incidentID)
+	return err
+}
+
+const deleteAssigneesAmong = `-- name: DeleteAssigneesAmong :exec
+DELETE FROM incident_assignees
+WHERE incident_id = $1 AND user_id = ANY($2::uuid[])
+`
+
+type DeleteAssigneesAmongParams struct {
+	IncidentID string
+	UserIds    []string
+}
+
+func (q *Queries) DeleteAssigneesAmong(ctx context.Context, arg DeleteAssigneesAmongParams) error {
+	_, err := q.db.Exec(ctx, deleteAssigneesAmong, arg.IncidentID, arg.UserIds)
+	return err
+}
+
 const deleteMessages = `-- name: DeleteMessages :exec
 DELETE FROM scheduled_messages
 WHERE id = ANY($1::uuid[])
@@ -353,10 +435,11 @@ WHERE incidents.id < $1
   AND (coalesce(cardinality($4::uuid[]), 0) = 0 OR escalation_policy_id = ANY($4::uuid[]))
   AND (cardinality($5::text[]) = 0 OR urgency = ANY($5::text[]))
   AND (coalesce(cardinality($6::uuid[]), 0) = 0 OR incidents.id IN (SELECT p.incident_id FROM incident_pages AS p WHERE p.user_id = ANY($6::uuid[])))
-  AND ($7::timestamptz IS NULL OR incidents.created_at > $7::timestamptz)
-  AND ($8::timestamptz IS NULL OR incidents.created_at < $8::timestamptz)
+  AND (coalesce(cardinality($7::uuid[]), 0) = 0 OR incidents.id IN (SELECT a.incident_id FROM incident_assignees AS a WHERE a.user_id = ANY($7::uuid[])))
+  AND ($8::timestamptz IS NULL OR incidents.created_at > $8::timestamptz)
+  AND ($9::timestamptz IS NULL OR incidents.created_at < $9::timestamptz)
 ORDER BY id DESC
-LIMIT $9
+LIMIT $10
 `
 
 type ListIncidentsParams struct {
@@ -366,6 +449,7 @@ type ListIncidentsParams struct {
 	EscalationPolicyIds []string
 	Urgencies           []string
 	PagedUserIds        []string
+	AssigneeIds         []string
 	CreatedAfter        *time.Time
 	CreatedBefore       *time.Time
 	MaxRows             int32
@@ -379,6 +463,7 @@ func (q *Queries) ListIncidents(ctx context.Context, arg ListIncidentsParams) ([
 		arg.EscalationPolicyIds,
 		arg.Urgencies,
 		arg.PagedUserIds,
+		arg.AssigneeIds,
 		arg.CreatedAfter,
 		arg.CreatedBefore,
 		arg.MaxRows,

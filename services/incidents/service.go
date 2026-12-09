@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -23,6 +24,7 @@ type Repository interface {
 	ListIncidents(ctx context.Context, filter Filter, before string, limit int) ([]*murphy.Incident, error)
 	CountOpenIncidents(ctx context.Context, filter Filter) ([]OpenCount, error)
 	ListTimeline(ctx context.Context, incidentID string) ([]*murphy.TimelineEntry, error)
+	AssigneesOf(ctx context.Context, incidentIDs []string) (map[string][]string, error)
 	LatestFiringAt(ctx context.Context, incidentID string) (time.Time, error)
 	OpenInstances(ctx context.Context, incidentID string) ([]string, error)
 	PurgeHandledMessages(ctx context.Context, before time.Time) (int64, error)
@@ -395,6 +397,20 @@ func invalidKey(reason string) error {
 	return &murphy.FieldError{Field: "key", Reason: "refused because " + reason}
 }
 
+func (s *Service) AssigneesOf(ctx context.Context, incidentIDs []string) (_ map[string][]string, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	if len(incidentIDs) == 0 {
+		return map[string][]string{}, nil
+	}
+	assignees, err := s.repo.AssigneesOf(ctx, incidentIDs)
+	if err != nil {
+		return nil, fmt.Errorf("find who is assigned: %w", err)
+	}
+	return assignees, nil
+}
+
 func (s *Service) GetIncidentRecord(ctx context.Context, id string) (_ *murphy.Incident, err error) {
 	ctx, span := tracer.Span(ctx)
 	ctx = span.Set(ctx, telemetry.WithField("incident.id", id))
@@ -435,6 +451,7 @@ type Filter struct {
 	PolicyIDs     []string
 	Urgencies     []murphy.Urgency
 	PagedUserIDs  []string
+	AssigneeIDs   []string
 	CreatedAfter  *time.Time
 	CreatedBefore *time.Time
 }
@@ -450,7 +467,7 @@ func validateFilter(filter Filter) error {
 			return err
 		}
 	}
-	for _, id := range filter.PagedUserIDs {
+	for _, id := range slices.Concat(filter.PagedUserIDs, filter.AssigneeIDs) {
 		if err := murphy.LookupID("user", id); err != nil {
 			return err
 		}

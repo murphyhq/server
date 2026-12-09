@@ -99,3 +99,15 @@ CREATE TABLE incident_pages (
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
 
 CREATE INDEX incident_pages_user_id_incident_id_idx ON incident_pages (user_id, incident_id);
+
+CREATE TABLE incident_assignees (
+  id CHAR(36) NOT NULL,
+  incident_id CHAR(36) NOT NULL,
+  user_id CHAR(36) NOT NULL,
+  created_at DATETIME(6) NOT NULL,
+  CONSTRAINT incident_assignees_pkey PRIMARY KEY (id),
+  CONSTRAINT incident_assignees_incident_id_fkey FOREIGN KEY (incident_id) REFERENCES incidents (id) ON DELETE CASCADE,
+  CONSTRAINT incident_assignees_incident_id_user_id_key UNIQUE (incident_id, user_id)
+) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
+
+CREATE INDEX incident_assignees_user_id_incident_id_idx ON incident_assignees (user_id, incident_id);

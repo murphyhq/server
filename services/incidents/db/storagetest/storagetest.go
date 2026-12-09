@@ -388,6 +388,37 @@ func Run(t *testing.T, open func(t *testing.T) incidents.Repository) {
 		assert.ErrorIs(t, missing, murphy.ErrNotFound)
 	})
 
+	t.Run("a level's page replaces the assignees, and a page by hand adds to them", func(t *testing.T) {
+		repo := open(t)
+		outcome, other := opened(murphy.NewID(), "disk-full"), opened(murphy.NewID(), "cpu-high")
+		ana, bo, cy := murphy.NewID(), murphy.NewID(), murphy.NewID()
+		for _, change := range []*incidents.Change{outcome, other} {
+			_, err := repo.Record(t.Context(), change)
+			require.NoError(t, err)
+		}
+		id := outcome.IncidentID
+		assign(t, repo, id, &incidents.Assignment{UserIDs: []string{ana, bo}, Replace: true})
+		assign(t, repo, id, &incidents.Assignment{UserIDs: []string{bo, cy}})
+		assign(t, repo, other.IncidentID, &incidents.Assignment{UserIDs: []string{ana}, Replace: true})
+
+		added, err := repo.AssigneesOf(t.Context(), []string{id, other.IncidentID})
+		require.NoError(t, err)
+		assign(t, repo, id, &incidents.Assignment{UserIDs: []string{cy}, Replace: true})
+		replaced, err := repo.AssigneesOf(t.Context(), []string{id})
+		require.NoError(t, err)
+		mine, err := repo.ListIncidents(t.Context(), incidents.Filter{AssigneeIDs: []string{cy}}, maxID, 10)
+		require.NoError(t, err)
+		counted, err := repo.CountOpenIncidents(t.Context(), incidents.Filter{AssigneeIDs: []string{ana}})
+		require.NoError(t, err)
+
+		assert.ElementsMatch(t, []string{ana, bo, cy}, added[id], "bo was already assigned and stays once")
+		assert.Equal(t, []string{ana}, added[other.IncidentID])
+		assert.Equal(t, map[string][]string{id: {cy}}, replaced)
+		assert.Equal(t, []string{id}, ids(mine))
+		require.Len(t, counted, 1)
+		assert.Equal(t, other.Decision.Incident.GetServiceId(), counted[0].ServiceID, "ana is assigned only to the other incident now")
+	})
+
 	t.Run("an instance is open until its episode resolves, and a new episode is a new instance", func(t *testing.T) {
 		repo := open(t)
 		outcome := opened(murphy.NewID(), "disk-full")
@@ -492,6 +523,12 @@ func joined(incident *murphy.Incident, messageID string) *incidents.Change {
 			Timeline: []*murphy.TimelineEntry{entry(incident.GetId(), murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ALERTED, a)},
 		},
 	}
+}
+
+func assign(t *testing.T, repo incidents.Repository, incidentID string, assignment *incidents.Assignment) {
+	t.Helper()
+	_, err := repo.Record(t.Context(), &incidents.Change{IncidentID: incidentID, Decision: &incidents.Decision{Assign: assignment}})
+	require.NoError(t, err)
 }
 
 func alerted(t *testing.T, repo incidents.Repository, incident *murphy.Incident, instance string, status murphy.AlertStatus) *murphy.Incident {

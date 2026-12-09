@@ -206,3 +206,34 @@ func (t *Tx) CreatePages(ctx context.Context, entries []*murphy.TimelineEntry, a
 	}
 	return murphypostgres.Error("page", t.queries.CreatePages(ctx, params))
 }
+
+func (t *Tx) DeleteAssignees(ctx context.Context, incidentID string) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	return murphypostgres.Error("assignee", t.queries.DeleteAssignees(ctx, incidentID))
+}
+
+func (t *Tx) DeleteAssigneesAmong(ctx context.Context, incidentID string, userIDs []string) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	if len(userIDs) == 0 {
+		return nil
+	}
+	return murphypostgres.Error("assignee", t.queries.DeleteAssigneesAmong(ctx, DeleteAssigneesAmongParams{IncidentID: incidentID, UserIds: userIDs}))
+}
+
+func (t *Tx) CreateAssignees(ctx context.Context, incidentID string, userIDs []string, at time.Time) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	if len(userIDs) == 0 {
+		return nil
+	}
+	params := CreateAssigneesParams{IncidentID: incidentID, UserIds: userIDs, CreatedAt: at}
+	for range userIDs {
+		params.Ids = append(params.Ids, murphy.NewID())
+	}
+	return murphypostgres.Error("assignee", t.queries.CreateAssignees(ctx, params))
+}

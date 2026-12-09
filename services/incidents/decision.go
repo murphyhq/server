@@ -18,6 +18,12 @@ type Decision struct {
 	Timeline     []*murphy.TimelineEntry
 	NextTimer    *murphy.Timer
 	CancelTimers bool
+	Assign       *Assignment
+}
+
+type Assignment struct {
+	UserIDs []string
+	Replace bool
 }
 
 type Actions struct {
@@ -135,17 +141,30 @@ func ExpireTimer(incident *murphy.Incident, timer *murphy.Timer, policy *murphy.
 
 func RecordPage(incident *murphy.Incident, page *murphy.Page, policy *murphy.EscalationPolicy, now *timestamppb.Timestamp) *Decision {
 	if manual := page.GetManual(); manual != nil {
-		return &Decision{Timeline: manualPageEntries(incident, page, manual, murphy.Or(page.GetCreatedAt(), now))}
+		return &Decision{Timeline: manualPageEntries(incident, page, manual, murphy.Or(page.GetCreatedAt(), now)), Assign: &Assignment{UserIDs: reached(page)}}
 	}
 	timeline := pageEntries(incident, page, murphy.Or(page.GetCreatedAt(), now))
 	current := incident.GetEscalationLevel() == page.GetEscalationLevel() && incident.GetEscalationRound() == page.GetEscalationRound()
-	if len(page.GetReached()) > 0 || !Escalating(incident) || policy == nil || !current {
+	if !current {
 		return &Decision{Timeline: timeline}
+	}
+	assign := &Assignment{UserIDs: reached(page), Replace: true}
+	if len(page.GetReached()) > 0 || !Escalating(incident) || policy == nil {
+		return &Decision{Timeline: timeline, Assign: assign}
 	}
 	decision := moveOn(incident, policy, now)
 	decision.Timeline = append(timeline, decision.Timeline...)
 	decision.CancelTimers = true
+	decision.Assign = assign
 	return decision
+}
+
+func reached(page *murphy.Page) []string {
+	users := make([]string, len(page.GetReached()))
+	for i, recipient := range page.GetReached() {
+		users[i] = recipient.GetUserId()
+	}
+	return users
 }
 
 func AcknowledgeIncident(incident *murphy.Incident, actor *murphy.Actor, now *timestamppb.Timestamp) *Decision {
@@ -349,6 +368,13 @@ func (d *Decision) GetNextTimer() *murphy.Timer {
 		return nil
 	}
 	return d.NextTimer
+}
+
+func (d *Decision) GetAssign() *Assignment {
+	if d == nil {
+		return nil
+	}
+	return d.Assign
 }
 
 func (d *Decision) GetCancelTimers() bool {

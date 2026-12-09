@@ -462,3 +462,29 @@ func TestSomeoneWhoMayRespondCanDoWhatTheIncidentsStateAllows(t *testing.T) {
 	assert.Equal(t, incidents.Actions{AddNote: true}, incidents.ActionsFor(resolved, true), "a resolved incident takes only notes")
 	assert.Equal(t, incidents.Actions{}, incidents.ActionsFor(incidentAt(1, 1), false))
 }
+
+func TestTheCurrentLevelsPageAssignsWhoeverItReached(t *testing.T) {
+	decision := incidents.RecordPage(incidentAt(2, 1), page(2, 1, &murphy.PageRecipient{UserId: bo}, &murphy.PageRecipient{UserId: ana}), twoLevels(), murphy.Now())
+
+	assert.Equal(t, &incidents.Assignment{UserIDs: []string{bo, ana}, Replace: true}, decision.Assign, "escalating moves the assignment")
+}
+
+func TestALevelThatReachedNobodyLeavesNobodyAssigned(t *testing.T) {
+	decision := incidents.RecordPage(incidentAt(1, 1), page(1, 1), twoLevels(), murphy.Now())
+
+	assert.Equal(t, &incidents.Assignment{UserIDs: []string{}, Replace: true}, decision.Assign)
+}
+
+func TestAPageForALevelAlreadyLeftAssignsNobody(t *testing.T) {
+	decision := incidents.RecordPage(incidentAt(2, 1), page(1, 1, &murphy.PageRecipient{UserId: ana}), twoLevels(), murphy.Now())
+
+	assert.Nil(t, decision.Assign)
+}
+
+func TestAPageByHandAddsWhoeverItReachedToTheAssignees(t *testing.T) {
+	asked := &murphy.Page{Manual: &murphy.ManualPage{Actor: murphy.UserActor(ana)}, Reached: []*murphy.PageRecipient{{UserId: bo}}}
+
+	decision := incidents.RecordPage(incidentAt(1, 1), asked, twoLevels(), murphy.Now())
+
+	assert.Equal(t, &incidents.Assignment{UserIDs: []string{bo}}, decision.Assign)
+}

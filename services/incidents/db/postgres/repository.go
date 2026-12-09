@@ -71,6 +71,7 @@ func (r *Repository) ListIncidents(ctx context.Context, filter incidents.Filter,
 		EscalationPolicyIds: filter.PolicyIDs,
 		Urgencies:           texts(filter.Urgencies),
 		PagedUserIds:        filter.PagedUserIDs,
+		AssigneeIds:         filter.AssigneeIDs,
 		CreatedAfter:        filter.CreatedAfter,
 		CreatedBefore:       filter.CreatedBefore,
 		MaxRows:             int32(limit),
@@ -194,6 +195,7 @@ func (r *Repository) CountOpenIncidents(ctx context.Context, filter incidents.Fi
 		EscalationPolicyIds: filter.PolicyIDs,
 		Urgencies:           texts(filter.Urgencies),
 		PagedUserIds:        filter.PagedUserIDs,
+		AssigneeIds:         filter.AssigneeIDs,
 		CreatedAfter:        filter.CreatedAfter,
 		CreatedBefore:       filter.CreatedBefore,
 	})
@@ -205,4 +207,19 @@ func (r *Repository) CountOpenIncidents(ctx context.Context, filter incidents.Fi
 		counts[i] = incidents.OpenCount{ServiceID: row.ServiceID, Status: murphy.IncidentStatusFromText(row.Status), Total: row.Total}
 	}
 	return counts, nil
+}
+
+func (r *Repository) AssigneesOf(ctx context.Context, incidentIDs []string) (_ map[string][]string, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	rows, err := r.queries.AssigneesOf(ctx, incidentIDs)
+	if err != nil {
+		return nil, murphypostgres.Error("assignee", err)
+	}
+	assignees := map[string][]string{}
+	for _, row := range rows {
+		assignees[row.IncidentID] = append(assignees[row.IncidentID], row.UserID)
+	}
+	return assignees, nil
 }
