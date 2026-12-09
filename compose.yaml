@@ -380,7 +380,7 @@ services:
       retries: 10
 
   mail-certs:
-    image: alpine/openssl:3.5.9
+    image: alpine/openssl:3.5.10
     entrypoint: ["sh", "-ec"]
     command:
       - |
