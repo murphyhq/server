@@ -133,6 +133,28 @@ func TestAGroupStaysOpenUntilEveryAlertInItResolves(t *testing.T) {
 	incident.WaitFor(murphytest.Status(client.IncidentStatusResolved))
 }
 
+func TestAHostFiringAgainKeepsTheIncidentOpenWhenAnotherResolves(t *testing.T) {
+	m := murphytest.New(t)
+	service := m.Service(murphytest.Receives(client.Alertmanager))
+	db1 := murphytest.GroupedAlert{Fingerprint: "db-1", Status: "firing", StartsAt: time.Now().Add(-time.Hour).UTC(), Summary: "Disk almost full"}
+	db2 := murphytest.GroupedAlert{Fingerprint: "db-2", Status: "firing", StartsAt: time.Now().Add(-time.Hour).UTC(), Summary: "Disk almost full"}
+	require.Equal(t, http.StatusAccepted, service.Send(murphytest.Alertmanager("disk", db1)))
+	incident := service.WaitForIncident()
+	require.Equal(t, http.StatusAccepted, service.Send(murphytest.Alertmanager("disk", db2)))
+	incident.WaitFor(murphytest.Alerts(2))
+	db1.Status = "resolved"
+	require.Equal(t, http.StatusAccepted, service.Send(murphytest.Alertmanager("disk", db1)))
+	incident.WaitFor(murphytest.Alerts(3), murphytest.Status(client.IncidentStatusTriggered))
+	db1.Status, db1.StartsAt = "firing", time.Now().UTC()
+	require.Equal(t, http.StatusAccepted, service.Send(murphytest.Alertmanager("disk", db1)))
+	incident.WaitFor(murphytest.Alerts(4))
+	db2.Status = "resolved"
+
+	require.Equal(t, http.StatusAccepted, service.Send(murphytest.Alertmanager("disk", db2)))
+
+	incident.WaitFor(murphytest.Alerts(5), murphytest.Status(client.IncidentStatusTriggered))
+}
+
 func TestAlertsInAnotherFormatThanTheIntegrationOpenNothing(t *testing.T) {
 	m := murphytest.New(t)
 	service := m.Service(murphytest.Receives(client.Grafana))
