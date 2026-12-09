@@ -440,3 +440,48 @@ func TestAnotherTestPageWithinAMinuteIsRefused(t *testing.T) {
 	assert.ErrorIs(t, err, murphy.ErrTooManyAttempts)
 	assert.Nil(t, d.recorded)
 }
+
+func manual(message string, targets ...*murphy.EscalationTarget) *murphy.ManualPage {
+	return &murphy.ManualPage{Actor: murphy.UserActor(cy), ActorName: "Cy", Message: message, Targets: targets}
+}
+
+func TestPagingByHandReachesEachTargetOutsideTheEscalation(t *testing.T) {
+	d := newDomain(t)
+	incident := d.escalated(1)
+	incident.Status = murphy.IncidentStatus_INCIDENT_STATUS_ACKNOWLEDGED
+
+	page, err := d.service.PageByHand(t.Context(), incident, manual("Can you look at the database?",
+		target(murphy.EscalationTargetType_ESCALATION_TARGET_TYPE_SCHEDULE, primary),
+		target(murphy.EscalationTargetType_ESCALATION_TARGET_TYPE_SCHEDULE, empty),
+	))
+
+	require.NoError(t, err)
+	assert.Empty(t, d.recorded.MessageID, "nothing was delivered to handle")
+	assert.Same(t, page, d.recorded.Page)
+	assert.Equal(t, []int32{0, 0}, []int32{page.GetEscalationLevel(), page.GetEscalationRound()}, "not a level of the policy")
+	require.Len(t, page.GetReached(), 1)
+	assert.Equal(t, ana, page.GetReached()[0].GetUserId())
+	assert.Equal(t, []string{empty}, []string{page.GetUnreached()[0].GetId()}, "a schedule with nobody on call")
+	require.Len(t, d.recorded.Notifications, 2)
+	for _, notification := range d.recorded.Notifications {
+		assert.Equal(t, "Can you look at the database?", notification.GetManual().GetMessage())
+		assert.Equal(t, int32(0), notification.GetEscalationLevel())
+		assert.WithinDuration(t, time.Now().Add(notifications.FollowUpDeadline), notification.GetDeadline().AsTime(), time.Second, "no next level to give up for")
+	}
+	assert.Equal(t, murphy.PageVerb_PAGE_VERB_CREATED, d.envelopes(t)[0].GetPage().GetVerb(), "the incident learns whom it reached")
+}
+
+func TestPagingByHandIsRefusedForAResolvedIncidentOrWithoutTargets(t *testing.T) {
+	d := newDomain(t)
+	resolved := d.escalated(1)
+	resolved.Status = murphy.IncidentStatus_INCIDENT_STATUS_RESOLVED
+
+	_, closed := d.service.PageByHand(t.Context(), resolved, manual("", target(murphy.EscalationTargetType_ESCALATION_TARGET_TYPE_USER, bo)))
+	_, nobody := d.service.PageByHand(t.Context(), d.escalated(1), manual(""))
+
+	require.ErrorIs(t, closed, murphy.ErrInvalid)
+	assert.Contains(t, closed.Error(), "a resolved incident can't page anyone")
+	require.ErrorIs(t, nobody, murphy.ErrInvalid)
+	assert.Contains(t, nobody.Error(), "must have at least one target")
+	assert.Nil(t, d.recorded)
+}

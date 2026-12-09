@@ -417,3 +417,10 @@ func Notes(want ...string) Expectation {
 		assert.Equal(c, want, got, "the notes, oldest first")
 	}
 }
+
+func (m *Member) AddResponders(incident *Incident, message string, targets ...client.EscalationTarget) *client.ManualPage {
+	m.m.t.Helper()
+	got, err := m.API.AddIncidentRespondersWithResponse(m.m.t.Context(), incident.ID, nil, client.RespondersInput{Targets: targets, Message: &message})
+	m.m.expect(got, err, http.StatusAccepted, "page people by hand")
+	return got.JSON202
+}

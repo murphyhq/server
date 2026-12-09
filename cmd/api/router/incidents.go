@@ -146,7 +146,7 @@ func (s *Server) viewerOf(ctx context.Context, incident *murphy.Incident, timeli
 		}
 	}
 	open := can && incident.Open()
-	return IncidentViewer{CanAcknowledge: open, CanResolve: open, CanEscalate: open && !incident.GetEscalationExhausted(), CanAddNote: can}, nil
+	return IncidentViewer{CanAcknowledge: open, CanResolve: open, CanEscalate: open && !incident.GetEscalationExhausted(), CanAddResponders: open, CanAddNote: can}, nil
 }
 
 func toTimelineEntry(entry *murphy.TimelineEntry, n *names) TimelineEntry {
@@ -285,6 +285,40 @@ func (s *Server) EscalateIncident(ctx context.Context, request EscalateIncidentR
 		return nil, err
 	}
 	return EscalateIncident200JSONResponse(toIncident(incident, nil)), nil
+}
+
+func (s *Server) AddIncidentResponders(ctx context.Context, request AddIncidentRespondersRequestObject) (_ AddIncidentRespondersResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	telemetry.Collect(ctx, telemetry.WithField("incident.id", request.Id))
+	incident, err := s.incidents.GetIncidentRecord(ctx, request.Id)
+	if err != nil {
+		return nil, err
+	}
+	actor := sessionFrom(ctx).caller.Actor
+	n := newNames()
+	asker := n.actor(actor)
+	if err := s.name(ctx, n); err != nil {
+		return nil, err
+	}
+	manual := &murphy.ManualPage{Actor: actor, ActorName: *asker.Name, Message: text(request.Body.Message)}
+	for _, target := range request.Body.Targets {
+		manual.Targets = append(manual.Targets, &murphy.EscalationTarget{Type: murphy.EscalationTargetTypeFromText(string(target.Type)), Id: target.Id})
+	}
+	page, err := s.notifications.PageByHand(ctx, incident, manual)
+	if err != nil {
+		return nil, err
+	}
+	var unnamed *names
+	out := AddIncidentResponders202JSONResponse{Paged: []Page{}, ReachedNobody: []EscalationTarget{}}
+	for _, recipient := range page.GetReached() {
+		out.Paged = append(out.Paged, Page{User: unnamed.user(recipient.GetUserId()), Via: unnamed.target(recipient.GetVia())})
+	}
+	for _, target := range page.GetUnreached() {
+		out.ReachedNobody = append(out.ReachedNobody, unnamed.target(target))
+	}
+	return out, nil
 }
 
 func (s *Server) ResolveIncident(ctx context.Context, request ResolveIncidentRequestObject) (_ ResolveIncidentResponseObject, err error) {

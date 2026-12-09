@@ -141,6 +141,12 @@ func payload(notification *murphy.Notification, at time.Time) Webhook {
 			Round: notification.GetEscalationRound(),
 			Via:   EscalationTarget{Type: EscalationTargetType(notification.GetVia().GetType().Text()), Id: notification.GetVia().GetId()},
 		}
+		if manual := notification.GetManual(); manual != nil {
+			data.Escalation.PagedBy = &WebhookActor{Type: WebhookActorType(manual.GetActor().GetType().Text()), Id: manual.GetActor().GetId(), Name: manual.GetActorName()}
+			if message := manual.GetMessage(); message != "" {
+				data.Escalation.Message = &message
+			}
+		}
 	}
 	return Webhook{Type: kind, Timestamp: at, Data: data}
 }

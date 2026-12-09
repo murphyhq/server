@@ -659,6 +659,40 @@ paths:
           $ref: "#/components/responses/Problem"
         "422":
           $ref: "#/components/responses/Problem"
+  /v1/incidents/{id}/responders:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+    post:
+      operationId: addIncidentResponders
+      security:
+        - session: [incidents:respond]
+        - sessionCookie: [incidents:respond]
+      summary: Page people by hand to help with an incident
+      description: Pages each person, or whoever is on call on each schedule, through their notification rules, like a level of the escalation policy. Escalation goes on as before. Anyone paged can respond to the incident. A resolved incident can't page anyone.
+      tags: [incidents]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RespondersInput"
+      responses:
+        "202":
+          description: Who is being paged, and the targets that reached nobody.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManualPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
   /v1/incidents/{id}/resolve:
     parameters:
       - $ref: "#/components/parameters/ID"
@@ -2273,6 +2307,31 @@ components:
         urgency:
           $ref: "#/components/schemas/Urgency"
           description: The service's urgency when absent.
+    RespondersInput:
+      type: object
+      required: [targets]
+      properties:
+        targets:
+          type: array
+          description: At least one person or schedule.
+          items:
+            $ref: "#/components/schemas/EscalationTarget"
+        message:
+          type: string
+          description: Why they're needed, at most 5,000 characters. It goes on the timeline and in their email and webhook.
+    ManualPage:
+      type: object
+      required: [paged, reached_nobody]
+      properties:
+        paged:
+          type: array
+          items:
+            $ref: "#/components/schemas/Page"
+        reached_nobody:
+          type: array
+          description: Targets that reached nobody, such as a schedule with no one on call or a deactivated person.
+          items:
+            $ref: "#/components/schemas/EscalationTarget"
     NoteInput:
       type: object
       required: [text]
@@ -2304,8 +2363,8 @@ components:
           type: string
         type:
           type: string
-          enum: [triggered, alerted, acknowledged, resolved, escalated, escalation_skipped, escalation_exhausted, notified, notification_failed, note]
-          description: "`triggered` with an actor is an incident opened by hand, and `escalated` with an actor was escalated by hand; the page that follows is its own `escalated` entry. `notified` is a page that reached someone. Telling people an incident was acknowledged or resolved appears only when it fails, as `notification_failed`."
+          enum: [triggered, alerted, acknowledged, resolved, escalated, escalation_skipped, escalation_exhausted, notified, notification_failed, note, paged]
+          description: "`triggered` with an actor is an incident opened by hand, and `escalated` with an actor was escalated by hand; the page that follows is its own `escalated` entry. `paged` is someone paging people by hand, with who was reached in `escalation` (level 0) and their message in `note`. `notified` is a page that reached someone. Telling people an incident was acknowledged or resolved appears only when it fails, as `notification_failed`."
         alert:
           $ref: "#/components/schemas/Reference"
         actor:
@@ -2422,7 +2481,7 @@ components:
     IncidentViewer:
       type: object
       description: What the signed-in person can do to this incident, by the same rules the actions enforce.
-      required: [can_acknowledge, can_resolve, can_escalate, can_add_note]
+      required: [can_acknowledge, can_resolve, can_escalate, can_add_responders, can_add_note]
       properties:
         can_acknowledge:
           type: boolean
@@ -2431,6 +2490,8 @@ components:
         can_escalate:
           type: boolean
           description: False once escalation is exhausted.
+        can_add_responders:
+          type: boolean
         can_add_note:
           type: boolean
           description: Also after the incident is resolved.

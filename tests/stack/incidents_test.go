@@ -367,3 +367,43 @@ func TestEscalatingAnAcknowledgedIncidentTriggersItForTheNextLevel(t *testing.T)
 	assert.Nil(t, escalated.AcknowledgedAt)
 	incident.WaitFor(murphytest.Paged(bo, cy))
 }
+
+func TestAResponderPagesSomeoneByHandWhoCanThenRespond(t *testing.T) {
+	m := murphytest.New(t)
+	team := m.Team()
+	bo := m.Member(murphytest.Bo)
+	team.Add(bo, client.Responder)
+	ana, cy := m.User(murphytest.WithWebhook()), m.User(murphytest.WithWebhook())
+	incident := m.Service(murphytest.OwnedBy(team), murphytest.Pages(ana.Target())).Fire("disk-full")
+	incident.WaitFor(murphytest.Paged(ana))
+
+	page := bo.AddResponders(incident, "Can you look at the database?", m.Schedule(team, cy).Target())
+
+	require.Len(t, page.Paged, 1)
+	assert.Equal(t, cy.ID, page.Paged[0].User.Id)
+	incident.WaitFor(
+		murphytest.Summaries(client.TimelineEntryTypePaged, bo.Name+" paged "+cy.Name),
+		murphytest.ActedBy(client.TimelineEntryTypePaged, bo),
+		murphytest.Notes("Can you look at the database?"),
+	)
+	asked := cy.Webhook().WaitForWebhooks(1)[0].Body.Data.Escalation
+	require.NotNil(t, asked.PagedBy)
+	assert.Equal(t, bo.Name, asked.PagedBy.Name)
+	assert.Equal(t, "Can you look at the database?", *asked.Message)
+	acknowledged, err := cy.Own().AcknowledgeIncidentWithResponse(t.Context(), incident.ID, nil)
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, acknowledged.StatusCode(), "anyone paged can respond")
+}
+
+func TestPagingAScheduleWithNobodyOnCallSaysSo(t *testing.T) {
+	m := murphytest.New(t)
+	ana := m.User(murphytest.WithWebhook())
+	incident := m.Service(murphytest.Pages(ana.Target())).Fire("disk-full")
+	nobody := m.Schedule(m.Team())
+
+	page := m.Member(murphytest.Ana).AddResponders(incident, "", nobody.Target())
+
+	assert.Empty(t, page.Paged)
+	require.Len(t, page.ReachedNobody, 1)
+	assert.Equal(t, nobody.Target().Id, page.ReachedNobody[0].Id)
+}

@@ -273,6 +273,32 @@ func TestAPageThatReachedNobodyMovesOnAtOnce(t *testing.T) {
 	assert.Equal(t, int32(1), decision.NextTimer.GetEscalationLevel())
 }
 
+func TestAPageByHandGoesOnTheTimelineWithWhoAskedAndWhy(t *testing.T) {
+	asked := &murphy.Page{
+		Manual:  &murphy.ManualPage{Actor: murphy.UserActor(ana), Message: "Can you look at the database?"},
+		Reached: []*murphy.PageRecipient{{UserId: bo, Via: &murphy.EscalationTarget{Type: murphy.EscalationTargetType_ESCALATION_TARGET_TYPE_USER, Id: bo}}},
+	}
+
+	decision := incidents.RecordPage(incidentAt(1, 1), asked, twoLevels(), murphy.Now())
+
+	assert.Equal(t, []murphy.TimelineEntryType{murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_PAGED, murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_NOTIFICATION_FAILED}, entries(decision), "bo has no contact methods")
+	assert.Equal(t, murphy.UserActor(ana), decision.Timeline[0].GetActor())
+	assert.Equal(t, "Can you look at the database?", decision.Timeline[0].GetNote())
+	assert.Equal(t, bo, decision.Timeline[0].GetEscalation().GetPaged()[0].GetUserId(), "so bo can respond")
+}
+
+func TestAPageByHandThatReachedNobodyLeavesTheEscalationAlone(t *testing.T) {
+	asked := &murphy.Page{
+		Manual:    &murphy.ManualPage{Actor: murphy.UserActor(ana)},
+		Unreached: []*murphy.EscalationTarget{{Type: murphy.EscalationTargetType_ESCALATION_TARGET_TYPE_SCHEDULE, Id: primary}},
+	}
+
+	decision := incidents.RecordPage(incidentAt(1, 1), asked, twoLevels(), murphy.Now())
+
+	assert.Nil(t, decision.Incident)
+	assert.Equal(t, []murphy.TimelineEntryType{murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_PAGED}, entries(decision))
+}
+
 func TestAnEmptyPageForALevelAlreadyLeftOnlyRecordsIt(t *testing.T) {
 	decision := incidents.RecordPage(incidentAt(2, 1), page(1, 1), twoLevels(), murphy.Now())
 
@@ -394,12 +420,18 @@ func TestWhoActedAndSomeoneDeletedAreNamed(t *testing.T) {
 	assert.Equal(t, "Acknowledged by deploys", incidents.Summary(byScript, named), "a service account is named like a person")
 }
 
-func TestWhoOpenedEscalatedOrAddedANoteIsNamed(t *testing.T) {
+func TestWhoOpenedEscalatedPagedOrAddedANoteIsNamed(t *testing.T) {
 	opened := &murphy.TimelineEntry{Type: murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_TRIGGERED, Actor: murphy.UserActor("bo")}
 	noted := &murphy.TimelineEntry{Type: murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_NOTE, Actor: murphy.UserActor("ana"), Note: "Rolled back"}
 	byAlert := &murphy.TimelineEntry{Type: murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_TRIGGERED, Summary: "Disk almost full"}
 
 	assert.Equal(t, "Opened by Bo", incidents.Summary(opened, named))
+	assert.Equal(t, "Ana paged Bo and Cy", incidents.Summary(&murphy.TimelineEntry{
+		Type: murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_PAGED, Actor: murphy.UserActor("ana"), Escalation: &murphy.TimelineEscalation{Paged: []*murphy.TimelinePage{{UserId: "bo"}, {UserId: "cy"}}},
+	}, named))
+	assert.Equal(t, "Ana paged, but it reached nobody", incidents.Summary(&murphy.TimelineEntry{
+		Type: murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_PAGED, Actor: murphy.UserActor("ana"), Escalation: &murphy.TimelineEscalation{},
+	}, named))
 	assert.Equal(t, "Escalated to level 2 by Ana", incidents.Summary(&murphy.TimelineEntry{
 		Type: murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ESCALATED, Actor: murphy.UserActor("ana"), Escalation: &murphy.TimelineEscalation{Level: 2, Round: 1},
 	}, named))

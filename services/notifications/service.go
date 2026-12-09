@@ -119,17 +119,57 @@ func (s *Service) IncidentEscalated(ctx context.Context, messageID string, incid
 	page := &murphy.Page{
 		Id: murphy.NewID(), Incident: incident, EscalationLevel: level, EscalationRound: incident.GetEscalationRound(), CreatedAt: now,
 	}
-	nextLevelDue := timestamppb.New(now.AsTime().Add(policy.GetLevels()[level-1].GetDelay().AsDuration()))
-	if err := s.reach(ctx, page, policy.GetLevels()[level-1], now.AsTime()); err != nil {
+	nextLevelDue := now.AsTime().Add(policy.GetLevels()[level-1].GetDelay().AsDuration())
+	if err := s.reach(ctx, page, policy.GetLevels()[level-1].GetTargets(), now.AsTime()); err != nil {
 		return err
 	}
+	change, err := s.paged(ctx, page, func(due time.Time) *timestamppb.Timestamp {
+		if due.Before(nextLevelDue) {
+			return timestamppb.New(nextLevelDue)
+		}
+		return timestamppb.New(due.Add(FollowUpDeadline))
+	})
+	if err != nil {
+		return err
+	}
+	change.MessageID = messageID
+	return s.record(ctx, change)
+}
+
+func (s *Service) PageByHand(ctx context.Context, incident *murphy.Incident, manual *murphy.ManualPage) (_ *murphy.Page, err error) {
+	ctx, span := tracer.Span(ctx)
+	ctx = span.Set(ctx, telemetry.WithField("incident.id", incident.GetId()))
+	defer span.End(&err)
+
+	if err := manual.Validate(); err != nil {
+		return nil, err
+	}
+	if !incident.Open() {
+		return nil, &murphy.FieldError{Field: "incident", Reason: "a resolved incident can't page anyone"}
+	}
+	now := murphy.Now()
+	page := &murphy.Page{Id: murphy.NewID(), Incident: incident, CreatedAt: now, Manual: manual}
+	if err := s.reach(ctx, page, manual.GetTargets(), now.AsTime()); err != nil {
+		return nil, err
+	}
+	change, err := s.paged(ctx, page, func(due time.Time) *timestamppb.Timestamp {
+		return timestamppb.New(due.Add(FollowUpDeadline))
+	})
+	if err != nil {
+		return nil, err
+	}
+	return page, s.record(ctx, change)
+}
+
+func (s *Service) paged(ctx context.Context, page *murphy.Page, deadline func(due time.Time) *timestamppb.Timestamp) (*Change, error) {
+	incident, now := page.GetIncident(), page.GetCreatedAt()
 	users := make([]string, len(page.GetReached()))
 	for i, recipient := range page.GetReached() {
 		users[i] = recipient.GetUserId()
 	}
 	rules, err := s.people.NotificationRulesOfUsers(ctx, users, incident.GetUrgency())
 	if err != nil {
-		return fmt.Errorf("find how to reach who was paged: %w", err)
+		return nil, fmt.Errorf("find how to reach who was paged: %w", err)
 	}
 	var created []*murphy.Notification
 	for _, recipient := range page.GetReached() {
@@ -137,32 +177,28 @@ func (s *Service) IncidentEscalated(ctx context.Context, messageID string, incid
 		recipient.ContactMethods = int32(len(steps))
 		for _, step := range steps {
 			due := now.AsTime().Add(step.GetDelay().AsDuration())
-			deadline := nextLevelDue
-			if !due.Before(nextLevelDue.AsTime()) {
-				deadline = timestamppb.New(due.Add(FollowUpDeadline))
-			}
-			notification := newNotification(incident, murphy.NotificationReason_NOTIFICATION_REASON_PAGED, step.GetContactMethod(), now, deadline)
-			notification.PageId, notification.Via, notification.DueAt = page.GetId(), recipient.GetVia(), timestamppb.New(due)
+			notification := newNotification(incident, murphy.NotificationReason_NOTIFICATION_REASON_PAGED, step.GetContactMethod(), now, deadline(due))
+			notification.PageId, notification.Via, notification.DueAt, notification.Manual = page.GetId(), recipient.GetVia(), timestamppb.New(due), page.GetManual()
+			notification.EscalationLevel, notification.EscalationRound = page.GetEscalationLevel(), page.GetEscalationRound()
 			created = append(created, notification)
 		}
 	}
-
 	pageCreated, err := message(ctx, now.AsTime(), &murphy.Envelope{
 		Event: &murphy.Envelope_Page{Page: &murphy.PageEvent{Verb: murphy.PageVerb_PAGE_VERB_CREATED, Current: page}},
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	messages, err := notificationsCreated(ctx, created)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return s.record(ctx, &Change{MessageID: messageID, Page: page, Notifications: created, Messages: append([]*ScheduledMessage{pageCreated}, messages...)})
+	return &Change{Page: page, Notifications: created, Messages: append([]*ScheduledMessage{pageCreated}, messages...)}, nil
 }
 
-func (s *Service) reach(ctx context.Context, page *murphy.Page, level *murphy.EscalationLevel, at time.Time) error {
+func (s *Service) reach(ctx context.Context, page *murphy.Page, targets []*murphy.EscalationTarget, at time.Time) error {
 	var schedules []string
-	for _, target := range level.GetTargets() {
+	for _, target := range targets {
 		if target.GetType() == murphy.EscalationTargetType_ESCALATION_TARGET_TYPE_SCHEDULE {
 			schedules = append(schedules, target.GetId())
 		}
@@ -171,8 +207,8 @@ func (s *Service) reach(ctx context.Context, page *murphy.Page, level *murphy.Es
 	if err != nil {
 		return fmt.Errorf("find who is on call: %w", err)
 	}
-	candidates := make([]string, len(level.GetTargets()))
-	for i, target := range level.GetTargets() {
+	candidates := make([]string, len(targets))
+	for i, target := range targets {
 		candidates[i] = target.GetId()
 		if target.GetType() == murphy.EscalationTargetType_ESCALATION_TARGET_TYPE_SCHEDULE {
 			candidates[i] = onCall[target.GetId()]
@@ -183,7 +219,7 @@ func (s *Service) reach(ctx context.Context, page *murphy.Page, level *murphy.Es
 		return fmt.Errorf("find active users: %w", err)
 	}
 	seen := map[string]bool{}
-	for i, target := range level.GetTargets() {
+	for i, target := range targets {
 		user := candidates[i]
 		switch {
 		case user == "" || !active[user]:
