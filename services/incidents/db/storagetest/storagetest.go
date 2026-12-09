@@ -388,6 +388,25 @@ func Run(t *testing.T, open func(t *testing.T) incidents.Repository) {
 		assert.ErrorIs(t, missing, murphy.ErrNotFound)
 	})
 
+	t.Run("an instance is open until its episode resolves, and a new episode is a new instance", func(t *testing.T) {
+		repo := open(t)
+		outcome := opened(murphy.NewID(), "disk-full")
+		_, err := repo.Record(t.Context(), outcome)
+		require.NoError(t, err)
+		firing, resolved := murphy.AlertStatus_ALERT_STATUS_FIRING, murphy.AlertStatus_ALERT_STATUS_RESOLVED
+		incident := alerted(t, repo, outcome.Decision.Incident, "db-1@t1", firing)
+		incident = alerted(t, repo, incident, "db-2@t1", firing)
+		incident = alerted(t, repo, incident, "db-1@t1", resolved)
+		incident = alerted(t, repo, incident, "db-1@t2", firing)
+		incident = alerted(t, repo, incident, "db-2@t1", resolved)
+		alerted(t, repo, incident, "db-1@t1", firing)
+
+		firingNow, err := repo.OpenInstances(t.Context(), outcome.IncidentID)
+
+		require.NoError(t, err)
+		assert.Equal(t, []string{"db-1@t2"}, firingNow, "db-1 fired again as a new episode; its first episode's late firing changes nothing")
+	})
+
 	t.Run("tells when the latest firing alert arrived", func(t *testing.T) {
 		repo := open(t)
 		outcome := opened(murphy.NewID(), "disk-full")
@@ -473,6 +492,15 @@ func joined(incident *murphy.Incident, messageID string) *incidents.Change {
 			Timeline: []*murphy.TimelineEntry{entry(incident.GetId(), murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ALERTED, a)},
 		},
 	}
+}
+
+func alerted(t *testing.T, repo incidents.Repository, incident *murphy.Incident, instance string, status murphy.AlertStatus) *murphy.Incident {
+	t.Helper()
+	change := joined(incident, murphy.NewID())
+	change.Alert.Instance, change.Alert.Status = instance, status
+	_, err := repo.Record(t.Context(), change)
+	require.NoError(t, err)
+	return change.Decision.Incident
 }
 
 func resolved(incident *murphy.Incident) *incidents.Change {
