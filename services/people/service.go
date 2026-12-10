@@ -105,9 +105,6 @@ func (s *Service) GetUser(ctx context.Context, id string) (_ *murphy.User, err e
 	ctx = span.Set(ctx, telemetry.WithField("user.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("user", id); err != nil {
-		return nil, err
-	}
 	user, err := s.repo.GetUser(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("get user: %w", err)
@@ -164,9 +161,6 @@ func (s *Service) DeleteUser(ctx context.Context, id string) (err error) {
 	ctx = span.Set(ctx, telemetry.WithField("user.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("user", id); err != nil {
-		return err
-	}
 	if err := s.repo.DeleteUser(ctx, id); err != nil {
 		return fmt.Errorf("delete user: %w", err)
 	}
@@ -208,9 +202,6 @@ func (s *Service) GetContactMethod(ctx context.Context, userID, id string) (_ *m
 	ctx = span.Set(ctx, telemetry.WithField("contact_method.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("contact method", id); err != nil {
-		return nil, err
-	}
 	method, err := s.repo.GetContactMethod(ctx, userID, id)
 	if err != nil {
 		return nil, fmt.Errorf("get contact method: %w", err)
@@ -284,9 +275,6 @@ func (s *Service) DeleteContactMethod(ctx context.Context, userID, id string) (e
 	ctx = span.Set(ctx, telemetry.WithField("contact_method.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("contact method", id); err != nil {
-		return err
-	}
 	if err := s.repo.DeleteContactMethod(ctx, userID, id); err != nil {
 		return fmt.Errorf("delete contact method: %w", err)
 	}
@@ -300,9 +288,6 @@ func (s *Service) CreateTeam(ctx context.Context, in *murphy.Team) (_ *murphy.Te
 	now := murphy.Now()
 	team := &murphy.Team{Id: murphy.NewID(), Name: in.GetName(), CreatedAt: now, UpdatedAt: now}
 	ctx = span.Set(ctx, telemetry.WithField("team.id", team.GetId()))
-	if err := team.Validate(); err != nil {
-		return nil, err
-	}
 	if err := s.repo.CreateTeam(ctx, team); err != nil {
 		return nil, fmt.Errorf("create team: %w", err)
 	}
@@ -314,9 +299,6 @@ func (s *Service) GetTeam(ctx context.Context, id string) (_ *murphy.Team, err e
 	ctx = span.Set(ctx, telemetry.WithField("team.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("team", id); err != nil {
-		return nil, err
-	}
 	team, err := s.repo.GetTeam(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("get team: %w", err)
@@ -350,9 +332,6 @@ func (s *Service) UpdateTeam(ctx context.Context, in *murphy.Team) (_ *murphy.Te
 		return nil, err
 	}
 	team := &murphy.Team{Id: current.GetId(), Name: in.GetName(), CreatedAt: current.GetCreatedAt(), UpdatedAt: murphy.Now()}
-	if err := team.Validate(); err != nil {
-		return nil, err
-	}
 	if err := s.repo.UpdateTeam(ctx, team); err != nil {
 		return nil, fmt.Errorf("update team: %w", err)
 	}
@@ -364,9 +343,6 @@ func (s *Service) DeleteTeam(ctx context.Context, id string) (err error) {
 	ctx = span.Set(ctx, telemetry.WithField("team.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("team", id); err != nil {
-		return err
-	}
 	if err := s.repo.DeleteTeam(ctx, id); err != nil {
 		return fmt.Errorf("delete team: %w", err)
 	}
@@ -381,9 +357,6 @@ func (s *Service) SetMembership(ctx context.Context, in *murphy.TeamMembership) 
 	now := murphy.Now()
 	membership := &murphy.TeamMembership{
 		Id: murphy.NewID(), TeamId: in.GetTeamId(), UserId: in.GetUserId(), Role: in.GetRole(), CreatedAt: now, UpdatedAt: now,
-	}
-	if err := membership.Validate(); err != nil {
-		return nil, err
 	}
 	if _, err := s.GetTeam(ctx, membership.GetTeamId()); err != nil {
 		return nil, err
@@ -422,12 +395,6 @@ func (s *Service) RemoveMembership(ctx context.Context, teamID, userID string) (
 	ctx = span.Set(ctx, telemetry.WithField("team.id", teamID), telemetry.WithField("user.id", userID))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("team", teamID); err != nil {
-		return err
-	}
-	if err := murphy.LookupID("user", userID); err != nil {
-		return err
-	}
 	if err := s.repo.DeleteMembership(ctx, teamID, userID); err != nil {
 		return fmt.Errorf("remove team membership: %w", err)
 	}
@@ -837,9 +804,6 @@ func (s *Service) CreateServiceAccount(ctx context.Context, in *murphy.ServiceAc
 	now := murphy.Now()
 	account := &murphy.ServiceAccount{Id: murphy.NewID(), Name: in.GetName(), CreatedAt: now, UpdatedAt: now}
 	ctx = span.Set(ctx, telemetry.WithField("service_account.id", account.GetId()))
-	if err := account.Validate(); err != nil {
-		return nil, err
-	}
 	if err := s.repo.CreateServiceAccount(ctx, account); err != nil {
 		return nil, fmt.Errorf("create service account: %w", err)
 	}
@@ -851,9 +815,6 @@ func (s *Service) GetServiceAccount(ctx context.Context, id string) (_ *murphy.S
 	ctx = span.Set(ctx, telemetry.WithField("service_account.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("service account", id); err != nil {
-		return nil, err
-	}
 	account, err := s.repo.GetServiceAccount(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("get service account: %w", err)
@@ -887,9 +848,6 @@ func (s *Service) UpdateServiceAccount(ctx context.Context, in *murphy.ServiceAc
 		return nil, err
 	}
 	account := &murphy.ServiceAccount{Id: current.GetId(), Name: in.GetName(), CreatedAt: current.GetCreatedAt(), UpdatedAt: murphy.Now()}
-	if err := account.Validate(); err != nil {
-		return nil, err
-	}
 	if err := s.repo.UpdateServiceAccount(ctx, account); err != nil {
 		return nil, fmt.Errorf("update service account: %w", err)
 	}
@@ -901,9 +859,6 @@ func (s *Service) DeleteServiceAccount(ctx context.Context, id string) (err erro
 	ctx = span.Set(ctx, telemetry.WithField("service_account.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("service account", id); err != nil {
-		return err
-	}
 	if err := s.repo.DeleteServiceAccount(ctx, id); err != nil {
 		return fmt.Errorf("delete service account: %w", err)
 	}
@@ -968,12 +923,6 @@ func (s *Service) DeleteApiToken(ctx context.Context, serviceAccountID, id strin
 	ctx = span.Set(ctx, telemetry.WithField("service_account.id", serviceAccountID))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("service account", serviceAccountID); err != nil {
-		return err
-	}
-	if err := murphy.LookupID("API token", id); err != nil {
-		return err
-	}
 	if err := s.repo.DeleteApiToken(ctx, serviceAccountID, id); err != nil {
 		return fmt.Errorf("delete API token: %w", err)
 	}

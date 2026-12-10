@@ -1,50 +1,8 @@
 package murphy
 
 import (
-	"errors"
 	"time"
 )
-
-func (s *Service) Validate() error {
-	var errs []error
-	errs = append(errs, requireName("name", s.GetName()), requireID("escalation_policy_id", s.GetEscalationPolicyId()))
-	if !s.GetUrgency().valid() {
-		errs = append(errs, invalid("urgency", "must be high or low"))
-	}
-	if !s.GetStatus().valid() {
-		errs = append(errs, invalid("status", "must be active or disabled"))
-	}
-	return errors.Join(errs...)
-}
-
-func (i *Integration) Validate() error {
-	var errs []error
-	errs = append(errs, requireID("service_id", i.GetServiceId()), requireName("name", i.GetName()))
-	if !i.GetType().valid() {
-		errs = append(errs, invalid("type", "must be generic, alertmanager, grafana, datadog, cloudwatch or google_cloud"))
-	}
-	if !i.GetStatus().valid() {
-		errs = append(errs, invalid("status", "must be active or disabled"))
-	}
-	return errors.Join(errs...)
-}
-
-func (u Urgency) valid() bool {
-	return u == Urgency_URGENCY_HIGH || u == Urgency_URGENCY_LOW
-}
-
-func (s ServiceStatus) valid() bool {
-	return s == ServiceStatus_SERVICE_STATUS_ACTIVE || s == ServiceStatus_SERVICE_STATUS_DISABLED
-}
-
-func (t IntegrationType) valid() bool {
-	_, ok := IntegrationType_name[int32(t)]
-	return ok && t != IntegrationType_INTEGRATION_TYPE_UNSPECIFIED
-}
-
-func (s IntegrationStatus) valid() bool {
-	return s == IntegrationStatus_INTEGRATION_STATUS_ACTIVE || s == IntegrationStatus_INTEGRATION_STATUS_DISABLED
-}
 
 func (s ServiceStatus) Text() string {
 	return enumText(s, "SERVICE_STATUS_")

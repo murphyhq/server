@@ -80,9 +80,6 @@ func (s *Service) GetPolicy(ctx context.Context, id string) (_ *murphy.Escalatio
 	ctx = span.Set(ctx, telemetry.WithField("escalation_policy.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("escalation policy", id); err != nil {
-		return nil, err
-	}
 	policy, err := s.repo.GetPolicy(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("get escalation policy: %w", err)
@@ -99,9 +96,6 @@ func (s *Service) ListPolicies(ctx context.Context, teamID string, page paginati
 		return nil, "", err
 	}
 	if teamID != "" {
-		if err := murphy.LookupID("team", teamID); err != nil {
-			return nil, "", err
-		}
 	}
 	policies, err := s.repo.ListPolicies(ctx, teamID, window.Before, window.Rows())
 	if err != nil {
@@ -144,9 +138,6 @@ func (s *Service) DeletePolicy(ctx context.Context, id string) (err error) {
 	ctx = span.Set(ctx, telemetry.WithField("escalation_policy.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("escalation policy", id); err != nil {
-		return err
-	}
 	inUse, err := s.catalog.PolicyInUse(ctx, id)
 	if err != nil {
 		return fmt.Errorf("check services using the escalation policy: %w", err)
@@ -161,7 +152,7 @@ func (s *Service) DeletePolicy(ctx context.Context, id string) (err error) {
 }
 
 func (s *Service) check(ctx context.Context, policy *murphy.EscalationPolicy) error {
-	invalid := []error{policy.Validate()}
+	var invalid []error
 	for i, level := range policy.GetLevels() {
 		if level.GetDelay().AsDuration() < s.minimumDelay {
 			invalid = append(invalid, &murphy.FieldError{Field: fmt.Sprintf("levels[%d].delay", i), Reason: "must be at least " + s.minimumDelay.String()})
@@ -220,9 +211,6 @@ func (s *Service) GetPolicyVersion(ctx context.Context, id string, version int32
 	ctx = span.Set(ctx, telemetry.WithField("escalation_policy.id", id), telemetry.WithField("escalation_policy.version", version))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("escalation policy", id); err != nil {
-		return nil, err
-	}
 	if version < 1 {
 		return nil, &murphy.NotFoundError{Entity: "escalation policy version"}
 	}
@@ -238,9 +226,6 @@ func (s *Service) CurrentVersion(ctx context.Context, id string) (_ int32, err e
 	ctx = span.Set(ctx, telemetry.WithField("escalation_policy.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("escalation policy", id); err != nil {
-		return 0, err
-	}
 	version, err := s.repo.CurrentVersion(ctx, id)
 	if err != nil {
 		return 0, fmt.Errorf("get the escalation policy's current version: %w", err)
@@ -262,11 +247,6 @@ func (s *Service) PoliciesOfTeams(ctx context.Context, teamIDs []string) (_ map[
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	for _, id := range teamIDs {
-		if err := murphy.LookupID("team", id); err != nil {
-			return nil, err
-		}
-	}
 	return s.repo.PoliciesOfTeams(ctx, teamIDs)
 }
 
@@ -275,8 +255,5 @@ func (s *Service) GetPolicyRecord(ctx context.Context, id string) (_ *murphy.Esc
 	ctx = span.Set(ctx, telemetry.WithField("escalation_policy.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("escalation policy", id); err != nil {
-		return nil, err
-	}
 	return s.repo.GetPolicyRecord(ctx, id)
 }

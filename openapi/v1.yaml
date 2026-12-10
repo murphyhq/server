@@ -254,6 +254,7 @@ paths:
             type: array
             items:
               type: string
+              format: uuid
       responses:
         "200":
           description: Services, newest first.
@@ -510,6 +511,7 @@ paths:
             type: array
             items:
               type: string
+              format: uuid
         - name: team_id
           in: query
           description: Only incidents owned by one of these teams, through their escalation policies.
@@ -519,6 +521,7 @@ paths:
             type: array
             items:
               type: string
+              format: uuid
         - name: paged_user_id
           in: query
           description: Only incidents that paged one of these people.
@@ -528,6 +531,7 @@ paths:
             type: array
             items:
               type: string
+              format: uuid
         - name: assignee_id
           in: query
           description: Only incidents assigned to one of these people.
@@ -537,6 +541,7 @@ paths:
             type: array
             items:
               type: string
+              format: uuid
         - name: urgency
           in: query
           description: Only incidents with one of these urgencies.
@@ -710,6 +715,7 @@ paths:
         required: true
         schema:
           type: string
+          format: uuid
     put:
       operationId: setIncidentRole
       security:
@@ -1479,6 +1485,7 @@ paths:
         required: true
         schema:
           type: string
+          format: uuid
     delete:
       operationId: deleteApiToken
       security:
@@ -1629,6 +1636,7 @@ paths:
         required: true
         schema:
           type: string
+          format: uuid
     put:
       operationId: setTeamMember
       security:
@@ -1678,6 +1686,7 @@ paths:
           description: Only those associated with this team.
           schema:
             type: string
+            format: uuid
       responses:
         "200":
           description: Success.
@@ -1885,6 +1894,7 @@ paths:
             type: array
             items:
               type: string
+              format: uuid
         - name: at
           in: query
           description: The moment to ask about; now by default.
@@ -1918,6 +1928,7 @@ paths:
             type: array
             items:
               type: string
+              format: uuid
         - name: from
           in: query
           description: The start of the period; now by default.
@@ -1952,6 +1963,7 @@ paths:
           description: Only those owned by this team.
           schema:
             type: string
+            format: uuid
       responses:
         "200":
           description: Success.
@@ -2153,6 +2165,7 @@ components:
       required: true
       schema:
         type: string
+        format: uuid
     Limit:
       name: limit
       in: query
@@ -2231,6 +2244,7 @@ components:
       properties:
         id:
           type: string
+          format: uuid
         client:
           type: string
           enum: [browser, app, token]
@@ -2310,6 +2324,7 @@ components:
       properties:
         id:
           type: string
+          format: uuid
         name:
           type: string
         description:
@@ -2332,6 +2347,9 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
+          maxLength: 255
+          pattern: '\S'
         description:
           type: string
         escalation_policy:
@@ -2357,6 +2375,7 @@ components:
       properties:
         id:
           type: string
+          format: uuid
         service:
           $ref: "#/components/schemas/Reference"
         name:
@@ -2392,6 +2411,9 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
+          maxLength: 255
+          pattern: '\S'
         type:
           $ref: "#/components/schemas/IntegrationType"
         status:
@@ -2402,6 +2424,9 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
+          maxLength: 255
+          pattern: '\S'
         status:
           $ref: "#/components/schemas/IntegrationStatus"
     IntegrationPage:
@@ -2424,6 +2449,7 @@ components:
       properties:
         id:
           type: string
+          format: uuid
         number:
           type: integer
           format: int64
@@ -2465,6 +2491,9 @@ components:
           $ref: "#/components/schemas/Reference"
         title:
           type: string
+          minLength: 1
+          maxLength: 255
+          pattern: '\S'
         urgency:
           $ref: "#/components/schemas/Urgency"
           description: The service's urgency when absent.
@@ -2474,11 +2503,13 @@ components:
       properties:
         targets:
           type: array
+          minItems: 1
           description: At least one person or schedule.
           items:
             $ref: "#/components/schemas/EscalationTarget"
         message:
           type: string
+          maxLength: 5000
           description: Why they're needed, at most 5,000 characters. It goes on the timeline and in their email and webhook.
     ManualPage:
       type: object
@@ -2499,6 +2530,9 @@ components:
       properties:
         text:
           type: string
+          minLength: 1
+          maxLength: 5000
+          pattern: '\S'
     IncidentEscalation:
       type: object
       required: [policy, level, round, exhausted]
@@ -2522,6 +2556,7 @@ components:
       properties:
         id:
           type: string
+          format: uuid
         type:
           type: string
           enum: [triggered, alerted, acknowledged, resolved, escalated, escalation_skipped, escalation_exhausted, notified, notification_failed, note, paged, role]
@@ -2613,6 +2648,7 @@ components:
       properties:
         id:
           type: string
+          format: uuid
         name:
           type: string
           description: The resource's current name, for resources that have one, in responses to reads; empty once the resource is deleted. Ignored in requests.
@@ -2623,6 +2659,7 @@ components:
       properties:
         id:
           type: string
+          format: uuid
         name:
           type: string
           description: The policy's current name, in responses to reads; empty once the policy is deleted.
@@ -2698,6 +2735,7 @@ components:
       properties:
         id:
           type: string
+          format: uuid
         name:
           type: string
         description:
@@ -2715,6 +2753,9 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
+          maxLength: 255
+          pattern: '\S'
           description: Unique on the install, as in Incident commander.
         description:
           type: string
@@ -2782,6 +2823,7 @@ components:
       properties:
         id:
           type: string
+          format: uuid
         name:
           type: string
         email:
@@ -2835,6 +2877,7 @@ components:
       properties:
         id:
           type: string
+          format: uuid
         user:
           $ref: "#/components/schemas/Reference"
         type:
@@ -3026,6 +3069,7 @@ components:
       properties:
         id:
           type: string
+          format: uuid
         created_at:
           type: string
           format: date-time
@@ -3061,6 +3105,7 @@ components:
       properties:
         id:
           type: string
+          format: uuid
         name:
           type: string
         created_at:
@@ -3075,6 +3120,9 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
+          maxLength: 255
+          pattern: '\S'
           description: Unique on the install, as in terraform or ci.
     ServiceAccountPage:
       type: object
@@ -3092,6 +3140,7 @@ components:
       properties:
         id:
           type: string
+          format: uuid
         name:
           type: string
           description: What the token is for, as in "github actions".
@@ -3112,6 +3161,9 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
+          maxLength: 255
+          pattern: '\S'
         expires_at:
           type: string
           format: date-time
@@ -3145,6 +3197,7 @@ components:
           enum: [user, service_account]
         id:
           type: string
+          format: uuid
         name:
           type: string
           description: The current name; empty once deleted.
@@ -3154,6 +3207,7 @@ components:
       properties:
         id:
           type: string
+          format: uuid
         name:
           type: string
         created_at:
@@ -3168,6 +3222,9 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
+          maxLength: 255
+          pattern: '\S'
     TeamPage:
       type: object
       required: [items, next_cursor]
@@ -3220,11 +3277,13 @@ components:
           type: string
         participants:
           type: array
+          minItems: 1
           description: The people who take turns, in order.
           items:
             $ref: "#/components/schemas/Reference"
         turn_length_seconds:
           type: integer
+          minimum: 60
           format: int64
           description: How long each turn lasts. Whole days hand over at the same local time every day, in the schedule's time zone.
         starts_at:
@@ -3236,6 +3295,7 @@ components:
       properties:
         id:
           type: string
+          format: uuid
         name:
           type: string
         time_zone:
@@ -3262,6 +3322,9 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
+          maxLength: 255
+          pattern: '\S'
         teams:
           type: array
           items:
@@ -3271,6 +3334,7 @@ components:
           description: IANA time zone; UTC by default.
         layers:
           type: array
+          minItems: 1
           items:
             $ref: "#/components/schemas/Layer"
     SchedulePage:
@@ -3290,6 +3354,7 @@ components:
       properties:
         id:
           type: string
+          format: uuid
         schedule:
           $ref: "#/components/schemas/Reference"
         user:
@@ -3394,6 +3459,7 @@ components:
           $ref: "#/components/schemas/EscalationTargetType"
         id:
           type: string
+          format: uuid
         name:
           type: string
           description: The user's or schedule's current name, in responses to reads; empty once it is deleted. Ignored in requests.
@@ -3407,6 +3473,7 @@ components:
           description: How long to wait for an acknowledgement before the next level.
         targets:
           type: array
+          minItems: 1
           items:
             $ref: "#/components/schemas/EscalationTarget"
     EscalationPolicy:
@@ -3415,6 +3482,7 @@ components:
       properties:
         id:
           type: string
+          format: uuid
         version:
           type: integer
           format: int32
@@ -3445,13 +3513,19 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
+          maxLength: 255
+          pattern: '\S'
         team:
           $ref: "#/components/schemas/Reference"
         repeat_count:
           type: integer
+          minimum: 0
+          maximum: 9
           format: int32
         levels:
           type: array
+          minItems: 1
           items:
             $ref: "#/components/schemas/EscalationLevel"
     EscalationPolicyPage:

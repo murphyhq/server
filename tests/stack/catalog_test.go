@@ -131,6 +131,8 @@ func TestMissingResourcesAndRoutesAnswerWithProblems(t *testing.T) {
 	}{
 		{http.MethodGet, "/v1/services/", http.StatusNotFound},
 		{http.MethodGet, "/v1/services//integrations", http.StatusNotFound},
+		{http.MethodGet, "/v1/services/not-a-uuid", http.StatusBadRequest},
+		{http.MethodGet, "/v1/incidents?status=bogus", http.StatusBadRequest},
 		{http.MethodDelete, "/v1/services", http.StatusMethodNotAllowed},
 	} {
 		resp := m.Raw(request.method, request.path)
@@ -156,4 +158,14 @@ func TestAServicesUrgencyCarriesIntoItsIncidents(t *testing.T) {
 	incident := service.Fire("disk-full")
 
 	assert.Equal(t, client.Low, incident.Get().Urgency)
+}
+
+func TestRequestBodiesAreCheckedAgainstTheSpec(t *testing.T) {
+	m := murphytest.New(t)
+
+	blank, err := m.API.CreateTeamWithResponse(t.Context(), nil, client.TeamInput{Name: "  "})
+
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusBadRequest, blank.StatusCode())
+	assert.Contains(t, *blank.ApplicationproblemJSON400.Detail, "name")
 }

@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/getkin/kin-openapi/openapi3filter"
+	"github.com/getkin/kin-openapi/routers"
 
 	"github.com/murphyhq/server"
 	"github.com/murphyhq/server/internal/logger"
@@ -104,4 +106,51 @@ func RejectUnknownParameters(spec *openapi3.T) func(http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+func ValidateRequests(spec *openapi3.T) func(http.Handler) http.Handler {
+	openapi3.DefineStringFormatValidator("uuid", openapi3.NewRegexpFormatValidator(openapi3.FormatOfStringForUUIDOfRFC9562))
+	routes := map[string]*routers.Route{}
+	for path, item := range spec.Paths.Map() {
+		for method, operation := range item.Operations() {
+			routes[method+" "+path] = &routers.Route{Spec: spec, Path: path, PathItem: item, Method: method, Operation: operation}
+		}
+	}
+	options := &openapi3filter.Options{AuthenticationFunc: openapi3filter.NoopAuthenticationFunc}
+	known := RejectUnknownParameters(spec)
+
+	return func(next http.Handler) http.Handler {
+		return known(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			route := routes[r.Pattern]
+			if route == nil {
+				next.ServeHTTP(w, r)
+				return
+			}
+			params := map[string]string{}
+			for _, parameter := range append(route.PathItem.Parameters, route.Operation.Parameters...) {
+				if parameter.Value.In == "path" {
+					params[parameter.Value.Name] = r.PathValue(parameter.Value.Name)
+				}
+			}
+			input := &openapi3filter.RequestValidationInput{Request: r, PathParams: params, Route: route, Options: options}
+			if err := openapi3filter.ValidateRequest(r.Context(), input); err != nil {
+				WriteProblem(w, r, http.StatusBadRequest, refusal(err))
+				return
+			}
+			next.ServeHTTP(w, r)
+		}))
+	}
+}
+
+func refusal(err error) string {
+	var request *openapi3filter.RequestError
+	var schema *openapi3.SchemaError
+	if !errors.As(err, &request) || !errors.As(err, &schema) {
+		return err.Error()
+	}
+	field := strings.Join(schema.JSONPointer(), ".")
+	if request.Parameter != nil {
+		field = request.Parameter.Name
+	}
+	return field + ": " + schema.Reason
 }

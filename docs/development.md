@@ -113,8 +113,9 @@ The API is the public way to build on Murphy, so its behaviour is predictable ac
 5. Filters MUST be query parameters named after the field they filter (`status=triggered`). A repeated parameter matches any of its values, and time ranges MUST use `<field>_after` and `<field>_before`.
 6. A reference to another resource MUST be an object with at least its `id` (`"team": { "id": "…" }`), shaped the same in requests and responses. Fields MAY be added to a reference and MUST NOT be removed. Filters on a reference take its ID (`team_id=…`).
 7. Unknown parameters MUST be rejected, never ignored.
-8. Errors MUST be answered as `application/problem+json` and MUST NOT expose internal details. Unexpected failures MUST be logged and answered with `500`.
-9. Every request that creates something or triggers an action MUST accept an `Idempotency-Key` header. A retry with the same key and the same request MUST return the original response without doing the work again; the same key with a different request MUST be rejected. Keys MUST be kept for 24 hours.
+8. Every request MUST be checked against the OpenAPI spec before its handler runs. What the spec can say (IDs as `format: uuid`, enums, required fields, lengths) MUST be said there and not checked again in services; services check only rules the spec can't express.
+9. Errors MUST be answered as `application/problem+json` and MUST NOT expose internal details. Unexpected failures MUST be logged and answered with `500`.
+10. Every request that creates something or triggers an action MUST accept an `Idempotency-Key` header. A retry with the same key and the same request MUST return the original response without doing the work again; the same key with a different request MUST be rejected. Keys MUST be kept for 24 hours.
 
 ## Tracing, logs and metrics
 

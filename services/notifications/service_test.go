@@ -471,17 +471,14 @@ func TestPagingByHandReachesEachTargetOutsideTheEscalation(t *testing.T) {
 	assert.Equal(t, murphy.PageVerb_PAGE_VERB_CREATED, d.envelopes(t)[0].GetPage().GetVerb(), "the incident learns whom it reached")
 }
 
-func TestPagingByHandIsRefusedForAResolvedIncidentOrWithoutTargets(t *testing.T) {
+func TestPagingByHandIsRefusedForAResolvedIncident(t *testing.T) {
 	d := newDomain(t)
 	resolved := d.escalated(1)
 	resolved.Status = murphy.IncidentStatus_INCIDENT_STATUS_RESOLVED
 
 	_, closed := d.service.PageByHand(t.Context(), resolved, manual("", target(murphy.EscalationTargetType_ESCALATION_TARGET_TYPE_USER, bo)))
-	_, nobody := d.service.PageByHand(t.Context(), d.escalated(1), manual(""))
 
 	require.ErrorIs(t, closed, murphy.ErrInvalid)
 	assert.Contains(t, closed.Error(), "a resolved incident can't page anyone")
-	require.ErrorIs(t, nobody, murphy.ErrInvalid)
-	assert.Contains(t, nobody.Error(), "must have at least one target")
 	assert.Nil(t, d.recorded)
 }

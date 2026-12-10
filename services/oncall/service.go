@@ -87,9 +87,6 @@ func (s *Service) GetSchedule(ctx context.Context, id string) (_ *murphy.Schedul
 	ctx = span.Set(ctx, telemetry.WithField("schedule.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("schedule", id); err != nil {
-		return nil, err
-	}
 	schedule, err := s.repo.GetSchedule(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("get schedule: %w", err)
@@ -106,9 +103,6 @@ func (s *Service) ListSchedules(ctx context.Context, teamID string, page paginat
 		return nil, "", err
 	}
 	if teamID != "" {
-		if err := murphy.LookupID("team", teamID); err != nil {
-			return nil, "", err
-		}
 	}
 	schedules, err := s.repo.ListSchedules(ctx, teamID, window.Before, window.Rows())
 	if err != nil {
@@ -123,9 +117,6 @@ func (s *Service) UpdateSchedule(ctx context.Context, in *murphy.Schedule) (_ *m
 	ctx = span.Set(ctx, telemetry.WithField("schedule.id", in.GetId()))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("schedule", in.GetId()); err != nil {
-		return nil, err
-	}
 	current, err := s.repo.GetScheduleRecord(ctx, in.GetId())
 	if err != nil {
 		return nil, err
@@ -153,9 +144,6 @@ func (s *Service) DeleteSchedule(ctx context.Context, id string) (err error) {
 	ctx = span.Set(ctx, telemetry.WithField("schedule.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("schedule", id); err != nil {
-		return err
-	}
 	if err := s.repo.DeleteSchedule(ctx, id); err != nil {
 		return fmt.Errorf("delete schedule: %w", err)
 	}
@@ -209,9 +197,6 @@ func (s *Service) ListOverrides(ctx context.Context, scheduleID string, endsAfte
 	ctx = span.Set(ctx, telemetry.WithField("schedule.id", scheduleID))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("schedule", scheduleID); err != nil {
-		return "", nil, err
-	}
 	names, err := s.ScheduleNames(ctx, []string{scheduleID})
 	if err != nil {
 		return "", nil, fmt.Errorf("find schedule: %w", err)
@@ -232,9 +217,6 @@ func (s *Service) GetOverride(ctx context.Context, id string) (_ *murphy.Overrid
 	ctx = span.Set(ctx, telemetry.WithField("override.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("override", id); err != nil {
-		return nil, err
-	}
 	override, err := s.repo.GetOverride(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("get override: %w", err)
@@ -349,9 +331,6 @@ func (s *Service) TeamsOfSchedule(ctx context.Context, id string) (_ []string, e
 	ctx = span.Set(ctx, telemetry.WithField("schedule.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("schedule", id); err != nil {
-		return nil, err
-	}
 	return s.repo.TeamsOfSchedule(ctx, id)
 }
 
@@ -367,11 +346,6 @@ func (s *Service) ListOnCall(ctx context.Context, userIDs []string, at time.Time
 	window, err := pagination.Resolve(page)
 	if err != nil {
 		return nil, "", err
-	}
-	for _, id := range userIDs {
-		if err := murphy.LookupID("user", id); err != nil {
-			return nil, "", err
-		}
 	}
 	schedules, err := s.candidates(ctx, userIDs, at, window)
 	if err != nil {
@@ -437,11 +411,6 @@ func (s *Service) ListShifts(ctx context.Context, userIDs []string, from, to tim
 	window, err := pagination.Resolve(page)
 	if err != nil {
 		return nil, "", err
-	}
-	for _, id := range userIDs {
-		if err := murphy.LookupID("user", id); err != nil {
-			return nil, "", err
-		}
 	}
 	schedules, err := s.candidatesDuring(ctx, userIDs, from, to, window)
 	if err != nil {

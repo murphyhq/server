@@ -58,8 +58,8 @@ func New(services Services, keys idempotency.Store) (http.Handler, error) {
 	return HandlerWithOptions(strict, StdHTTPServerOptions{
 		Middlewares: []MiddlewareFunc{
 			idempotency.Middleware(keys, 24*time.Hour),
-			httpserver.RejectUnknownParameters(spec),
 			requireAccess(rules),
+			httpserver.ValidateRequests(spec),
 			RequireSession(services.Auth),
 			httpserver.WithClientAddress(services.TrustedProxies),
 		},

@@ -32,17 +32,6 @@ func TestCreateServiceAppliesDefaults(t *testing.T) {
 	assert.True(t, proto.Equal(service, stored))
 }
 
-func TestCreateServiceRejectsInvalidInput(t *testing.T) {
-	repo := NewMockRepository(t)
-
-	_, err := catalog.New(repo, nil).CreateService(t.Context(), &murphy.Service{EscalationPolicyId: "not-a-uuid"})
-
-	require.ErrorIs(t, err, murphy.ErrInvalid)
-	for _, field := range []string{"name", "escalation_policy_id"} {
-		assert.ErrorContains(t, err, field)
-	}
-}
-
 func TestUpdateServiceKeepsIdentityAndUnsetFields(t *testing.T) {
 	repo := NewMockRepository(t)
 	current := validService()

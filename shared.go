@@ -76,13 +76,6 @@ func Now() *timestamppb.Timestamp {
 	return timestamppb.New(time.Now().UTC().Truncate(time.Microsecond))
 }
 
-func LookupID(entity, id string) error {
-	if _, err := uuid.Parse(id); err != nil {
-		return &NotFoundError{Entity: entity}
-	}
-	return nil
-}
-
 func Or[T comparable](value, fallback T) T {
 	var zero T
 	if value == zero {
@@ -101,13 +94,6 @@ func requireName(field, value string) error {
 		return invalid(field, "is required")
 	case len(value) > 255:
 		return invalid(field, "must be at most 255 characters")
-	}
-	return nil
-}
-
-func requireID(field, value string) error {
-	if _, err := uuid.Parse(value); err != nil {
-		return invalid(field, "must be a UUID")
 	}
 	return nil
 }

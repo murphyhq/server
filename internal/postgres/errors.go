@@ -9,7 +9,10 @@ import (
 	"github.com/murphyhq/server"
 )
 
-const uniqueViolation = "23505"
+const (
+	uniqueViolation           = "23505"
+	invalidTextRepresentation = "22P02"
+)
 
 func Error(entity string, err error) error {
 	var pgErr *pgconn.PgError
@@ -18,6 +21,8 @@ func Error(entity string, err error) error {
 		return &murphy.NotFoundError{Entity: entity}
 	case errors.As(err, &pgErr) && pgErr.Code == uniqueViolation:
 		return murphy.ErrConflict
+	case errors.As(err, &pgErr) && pgErr.Code == invalidTextRepresentation:
+		return &murphy.NotFoundError{Entity: entity}
 	}
 	return err
 }
