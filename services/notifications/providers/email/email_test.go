@@ -5,8 +5,10 @@ import (
 	"crypto/ed25519"
 	"io"
 	"mime"
+	"mime/multipart"
 	"mime/quotedprintable"
 	"net/mail"
+	"strings"
 	"testing"
 	"time"
 
@@ -45,33 +47,48 @@ func readWith(t *testing.T, notification *murphy.Notification, links *notificati
 	return message, subject
 }
 
-func TestAPageIsAPlainTextEmailNamingTheIncident(t *testing.T) {
+func parts(t *testing.T, message *mail.Message) map[string]string {
+	t.Helper()
+	_, params, err := mime.ParseMediaType(message.Header.Get("Content-Type"))
+	require.NoError(t, err)
+	found := map[string]string{}
+	reader := multipart.NewReader(message.Body, params["boundary"])
+	for part, err := reader.NextPart(); err == nil; part, err = reader.NextPart() {
+		content, readErr := io.ReadAll(part)
+		require.NoError(t, readErr)
+		kind, _, _ := strings.Cut(part.Header.Get("Content-Type"), ";")
+		found[kind] = string(content)
+	}
+	return found
+}
+
+func TestAPageIsAnEmailInTextAndHTMLNamingTheIncident(t *testing.T) {
 	message, subject := read(t, page("Resolver timeouts from eu-west-1 pods", murphy.NotificationReason_NOTIFICATION_REASON_PAGED))
 
-	body, err := io.ReadAll(message.Body)
-	require.NoError(t, err)
+	body := parts(t, message)
 	assert.Equal(t, "[Murphy] #14 Resolver timeouts from eu-west-1 pods", subject)
 	assert.Equal(t, `"Murphy" <murphy@example.com>`, message.Header.Get("From"))
 	assert.Equal(t, "<ana@example.com>", message.Header.Get("To"))
 	assert.Equal(t, "auto-generated", message.Header.Get("Auto-Submitted"), "out-of-office replies stay away")
 	assert.Equal(t, "<0195f3a0-0000-7000-8000-000000000001@example.com>", message.Header.Get("Message-ID"))
-	assert.Contains(t, string(body), "Urgency: high")
+	assert.Contains(t, body["text/plain"], "Urgency: high")
+	assert.Contains(t, body["text/html"], "Urgency: high")
 }
 
-func TestAPageEmailLinksToAcknowledgeAndResolveButAFollowUpDoesNot(t *testing.T) {
+func TestAPageEmailHasButtonsToAcknowledgeAndResolveButAFollowUpDoesNot(t *testing.T) {
 	_, key, err := ed25519.GenerateKey(nil)
 	require.NoError(t, err)
 	links := notifications.NewEmailLinks(key, "https://murphy.example.com")
 	paged, _ := readWith(t, page("Disk full", murphy.NotificationReason_NOTIFICATION_REASON_PAGED), links)
 	told, _ := readWith(t, page("Disk full", murphy.NotificationReason_NOTIFICATION_REASON_ACKNOWLEDGED), links)
 
-	pagedBody, err := io.ReadAll(quotedprintable.NewReader(paged.Body))
-	require.NoError(t, err)
-	toldBody, err := io.ReadAll(quotedprintable.NewReader(told.Body))
-	require.NoError(t, err)
-	assert.Contains(t, string(pagedBody), "Acknowledge: https://murphy.example.com/v1/email-actions/")
-	assert.Contains(t, string(pagedBody), "Resolve: https://murphy.example.com/v1/email-actions/")
-	assert.NotContains(t, string(toldBody), "/v1/email-actions/")
+	pagedBody, toldBody := parts(t, paged), parts(t, told)
+	assert.Contains(t, pagedBody["text/plain"], "Acknowledge: https://murphy.example.com/v1/email-actions/")
+	assert.Contains(t, pagedBody["text/plain"], "Resolve: https://murphy.example.com/v1/email-actions/")
+	assert.Regexp(t, `<a href="https://murphy\.example\.com/v1/email-actions/[^"]+"[^>]*>Acknowledge</a>`, pagedBody["text/html"])
+	assert.Regexp(t, `<a href="https://murphy\.example\.com/v1/email-actions/[^"]+"[^>]*>Resolve</a>`, pagedBody["text/html"])
+	assert.NotContains(t, toldBody["text/plain"], "/v1/email-actions/")
+	assert.NotContains(t, toldBody["text/html"], "/v1/email-actions/")
 }
 
 func TestFollowUpsSayWhatHappened(t *testing.T) {
