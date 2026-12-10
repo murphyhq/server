@@ -110,3 +110,13 @@ CREATE TABLE incident_assignees (
 );
 
 CREATE INDEX incident_assignees_user_id_incident_id_idx ON incident_assignees (user_id, incident_id);
+
+CREATE TABLE incident_roles (
+  id uuid NOT NULL,
+  name text NOT NULL,
+  description text NOT NULL,
+  created_at timestamptz NOT NULL,
+  updated_at timestamptz NOT NULL,
+  CONSTRAINT incident_roles_pkey PRIMARY KEY (id),
+  CONSTRAINT incident_roles_name_key UNIQUE (name)
+);

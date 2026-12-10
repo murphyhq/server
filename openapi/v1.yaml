@@ -761,6 +761,106 @@ paths:
           $ref: "#/components/responses/Problem"
         "422":
           $ref: "#/components/responses/Problem"
+  /v1/incident-roles:
+    get:
+      operationId: listIncidentRoles
+      summary: List incident roles
+      description: The roles someone can hold on an incident, such as Incident commander. Admins manage them for the whole install.
+      tags: [incidents]
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Incident roles, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncidentRolePage"
+        "400":
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createIncidentRole
+      security:
+        - session: [install:manage]
+        - sessionCookie: [install:manage]
+      summary: Create an incident role
+      tags: [incidents]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IncidentRoleInput"
+      responses:
+        "201":
+          description: The created incident role.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncidentRole"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+  /v1/incident-roles/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+    get:
+      operationId: getIncidentRole
+      summary: Get an incident role
+      tags: [incidents]
+      responses:
+        "200":
+          description: The incident role.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncidentRole"
+        "404":
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updateIncidentRole
+      security:
+        - session: [install:manage]
+        - sessionCookie: [install:manage]
+      summary: Update an incident role
+      tags: [incidents]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IncidentRoleInput"
+      responses:
+        "200":
+          description: The updated incident role.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncidentRole"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteIncidentRole
+      security:
+        - session: [install:manage]
+        - sessionCookie: [install:manage]
+      summary: Delete an incident role
+      tags: [incidents]
+      responses:
+        "204":
+          description: The incident role was deleted.
+        "404":
+          $ref: "#/components/responses/Problem"
   /v1/users:
     get:
       operationId: listUsers
@@ -2509,6 +2609,42 @@ components:
         can_add_note:
           type: boolean
           description: Also after the incident is resolved.
+    IncidentRole:
+      type: object
+      required: [id, name, description, created_at, updated_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          description: What the person holding the role does. Empty when there is none.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    IncidentRoleInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: Unique on the install, as in Incident commander.
+        description:
+          type: string
+    IncidentRolePage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/IncidentRole"
+        next_cursor:
+          type: string
     IncidentPage:
       type: object
       required: [items, next_cursor]

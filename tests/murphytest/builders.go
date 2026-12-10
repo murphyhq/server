@@ -478,3 +478,16 @@ func ServiceIDs(services []client.Service) []string {
 	}
 	return ids
 }
+
+type IncidentRole struct {
+	ID   string
+	Name string
+}
+
+func (m *Murphy) IncidentRole() *IncidentRole {
+	m.t.Helper()
+	name := m.Name("incident-role")
+	created, err := m.API.CreateIncidentRoleWithResponse(m.t.Context(), nil, client.IncidentRoleInput{Name: name})
+	m.created(created, err, "create an incident role")
+	return &IncidentRole{ID: created.JSON201.Id, Name: name}
+}

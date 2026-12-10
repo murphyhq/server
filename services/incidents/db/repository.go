@@ -36,6 +36,11 @@ type Engine[T Tx] interface {
 	CountOpenIncidents(ctx context.Context, filter incidents.Filter) ([]incidents.OpenCount, error)
 	ListTimeline(ctx context.Context, incidentID string) ([]*murphy.TimelineEntry, error)
 	AssigneesOf(ctx context.Context, incidentIDs []string) (map[string][]string, error)
+	CreateRole(ctx context.Context, role *murphy.IncidentRole) error
+	GetRole(ctx context.Context, id string) (*murphy.IncidentRole, error)
+	ListRoles(ctx context.Context, before string, limit int) ([]*murphy.IncidentRole, error)
+	UpdateRole(ctx context.Context, role *murphy.IncidentRole) error
+	DeleteRole(ctx context.Context, id string) error
 	PolicyOfIncident(ctx context.Context, id, userID string) (policyID string, paged bool, err error)
 	LatestFiringAt(ctx context.Context, incidentID string) (time.Time, error)
 	OpenInstances(ctx context.Context, incidentID string) ([]string, error)

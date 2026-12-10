@@ -102,3 +102,32 @@ func seedOpenedByHand(ctx context.Context, api *client.ClientWithResponses) erro
 	}
 	return nil
 }
+
+var seededIncidentRoles = []client.IncidentRoleInput{
+	{Name: "Incident commander", Description: new("Leads the response: decides what happens next and who does it.")},
+	{Name: "Communications lead", Description: new("Keeps stakeholders and customers updated.")},
+	{Name: "Scribe", Description: new("Writes down what happens, for the review afterwards.")},
+}
+
+func seedIncidentRoles(ctx context.Context, api *client.ClientWithResponses) error {
+	roles, err := byName(func(cursor *string) ([]client.IncidentRole, string, error) {
+		page, err := api.ListIncidentRolesWithResponse(ctx, &client.ListIncidentRolesParams{Cursor: cursor})
+		if err := expect(page, err, http.StatusOK, "list incident roles"); err != nil {
+			return nil, "", err
+		}
+		return page.JSON200.Items, page.JSON200.NextCursor, nil
+	}, func(role client.IncidentRole) (string, string) { return role.Name, role.Id })
+	if err != nil {
+		return err
+	}
+	for _, role := range seededIncidentRoles {
+		if _, ok := roles[role.Name]; ok {
+			continue
+		}
+		created, err := api.CreateIncidentRoleWithResponse(ctx, nil, role)
+		if err := expect(created, err, http.StatusCreated, "create incident role "+role.Name); err != nil {
+			return err
+		}
+	}
+	return nil
+}

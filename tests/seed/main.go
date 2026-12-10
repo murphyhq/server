@@ -74,6 +74,9 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := seedIncidentRoles(ctx, api); err != nil {
+		return err
+	}
 	if err := seedIncidents(ctx, api, s.IngestURL, keys); err != nil {
 		return err
 	}

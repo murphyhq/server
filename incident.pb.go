@@ -426,6 +426,82 @@ func (x *Incident) GetAcknowledgedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+type IncidentRole struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IncidentRole) Reset() {
+	*x = IncidentRole{}
+	mi := &file_murphy_v1_incident_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IncidentRole) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IncidentRole) ProtoMessage() {}
+
+func (x *IncidentRole) ProtoReflect() protoreflect.Message {
+	mi := &file_murphy_v1_incident_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IncidentRole.ProtoReflect.Descriptor instead.
+func (*IncidentRole) Descriptor() ([]byte, []int) {
+	return file_murphy_v1_incident_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *IncidentRole) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *IncidentRole) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *IncidentRole) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *IncidentRole) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *IncidentRole) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
 type IncidentEvent struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Verb          IncidentVerb           `protobuf:"varint,1,opt,name=verb,proto3,enum=murphy.v1.IncidentVerb" json:"verb,omitempty"`
@@ -437,7 +513,7 @@ type IncidentEvent struct {
 
 func (x *IncidentEvent) Reset() {
 	*x = IncidentEvent{}
-	mi := &file_murphy_v1_incident_proto_msgTypes[1]
+	mi := &file_murphy_v1_incident_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -449,7 +525,7 @@ func (x *IncidentEvent) String() string {
 func (*IncidentEvent) ProtoMessage() {}
 
 func (x *IncidentEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_murphy_v1_incident_proto_msgTypes[1]
+	mi := &file_murphy_v1_incident_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -462,7 +538,7 @@ func (x *IncidentEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IncidentEvent.ProtoReflect.Descriptor instead.
 func (*IncidentEvent) Descriptor() ([]byte, []int) {
-	return file_murphy_v1_incident_proto_rawDescGZIP(), []int{1}
+	return file_murphy_v1_incident_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *IncidentEvent) GetVerb() IncidentVerb {
@@ -504,7 +580,7 @@ type TimelineEntry struct {
 
 func (x *TimelineEntry) Reset() {
 	*x = TimelineEntry{}
-	mi := &file_murphy_v1_incident_proto_msgTypes[2]
+	mi := &file_murphy_v1_incident_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -516,7 +592,7 @@ func (x *TimelineEntry) String() string {
 func (*TimelineEntry) ProtoMessage() {}
 
 func (x *TimelineEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_murphy_v1_incident_proto_msgTypes[2]
+	mi := &file_murphy_v1_incident_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -529,7 +605,7 @@ func (x *TimelineEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimelineEntry.ProtoReflect.Descriptor instead.
 func (*TimelineEntry) Descriptor() ([]byte, []int) {
-	return file_murphy_v1_incident_proto_rawDescGZIP(), []int{2}
+	return file_murphy_v1_incident_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *TimelineEntry) GetId() string {
@@ -614,7 +690,7 @@ type TimelineEscalation struct {
 
 func (x *TimelineEscalation) Reset() {
 	*x = TimelineEscalation{}
-	mi := &file_murphy_v1_incident_proto_msgTypes[3]
+	mi := &file_murphy_v1_incident_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -626,7 +702,7 @@ func (x *TimelineEscalation) String() string {
 func (*TimelineEscalation) ProtoMessage() {}
 
 func (x *TimelineEscalation) ProtoReflect() protoreflect.Message {
-	mi := &file_murphy_v1_incident_proto_msgTypes[3]
+	mi := &file_murphy_v1_incident_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -639,7 +715,7 @@ func (x *TimelineEscalation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimelineEscalation.ProtoReflect.Descriptor instead.
 func (*TimelineEscalation) Descriptor() ([]byte, []int) {
-	return file_murphy_v1_incident_proto_rawDescGZIP(), []int{3}
+	return file_murphy_v1_incident_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *TimelineEscalation) GetLevel() int32 {
@@ -684,7 +760,7 @@ type TimelineNotification struct {
 
 func (x *TimelineNotification) Reset() {
 	*x = TimelineNotification{}
-	mi := &file_murphy_v1_incident_proto_msgTypes[4]
+	mi := &file_murphy_v1_incident_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -696,7 +772,7 @@ func (x *TimelineNotification) String() string {
 func (*TimelineNotification) ProtoMessage() {}
 
 func (x *TimelineNotification) ProtoReflect() protoreflect.Message {
-	mi := &file_murphy_v1_incident_proto_msgTypes[4]
+	mi := &file_murphy_v1_incident_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -709,7 +785,7 @@ func (x *TimelineNotification) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimelineNotification.ProtoReflect.Descriptor instead.
 func (*TimelineNotification) Descriptor() ([]byte, []int) {
-	return file_murphy_v1_incident_proto_rawDescGZIP(), []int{4}
+	return file_murphy_v1_incident_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *TimelineNotification) GetNotificationId() string {
@@ -764,7 +840,7 @@ type TimelinePage struct {
 
 func (x *TimelinePage) Reset() {
 	*x = TimelinePage{}
-	mi := &file_murphy_v1_incident_proto_msgTypes[5]
+	mi := &file_murphy_v1_incident_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -776,7 +852,7 @@ func (x *TimelinePage) String() string {
 func (*TimelinePage) ProtoMessage() {}
 
 func (x *TimelinePage) ProtoReflect() protoreflect.Message {
-	mi := &file_murphy_v1_incident_proto_msgTypes[5]
+	mi := &file_murphy_v1_incident_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -789,7 +865,7 @@ func (x *TimelinePage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimelinePage.ProtoReflect.Descriptor instead.
 func (*TimelinePage) Descriptor() ([]byte, []int) {
-	return file_murphy_v1_incident_proto_rawDescGZIP(), []int{5}
+	return file_murphy_v1_incident_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *TimelinePage) GetUserId() string {
@@ -819,7 +895,7 @@ type Timer struct {
 
 func (x *Timer) Reset() {
 	*x = Timer{}
-	mi := &file_murphy_v1_incident_proto_msgTypes[6]
+	mi := &file_murphy_v1_incident_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -831,7 +907,7 @@ func (x *Timer) String() string {
 func (*Timer) ProtoMessage() {}
 
 func (x *Timer) ProtoReflect() protoreflect.Message {
-	mi := &file_murphy_v1_incident_proto_msgTypes[6]
+	mi := &file_murphy_v1_incident_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -844,7 +920,7 @@ func (x *Timer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Timer.ProtoReflect.Descriptor instead.
 func (*Timer) Descriptor() ([]byte, []int) {
-	return file_murphy_v1_incident_proto_rawDescGZIP(), []int{6}
+	return file_murphy_v1_incident_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *Timer) GetId() string {
@@ -893,7 +969,7 @@ type TimerEvent struct {
 
 func (x *TimerEvent) Reset() {
 	*x = TimerEvent{}
-	mi := &file_murphy_v1_incident_proto_msgTypes[7]
+	mi := &file_murphy_v1_incident_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -905,7 +981,7 @@ func (x *TimerEvent) String() string {
 func (*TimerEvent) ProtoMessage() {}
 
 func (x *TimerEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_murphy_v1_incident_proto_msgTypes[7]
+	mi := &file_murphy_v1_incident_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -918,7 +994,7 @@ func (x *TimerEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimerEvent.ProtoReflect.Descriptor instead.
 func (*TimerEvent) Descriptor() ([]byte, []int) {
-	return file_murphy_v1_incident_proto_rawDescGZIP(), []int{7}
+	return file_murphy_v1_incident_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *TimerEvent) GetVerb() TimerVerb {
@@ -969,7 +1045,15 @@ const file_murphy_v1_incident_proto_rawDesc = "" +
 	"\x10escalation_level\x18\x0e \x01(\x05R\x0fescalationLevel\x12)\n" +
 	"\x10escalation_round\x18\x0f \x01(\x05R\x0fescalationRound\x121\n" +
 	"\x14escalation_exhausted\x18\x10 \x01(\bR\x13escalationExhausted\x12C\n" +
-	"\x0facknowledged_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\x0eacknowledgedAt\"\x9c\x01\n" +
+	"\x0facknowledged_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\x0eacknowledgedAt\"\xca\x01\n" +
+	"\fIncidentRole\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\x129\n" +
+	"\n" +
+	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x9c\x01\n" +
 	"\rIncidentEvent\x12+\n" +
 	"\x04verb\x18\x01 \x01(\x0e2\x17.murphy.v1.IncidentVerbR\x04verb\x12/\n" +
 	"\bprevious\x18\x02 \x01(\v2\x13.murphy.v1.IncidentR\bprevious\x12-\n" +
@@ -1059,56 +1143,59 @@ func file_murphy_v1_incident_proto_rawDescGZIP() []byte {
 }
 
 var file_murphy_v1_incident_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_murphy_v1_incident_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_murphy_v1_incident_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_murphy_v1_incident_proto_goTypes = []any{
 	(IncidentVerb)(0),             // 0: murphy.v1.IncidentVerb
 	(IncidentStatus)(0),           // 1: murphy.v1.IncidentStatus
 	(TimelineEntryType)(0),        // 2: murphy.v1.TimelineEntryType
 	(TimerVerb)(0),                // 3: murphy.v1.TimerVerb
 	(*Incident)(nil),              // 4: murphy.v1.Incident
-	(*IncidentEvent)(nil),         // 5: murphy.v1.IncidentEvent
-	(*TimelineEntry)(nil),         // 6: murphy.v1.TimelineEntry
-	(*TimelineEscalation)(nil),    // 7: murphy.v1.TimelineEscalation
-	(*TimelineNotification)(nil),  // 8: murphy.v1.TimelineNotification
-	(*TimelinePage)(nil),          // 9: murphy.v1.TimelinePage
-	(*Timer)(nil),                 // 10: murphy.v1.Timer
-	(*TimerEvent)(nil),            // 11: murphy.v1.TimerEvent
-	(Urgency)(0),                  // 12: murphy.v1.Urgency
-	(*timestamppb.Timestamp)(nil), // 13: google.protobuf.Timestamp
-	(*Actor)(nil),                 // 14: murphy.v1.Actor
-	(*EscalationTarget)(nil),      // 15: murphy.v1.EscalationTarget
-	(NotificationReason)(0),       // 16: murphy.v1.NotificationReason
-	(ContactMethodType)(0),        // 17: murphy.v1.ContactMethodType
+	(*IncidentRole)(nil),          // 5: murphy.v1.IncidentRole
+	(*IncidentEvent)(nil),         // 6: murphy.v1.IncidentEvent
+	(*TimelineEntry)(nil),         // 7: murphy.v1.TimelineEntry
+	(*TimelineEscalation)(nil),    // 8: murphy.v1.TimelineEscalation
+	(*TimelineNotification)(nil),  // 9: murphy.v1.TimelineNotification
+	(*TimelinePage)(nil),          // 10: murphy.v1.TimelinePage
+	(*Timer)(nil),                 // 11: murphy.v1.Timer
+	(*TimerEvent)(nil),            // 12: murphy.v1.TimerEvent
+	(Urgency)(0),                  // 13: murphy.v1.Urgency
+	(*timestamppb.Timestamp)(nil), // 14: google.protobuf.Timestamp
+	(*Actor)(nil),                 // 15: murphy.v1.Actor
+	(*EscalationTarget)(nil),      // 16: murphy.v1.EscalationTarget
+	(NotificationReason)(0),       // 17: murphy.v1.NotificationReason
+	(ContactMethodType)(0),        // 18: murphy.v1.ContactMethodType
 }
 var file_murphy_v1_incident_proto_depIdxs = []int32{
 	1,  // 0: murphy.v1.Incident.status:type_name -> murphy.v1.IncidentStatus
-	12, // 1: murphy.v1.Incident.urgency:type_name -> murphy.v1.Urgency
-	13, // 2: murphy.v1.Incident.created_at:type_name -> google.protobuf.Timestamp
-	13, // 3: murphy.v1.Incident.updated_at:type_name -> google.protobuf.Timestamp
-	13, // 4: murphy.v1.Incident.resolved_at:type_name -> google.protobuf.Timestamp
-	13, // 5: murphy.v1.Incident.acknowledged_at:type_name -> google.protobuf.Timestamp
-	0,  // 6: murphy.v1.IncidentEvent.verb:type_name -> murphy.v1.IncidentVerb
-	4,  // 7: murphy.v1.IncidentEvent.previous:type_name -> murphy.v1.Incident
-	4,  // 8: murphy.v1.IncidentEvent.current:type_name -> murphy.v1.Incident
-	2,  // 9: murphy.v1.TimelineEntry.type:type_name -> murphy.v1.TimelineEntryType
-	13, // 10: murphy.v1.TimelineEntry.at:type_name -> google.protobuf.Timestamp
-	7,  // 11: murphy.v1.TimelineEntry.escalation:type_name -> murphy.v1.TimelineEscalation
-	8,  // 12: murphy.v1.TimelineEntry.notification:type_name -> murphy.v1.TimelineNotification
-	14, // 13: murphy.v1.TimelineEntry.actor:type_name -> murphy.v1.Actor
-	9,  // 14: murphy.v1.TimelineEscalation.paged:type_name -> murphy.v1.TimelinePage
-	15, // 15: murphy.v1.TimelineEscalation.reached_nobody:type_name -> murphy.v1.EscalationTarget
-	16, // 16: murphy.v1.TimelineNotification.reason:type_name -> murphy.v1.NotificationReason
-	17, // 17: murphy.v1.TimelineNotification.channel:type_name -> murphy.v1.ContactMethodType
-	15, // 18: murphy.v1.TimelinePage.via:type_name -> murphy.v1.EscalationTarget
-	13, // 19: murphy.v1.Timer.due_at:type_name -> google.protobuf.Timestamp
-	3,  // 20: murphy.v1.TimerEvent.verb:type_name -> murphy.v1.TimerVerb
-	10, // 21: murphy.v1.TimerEvent.previous:type_name -> murphy.v1.Timer
-	10, // 22: murphy.v1.TimerEvent.current:type_name -> murphy.v1.Timer
-	23, // [23:23] is the sub-list for method output_type
-	23, // [23:23] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	13, // 1: murphy.v1.Incident.urgency:type_name -> murphy.v1.Urgency
+	14, // 2: murphy.v1.Incident.created_at:type_name -> google.protobuf.Timestamp
+	14, // 3: murphy.v1.Incident.updated_at:type_name -> google.protobuf.Timestamp
+	14, // 4: murphy.v1.Incident.resolved_at:type_name -> google.protobuf.Timestamp
+	14, // 5: murphy.v1.Incident.acknowledged_at:type_name -> google.protobuf.Timestamp
+	14, // 6: murphy.v1.IncidentRole.created_at:type_name -> google.protobuf.Timestamp
+	14, // 7: murphy.v1.IncidentRole.updated_at:type_name -> google.protobuf.Timestamp
+	0,  // 8: murphy.v1.IncidentEvent.verb:type_name -> murphy.v1.IncidentVerb
+	4,  // 9: murphy.v1.IncidentEvent.previous:type_name -> murphy.v1.Incident
+	4,  // 10: murphy.v1.IncidentEvent.current:type_name -> murphy.v1.Incident
+	2,  // 11: murphy.v1.TimelineEntry.type:type_name -> murphy.v1.TimelineEntryType
+	14, // 12: murphy.v1.TimelineEntry.at:type_name -> google.protobuf.Timestamp
+	8,  // 13: murphy.v1.TimelineEntry.escalation:type_name -> murphy.v1.TimelineEscalation
+	9,  // 14: murphy.v1.TimelineEntry.notification:type_name -> murphy.v1.TimelineNotification
+	15, // 15: murphy.v1.TimelineEntry.actor:type_name -> murphy.v1.Actor
+	10, // 16: murphy.v1.TimelineEscalation.paged:type_name -> murphy.v1.TimelinePage
+	16, // 17: murphy.v1.TimelineEscalation.reached_nobody:type_name -> murphy.v1.EscalationTarget
+	17, // 18: murphy.v1.TimelineNotification.reason:type_name -> murphy.v1.NotificationReason
+	18, // 19: murphy.v1.TimelineNotification.channel:type_name -> murphy.v1.ContactMethodType
+	16, // 20: murphy.v1.TimelinePage.via:type_name -> murphy.v1.EscalationTarget
+	14, // 21: murphy.v1.Timer.due_at:type_name -> google.protobuf.Timestamp
+	3,  // 22: murphy.v1.TimerEvent.verb:type_name -> murphy.v1.TimerVerb
+	11, // 23: murphy.v1.TimerEvent.previous:type_name -> murphy.v1.Timer
+	11, // 24: murphy.v1.TimerEvent.current:type_name -> murphy.v1.Timer
+	25, // [25:25] is the sub-list for method output_type
+	25, // [25:25] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_murphy_v1_incident_proto_init() }
@@ -1125,7 +1212,7 @@ func file_murphy_v1_incident_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_murphy_v1_incident_proto_rawDesc), len(file_murphy_v1_incident_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   8,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
