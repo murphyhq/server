@@ -102,8 +102,6 @@ func (s *Service) ListSchedules(ctx context.Context, teamID string, page paginat
 	if err != nil {
 		return nil, "", err
 	}
-	if teamID != "" {
-	}
 	schedules, err := s.repo.ListSchedules(ctx, teamID, window.Before, window.Rows())
 	if err != nil {
 		return nil, "", fmt.Errorf("list schedules: %w", err)

@@ -1,7 +1,5 @@
 package murphy
 
-import ()
-
 func (s *Schedule) Validate() error {
 	return validTimeZone(s.GetTimeZone())
 }

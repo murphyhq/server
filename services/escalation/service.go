@@ -95,8 +95,6 @@ func (s *Service) ListPolicies(ctx context.Context, teamID string, page paginati
 	if err != nil {
 		return nil, "", err
 	}
-	if teamID != "" {
-	}
 	policies, err := s.repo.ListPolicies(ctx, teamID, window.Before, window.Rows())
 	if err != nil {
 		return nil, "", fmt.Errorf("list escalation policies: %w", err)
