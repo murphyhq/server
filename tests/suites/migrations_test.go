@@ -20,6 +20,7 @@ func TestSeveralCopiesMigratingAtOnceAllSucceed(t *testing.T) {
 			OnCallDatabaseURL:        engine(t),
 			EscalationDatabaseURL:    engine(t),
 			NotificationsDatabaseURL: engine(t),
+			ConnectionsDatabaseURL:   engine(t),
 		}
 		copies := 3
 		results := make(chan error, copies)

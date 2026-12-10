@@ -175,15 +175,6 @@ func (q *Queries) CreateScheduledMessages(ctx context.Context, arg CreateSchedul
 	return err
 }
 
-const deleteEmailProvider = `-- name: DeleteEmailProvider :exec
-DELETE FROM email_provider
-`
-
-func (q *Queries) DeleteEmailProvider(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, deleteEmailProvider)
-	return err
-}
-
 const deleteMessages = `-- name: DeleteMessages :exec
 DELETE FROM scheduled_messages
 WHERE id = ANY($1::uuid[])
@@ -207,42 +198,6 @@ type DeleteWaitingMessagesParams struct {
 func (q *Queries) DeleteWaitingMessages(ctx context.Context, arg DeleteWaitingMessagesParams) error {
 	_, err := q.db.Exec(ctx, deleteWaitingMessages, arg.IncidentID, arg.At)
 	return err
-}
-
-const getEmailProvider = `-- name: GetEmailProvider :one
-SELECT type, from_address, host, port, username, secret, updated_at, status, problem, checked_at
-FROM email_provider
-`
-
-type GetEmailProviderRow struct {
-	Type        string
-	FromAddress string
-	Host        string
-	Port        int32
-	Username    string
-	Secret      string
-	UpdatedAt   time.Time
-	Status      string
-	Problem     string
-	CheckedAt   *time.Time
-}
-
-func (q *Queries) GetEmailProvider(ctx context.Context) (GetEmailProviderRow, error) {
-	row := q.db.QueryRow(ctx, getEmailProvider)
-	var i GetEmailProviderRow
-	err := row.Scan(
-		&i.Type,
-		&i.FromAddress,
-		&i.Host,
-		&i.Port,
-		&i.Username,
-		&i.Secret,
-		&i.UpdatedAt,
-		&i.Status,
-		&i.Problem,
-		&i.CheckedAt,
-	)
-	return i, err
 }
 
 const getShiftCheck = `-- name: GetShiftCheck :one
@@ -405,32 +360,6 @@ func (q *Queries) RecipientsOf(ctx context.Context, incidentID string) ([]string
 	return items, nil
 }
 
-const recordEmailProviderCheck = `-- name: RecordEmailProviderCheck :execrows
-UPDATE email_provider
-SET status = $1, problem = $2, checked_at = $3
-WHERE updated_at = $4
-`
-
-type RecordEmailProviderCheckParams struct {
-	Status    string
-	Problem   string
-	CheckedAt *time.Time
-	UpdatedAt time.Time
-}
-
-func (q *Queries) RecordEmailProviderCheck(ctx context.Context, arg RecordEmailProviderCheckParams) (int64, error) {
-	result, err := q.db.Exec(ctx, recordEmailProviderCheck,
-		arg.Status,
-		arg.Problem,
-		arg.CheckedAt,
-		arg.UpdatedAt,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const recordOutcome = `-- name: RecordOutcome :one
 WITH handled AS (
   INSERT INTO handled_messages (id, created_at)
@@ -546,38 +475,6 @@ func (q *Queries) RecordPage(ctx context.Context, arg RecordPageParams) (int64, 
 	var count int64
 	err := row.Scan(&count)
 	return count, err
-}
-
-const setEmailProvider = `-- name: SetEmailProvider :exec
-INSERT INTO email_provider (type, from_address, host, port, username, secret, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-ON CONFLICT (singleton) DO UPDATE
-SET type = EXCLUDED.type, from_address = EXCLUDED.from_address, host = EXCLUDED.host, port = EXCLUDED.port,
-  username = EXCLUDED.username, secret = EXCLUDED.secret, updated_at = EXCLUDED.updated_at,
-  status = 'pending', problem = '', checked_at = NULL
-`
-
-type SetEmailProviderParams struct {
-	Type        string
-	FromAddress string
-	Host        string
-	Port        int32
-	Username    string
-	Secret      string
-	UpdatedAt   time.Time
-}
-
-func (q *Queries) SetEmailProvider(ctx context.Context, arg SetEmailProviderParams) error {
-	_, err := q.db.Exec(ctx, setEmailProvider,
-		arg.Type,
-		arg.FromAddress,
-		arg.Host,
-		arg.Port,
-		arg.Username,
-		arg.Secret,
-		arg.UpdatedAt,
-	)
-	return err
 }
 
 const startShiftCheck = `-- name: StartShiftCheck :exec

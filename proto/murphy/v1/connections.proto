@@ -1,0 +1,41 @@
+syntax = "proto3";
+
+package murphy.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/murphyhq/server;murphy";
+
+message Connection {
+  string id = 1;
+  string name = 2;
+  ConnectionType type = 3;
+  oneof settings {
+    EmailSettings email = 4;
+  }
+  string secret = 5;
+  ConnectionStatus status = 6;
+  string problem = 7;
+  google.protobuf.Timestamp checked_at = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+}
+
+message EmailSettings {
+  string from = 1;
+  string host = 2;
+  int32 port = 3;
+  string username = 4;
+}
+
+enum ConnectionType {
+  CONNECTION_TYPE_UNSPECIFIED = 0;
+  CONNECTION_TYPE_EMAIL = 1;
+}
+
+enum ConnectionStatus {
+  CONNECTION_STATUS_UNSPECIFIED = 0;
+  CONNECTION_STATUS_PENDING = 1;
+  CONNECTION_STATUS_READY = 2;
+  CONNECTION_STATUS_FAILING = 3;
+}

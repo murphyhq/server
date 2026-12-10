@@ -132,7 +132,7 @@ func (m *Murphy) User(options ...UserOption) *User {
 	}
 	for _, options := range spec.webhooks {
 		hook := m.Receiver().Webhook(options...)
-		spec.methods = append(spec.methods, client.ContactMethodInput{Type: client.Webhook, Address: hook.Address})
+		spec.methods = append(spec.methods, client.ContactMethodInput{Type: client.ContactMethodTypeWebhook, Address: hook.Address})
 		user.webhooks = append(user.webhooks, hook)
 	}
 	for _, method := range spec.methods {
@@ -146,7 +146,7 @@ func (m *Murphy) User(options ...UserOption) *User {
 	}
 	for _, token := range spec.phones {
 		ios := client.Ios
-		added, err := user.Own().CreateContactMethodWithResponse(m.t.Context(), nil, client.ContactMethodInput{Type: client.Push, Address: token, Platform: &ios})
+		added, err := user.Own().CreateContactMethodWithResponse(m.t.Context(), nil, client.ContactMethodInput{Type: client.ContactMethodTypePush, Address: token, Platform: &ios})
 		m.created(added, err, "add a phone")
 		user.phones = append(user.phones, &Phone{Token: added.JSON201.Address, receiver: m.Receiver()})
 	}
@@ -206,7 +206,7 @@ func (u *User) emailAfter(delay time.Duration) {
 	var steps []client.NotificationStep
 	for _, method := range u.ContactMethods() {
 		step := client.NotificationStep{ContactMethod: client.Reference{Id: method.Id}}
-		if method.Type == client.Email {
+		if method.Type == client.ContactMethodTypeEmail {
 			step.DelaySeconds = int32(delay / time.Second)
 		}
 		steps = append(steps, step)

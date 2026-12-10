@@ -93,31 +93,6 @@ enum NotificationVerb {
   NOTIFICATION_VERB_FAILED = 3;
 }
 
-message EmailProvider {
-  EmailProviderType type = 1;
-  string from = 2;
-  string host = 3;
-  int32 port = 4;
-  string username = 5;
-  string secret = 6;
-  google.protobuf.Timestamp updated_at = 7;
-  EmailProviderStatus status = 8;
-  string problem = 9;
-  google.protobuf.Timestamp checked_at = 10;
-}
-
-enum EmailProviderStatus {
-  EMAIL_PROVIDER_STATUS_UNSPECIFIED = 0;
-  EMAIL_PROVIDER_STATUS_PENDING = 1;
-  EMAIL_PROVIDER_STATUS_READY = 2;
-  EMAIL_PROVIDER_STATUS_FAILING = 3;
-}
-
-enum EmailProviderType {
-  EMAIL_PROVIDER_TYPE_UNSPECIFIED = 0;
-  EMAIL_PROVIDER_TYPE_SMTP = 1;
-}
-
 message EmailAction {
   string notification_id = 1;
   string user_id = 2;

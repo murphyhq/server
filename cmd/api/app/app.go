@@ -17,6 +17,8 @@ import (
 	ratelimitstore "github.com/murphyhq/server/internal/ratelimit/store"
 	"github.com/murphyhq/server/services/catalog"
 	catalogdb "github.com/murphyhq/server/services/catalog/db"
+	"github.com/murphyhq/server/services/connections"
+	connectionsdb "github.com/murphyhq/server/services/connections/db"
 	"github.com/murphyhq/server/services/escalation"
 	escalationdb "github.com/murphyhq/server/services/escalation/db"
 	"github.com/murphyhq/server/services/incidents"
@@ -39,6 +41,7 @@ type Settings struct {
 	OnCallDatabaseURL        string         `env:"ONCALL_DATABASE_URL" required:"true"`
 	EscalationDatabaseURL    string         `env:"ESCALATION_DATABASE_URL" required:"true"`
 	NotificationsDatabaseURL string         `env:"NOTIFICATIONS_DATABASE_URL" required:"true"`
+	ConnectionsDatabaseURL   string         `env:"CONNECTIONS_DATABASE_URL" required:"true"`
 	IdempotencyStoreURL      string         `env:"IDEMPOTENCY_STORE_URL" required:"true"`
 	IntegrationKeySecrets    string         `env:"INTEGRATION_KEY_SECRETS" required:"true"`
 	WebhookPublicKeys        string         `env:"WEBHOOK_PUBLIC_KEYS" required:"true"`
@@ -114,6 +117,12 @@ func New(ctx context.Context, s Settings) (_ *App, err error) {
 	}
 	a.resources.Add(notificationsStorage.Close, notificationsStorage.Ping)
 
+	connectionsStorage, err := connectionsdb.Open(ctx, s.ConnectionsDatabaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("MURPHY_CONNECTIONS_DATABASE_URL: %w", err)
+	}
+	a.resources.Add(connectionsStorage.Close, connectionsStorage.Ping)
+
 	keys, err := idempotencystore.Open(ctx, s.IdempotencyStoreURL)
 	if err != nil {
 		return nil, fmt.Errorf("MURPHY_IDEMPOTENCY_STORE_URL: %w", err)
@@ -158,6 +167,7 @@ func New(ctx context.Context, s Settings) (_ *App, err error) {
 	incidentsService := incidents.New(incidentsStorage, catalogService, escalationService, peopleService)
 	a.Handler, err = router.New(router.Services{
 		Catalog:        catalogService,
+		Connections:    connections.New(connectionsStorage),
 		Incidents:      incidentsService,
 		People:         peopleService,
 		OnCall:         oncallService,

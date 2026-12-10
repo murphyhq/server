@@ -21,6 +21,9 @@ import (
 	"github.com/murphyhq/server/internal/relay"
 	"github.com/murphyhq/server/internal/secrets"
 	"github.com/murphyhq/server/internal/telemetry"
+	"github.com/murphyhq/server/services/connections"
+	emailconnector "github.com/murphyhq/server/services/connections/connectors/email"
+	connectionsdb "github.com/murphyhq/server/services/connections/db"
 	"github.com/murphyhq/server/services/escalation"
 	escalationdb "github.com/murphyhq/server/services/escalation/db"
 	"github.com/murphyhq/server/services/notifications"
@@ -40,6 +43,7 @@ type Settings struct {
 	EventsSubscriptionURL    string         `env:"NOTIFIER_SUBSCRIPTION_URL" required:"true"`
 	EventsTopicURL           string         `env:"EVENTS_TOPIC_URL" required:"true"`
 	NotificationsDatabaseURL string         `env:"NOTIFICATIONS_DATABASE_URL" required:"true"`
+	ConnectionsDatabaseURL   string         `env:"CONNECTIONS_DATABASE_URL" required:"true"`
 	PeopleDatabaseURL        string         `env:"PEOPLE_DATABASE_URL" required:"true"`
 	OnCallDatabaseURL        string         `env:"ONCALL_DATABASE_URL" required:"true"`
 	EscalationDatabaseURL    string         `env:"ESCALATION_DATABASE_URL" required:"true"`
@@ -49,7 +53,7 @@ type Settings struct {
 	PublicURL                string         `env:"PUBLIC_URL" validate:"base-url"`
 	WebhookAllowedNetworks   []netip.Prefix `env:"WEBHOOK_ALLOWED_NETWORKS"`
 	EmailCAFile              string         `env:"EMAIL_CA_FILE"`
-	EmailCheckInterval       time.Duration  `env:"EMAIL_CHECK_INTERVAL" default:"1m"`
+	ConnectionCheckInterval  time.Duration  `env:"CONNECTION_CHECK_INTERVAL" default:"1m"`
 	ShiftCheckInterval       time.Duration  `env:"SHIFT_CHECK_INTERVAL" default:"1m"`
 	SecretEnvPrefix          string         `env:"SECRET_ENV_PREFIX" default:"MURPHY_SECRET_"`
 	SecretFileDirectory      string         `env:"SECRET_FILE_DIRECTORY" default:"/run/secrets"`
@@ -57,14 +61,14 @@ type Settings struct {
 }
 
 type App struct {
-	Ready              []lifecycle.Check
-	subscription       messaging.Subscription
-	notifications      *notifications.Service
-	sender             *notifications.Sender
-	emailCheck         *notifications.EmailCheck
-	shiftCheckInterval time.Duration
-	emailCheckInterval time.Duration
-	resources          lifecycle.Resources
+	Ready                   []lifecycle.Check
+	subscription            messaging.Subscription
+	notifications           *notifications.Service
+	sender                  *notifications.Sender
+	connectionCheck         *connections.Check
+	shiftCheckInterval      time.Duration
+	connectionCheckInterval time.Duration
+	resources               lifecycle.Resources
 }
 
 func New(ctx context.Context, s Settings) (_ *App, err error) {
@@ -85,6 +89,12 @@ func New(ctx context.Context, s Settings) (_ *App, err error) {
 		return nil, fmt.Errorf("MURPHY_NOTIFICATIONS_DATABASE_URL: %w", err)
 	}
 	a.resources.Add(notificationsStorage.Close, notificationsStorage.Ping)
+
+	connectionsStorage, err := connectionsdb.Open(ctx, s.ConnectionsDatabaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("MURPHY_CONNECTIONS_DATABASE_URL: %w", err)
+	}
+	a.resources.Add(connectionsStorage.Close, connectionsStorage.Ping)
 
 	peopleStorage, err := peopledb.Open(ctx, s.PeopleDatabaseURL)
 	if err != nil {
@@ -128,10 +138,10 @@ func New(ctx context.Context, s Settings) (_ *App, err error) {
 	if s.PublicURL != "" {
 		links = notifications.NewEmailLinks(keys[0], s.PublicURL)
 	}
-	emails := email.New(roots, links)
+	mailer := emailconnector.New(roots)
 	providers := map[murphy.ContactMethodType]notifications.Provider{
 		murphy.ContactMethodType_CONTACT_METHOD_TYPE_WEBHOOK: webhook.New(keys, s.WebhookAllowedNetworks),
-		murphy.ContactMethodType_CONTACT_METHOD_TYPE_EMAIL:   emails,
+		murphy.ContactMethodType_CONTACT_METHOD_TYPE_EMAIL:   email.New(mailer, links),
 	}
 	if s.RelayURL != "" {
 		pushes, err := pushProvider(s)
@@ -144,8 +154,10 @@ func New(ctx context.Context, s Settings) (_ *App, err error) {
 	peopleService := people.New(peopleStorage)
 	a.notifications = notifications.New(notificationsStorage, escalation.New(escalationStorage, nil, nil, nil, 0), oncall.New(oncallStorage, peopleService), peopleService, nil)
 	a.sender = notifications.NewSender(messaging.NewPublisher(topic), providers)
-	a.emailCheck = notifications.NewEmailCheck(notificationsStorage, reader, emails)
-	a.emailCheckInterval = s.EmailCheckInterval
+	a.connectionCheck = connections.NewCheck(connectionsStorage, reader, map[murphy.ConnectionType]connections.Connector{
+		murphy.ConnectionType_CONNECTION_TYPE_EMAIL: mailer,
+	})
+	a.connectionCheckInterval = s.ConnectionCheckInterval
 	a.shiftCheckInterval = s.ShiftCheckInterval
 	a.Ready = a.resources.Checks()
 	return a, nil
@@ -205,10 +217,10 @@ func (a *App) Run(ctx context.Context) error {
 		lifecycle.Every(purgeInterval, a.notifications.PurgeHandledMessages),
 		lifecycle.Every(a.shiftCheckInterval, a.notifications.RemindShifts),
 		func(ctx context.Context) error {
-			if err := a.emailCheck.Run(ctx); err != nil {
-				logger.Warn(ctx, "email provider check failed", telemetry.WithError(err))
+			if err := a.connectionCheck.Run(ctx); err != nil {
+				logger.Warn(ctx, "connection check failed", telemetry.WithError(err))
 			}
-			return lifecycle.Every(a.emailCheckInterval, a.emailCheck.Run)(ctx)
+			return lifecycle.Every(a.connectionCheckInterval, a.connectionCheck.Run)(ctx)
 		},
 	)
 }

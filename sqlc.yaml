@@ -28,6 +28,14 @@ overrides:
           pointer: true
 sql:
   - engine: postgresql
+    schema: services/connections/db/postgres/migrations
+    queries: services/connections/db/postgres/queries.sql
+    gen:
+      go:
+        package: postgres
+        out: services/connections/db/postgres
+        sql_package: pgx/v5
+  - engine: postgresql
     schema: services/catalog/db/postgres/migrations
     queries: services/catalog/db/postgres/queries.sql
     gen:
@@ -51,6 +59,29 @@ sql:
         package: postgres
         out: services/notifications/db/postgres
         sql_package: pgx/v5
+  - engine: mysql
+    schema: services/connections/db/mysql/migrations
+    queries: services/connections/db/mysql/queries.sql
+    gen:
+      go:
+        package: mysql
+        out: services/connections/db/mysql
+        overrides:
+          - db_type: datetime
+            nullable: true
+            go_type:
+              type: time.Time
+              pointer: true
+          - db_type: char
+            nullable: true
+            go_type:
+              type: string
+              pointer: true
+          - db_type: varchar
+            nullable: true
+            go_type:
+              type: string
+              pointer: true
   - engine: mysql
     schema: services/catalog/db/mysql/migrations
     queries: services/catalog/db/mysql/queries.sql

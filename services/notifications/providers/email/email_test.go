@@ -17,6 +17,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/murphyhq/server"
+	connector "github.com/murphyhq/server/services/connections/connectors/email"
 	"github.com/murphyhq/server/services/notifications"
 	"github.com/murphyhq/server/services/notifications/providers/email"
 )
@@ -39,7 +40,8 @@ func read(t *testing.T, notification *murphy.Notification) (*mail.Message, strin
 func readWith(t *testing.T, notification *murphy.Notification, links *notifications.EmailLinks) (*mail.Message, string) {
 	t.Helper()
 	from := &mail.Address{Name: "Murphy", Address: "murphy@example.com"}
-	raw := email.Message(from, &mail.Address{Address: "ana@example.com"}, notification, links, time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC))
+	at := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
+	raw := connector.Compose(from, &mail.Address{Address: "ana@example.com"}, email.Compose(notification, links, at), at)
 	message, err := mail.ReadMessage(bytes.NewReader(raw))
 	require.NoError(t, err)
 	subject, err := new(mime.WordDecoder).DecodeHeader(message.Header.Get("Subject"))
@@ -119,12 +121,12 @@ func TestATitleCantAddHeaders(t *testing.T) {
 	assert.Equal(t, "[Murphy] #14 Disk full Bcc: someone@example.org", subject)
 }
 
-func TestWithoutAProviderAnEmailFailsAtOnce(t *testing.T) {
-	err := email.New(nil, nil).Send(t.Context(), page("Disk full", murphy.NotificationReason_NOTIFICATION_REASON_PAGED))
+func TestWithoutAnEmailConnectionAnEmailFailsAtOnce(t *testing.T) {
+	err := email.New(connector.New(nil), nil).Send(t.Context(), page("Disk full", murphy.NotificationReason_NOTIFICATION_REASON_PAGED))
 
 	var refused *notifications.RefusedError
 	require.ErrorAs(t, err, &refused)
-	assert.Equal(t, "Murphy has no email provider", refused.Reason)
+	assert.Equal(t, "Murphy has no email connection", refused.Reason)
 }
 
 func TestATestPageSaysWhatItIs(t *testing.T) {

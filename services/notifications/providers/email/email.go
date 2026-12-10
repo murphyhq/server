@@ -3,80 +3,42 @@ package email
 import (
 	"bytes"
 	"context"
-	"crypto/x509"
-	"fmt"
+	"errors"
 	"html/template"
-	"mime"
-	"mime/multipart"
-	"mime/quotedprintable"
-	"net/mail"
-	"net/textproto"
 	"slices"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/murphyhq/server"
-	"github.com/murphyhq/server/internal/smtp"
 	"github.com/murphyhq/server/internal/tracer"
+	"github.com/murphyhq/server/services/connections"
+	connector "github.com/murphyhq/server/services/connections/connectors/email"
 	"github.com/murphyhq/server/services/notifications"
 )
 
-type Emails struct {
-	roots  *x509.CertPool
-	links  *notifications.EmailLinks
-	active atomic.Pointer[transport]
+type Sender interface {
+	Send(ctx context.Context, message connector.Message) error
 }
 
-type transport struct {
-	server smtp.Server
-	from   *mail.Address
+type Emails struct {
+	sender Sender
+	links  *notifications.EmailLinks
 }
 
 var _ notifications.Provider = (*Emails)(nil)
 
-func New(roots *x509.CertPool, links *notifications.EmailLinks) *Emails {
-	return &Emails{roots: roots, links: links}
-}
-
-func (e *Emails) Use(ctx context.Context, provider *murphy.EmailProvider, secret string) (err error) {
-	ctx, span := tracer.Span(ctx)
-	defer span.End(&err)
-
-	from, err := mail.ParseAddress(provider.GetFrom())
-	if err != nil {
-		return fmt.Errorf("the sender %q isn't an email address", provider.GetFrom())
-	}
-	next := &transport{from: from, server: smtp.Server{
-		Host: provider.GetHost(), Port: int(provider.GetPort()), Username: provider.GetUsername(), Password: secret, Roots: e.roots,
-	}}
-	if err := next.server.Check(ctx); err != nil {
-		e.active.CompareAndSwap(nil, next)
-		return err
-	}
-	e.active.Store(next)
-	return nil
-}
-
-func (e *Emails) Stop() {
-	e.active.Store(nil)
+func New(sender Sender, links *notifications.EmailLinks) *Emails {
+	return &Emails{sender: sender, links: links}
 }
 
 func (e *Emails) Send(ctx context.Context, notification *murphy.Notification) (err error) {
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	current := e.active.Load()
-	if current == nil {
-		return &notifications.RefusedError{Reason: "Murphy has no email provider"}
-	}
-	to, err := mail.ParseAddress(notification.GetContactMethod().GetAddress())
-	if err != nil {
-		return &notifications.RefusedError{Reason: "the contact method isn't an email address"}
-	}
-	err = current.server.Send(ctx, current.from.Address, to.Address, Message(current.from, to, notification, e.links, time.Now()))
-	if smtp.Permanent(err) {
-		return &notifications.RefusedError{Reason: err.Error()}
+	err = e.sender.Send(ctx, Compose(notification, e.links, time.Now()))
+	var refused *connections.RefusedError
+	if errors.As(err, &refused) {
+		return &notifications.RefusedError{Reason: refused.Reason}
 	}
 	return err
 }
@@ -98,7 +60,7 @@ type emailView struct {
 	Acknowledge, Resolve string
 }
 
-func Message(from, to *mail.Address, notification *murphy.Notification, links *notifications.EmailLinks, at time.Time) []byte {
+func Compose(notification *murphy.Notification, links *notifications.EmailLinks, at time.Time) connector.Message {
 	words := notifications.WordsFor(notification)
 	view := emailView{Lines: words.Lines}
 	text := words.Lines
@@ -109,33 +71,11 @@ func Message(from, to *mail.Address, notification *murphy.Notification, links *n
 	}
 	var page bytes.Buffer
 	_ = emailPage.Execute(&page, view)
-	subject := "[Murphy] " + words.Title
-	_, domain, _ := strings.Cut(from.Address, "@")
-
-	var out bytes.Buffer
-	parts := multipart.NewWriter(&out)
-	header := func(name, value string) { fmt.Fprintf(&out, "%s: %s\r\n", name, value) }
-	header("From", from.String())
-	header("To", to.String())
-	header("Subject", mime.QEncoding.Encode("utf-8", subject))
-	header("Date", at.Format(time.RFC1123Z))
-	header("Message-ID", fmt.Sprintf("<%s@%s>", notification.GetId(), domain))
-	header("Auto-Submitted", "auto-generated")
-	header("MIME-Version", "1.0")
-	header("Content-Type", "multipart/alternative; boundary="+parts.Boundary())
-	out.WriteString("\r\n")
-	writePart(parts, "text/plain", strings.Join(text, "\r\n")+"\r\n")
-	writePart(parts, "text/html", page.String())
-	_ = parts.Close()
-	return out.Bytes()
-}
-
-func writePart(parts *multipart.Writer, kind, content string) {
-	part, _ := parts.CreatePart(textproto.MIMEHeader{
-		"Content-Type":              {kind + "; charset=utf-8"},
-		"Content-Transfer-Encoding": {"quoted-printable"},
-	})
-	body := quotedprintable.NewWriter(part)
-	_, _ = body.Write([]byte(content))
-	_ = body.Close()
+	return connector.Message{
+		ID:      notification.GetId(),
+		To:      notification.GetContactMethod().GetAddress(),
+		Subject: "[Murphy] " + words.Title,
+		Text:    strings.Join(text, "\r\n") + "\r\n",
+		HTML:    page.String(),
+	}
 }

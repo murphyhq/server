@@ -73,24 +73,6 @@ CREATE INDEX scheduled_messages_waiting_incident_id_idx ON scheduled_messages (w
 
 CREATE INDEX scheduled_messages_due_at_id_idx ON scheduled_messages (due_at, id);
 
-CREATE TABLE email_provider (
-  singleton BOOLEAN NOT NULL DEFAULT TRUE,
-  type VARCHAR(16) NOT NULL,
-  from_address VARCHAR(320) NOT NULL,
-  host VARCHAR(255) NOT NULL,
-  port INT NOT NULL,
-  username VARCHAR(255) NOT NULL,
-  secret VARCHAR(1024) NOT NULL,
-  updated_at DATETIME(6) NOT NULL,
-  status VARCHAR(16) NOT NULL DEFAULT 'pending',
-  problem VARCHAR(1024) NOT NULL DEFAULT '',
-  checked_at DATETIME(6) NULL,
-  CONSTRAINT email_provider_pkey PRIMARY KEY (singleton),
-  CONSTRAINT email_provider_singleton_check CHECK (singleton = TRUE),
-  CONSTRAINT email_provider_type_check CHECK (type IN ('smtp')),
-  CONSTRAINT email_provider_status_check CHECK (status IN ('pending', 'ready', 'failing'))
-) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
-
 CREATE TABLE shift_check (
   singleton BOOLEAN NOT NULL DEFAULT TRUE,
   checked_until DATETIME(6) NOT NULL,

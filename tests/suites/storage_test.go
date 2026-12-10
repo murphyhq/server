@@ -13,6 +13,9 @@ import (
 	"github.com/murphyhq/server/services/catalog"
 	catalogdb "github.com/murphyhq/server/services/catalog/db"
 	catalogstoragetest "github.com/murphyhq/server/services/catalog/db/storagetest"
+	"github.com/murphyhq/server/services/connections"
+	connectionsdb "github.com/murphyhq/server/services/connections/db"
+	connectionsstoragetest "github.com/murphyhq/server/services/connections/db/storagetest"
 	"github.com/murphyhq/server/services/escalation"
 	escalationdb "github.com/murphyhq/server/services/escalation/db"
 	escalationstoragetest "github.com/murphyhq/server/services/escalation/db/storagetest"
@@ -26,6 +29,17 @@ import (
 	peoplestoragetest "github.com/murphyhq/server/services/people/db/storagetest"
 	"github.com/murphyhq/server/tests/testenv"
 )
+
+func TestConnectionsStorage(t *testing.T) {
+	testenv.EachDatabase(t, func(t *testing.T, engine testenv.DatabaseEngine) {
+		connectionsstoragetest.Run(t, func(t *testing.T) connections.Repository {
+			storage, err := connectionsdb.Open(t.Context(), testenv.Databases(t, engine).ConnectionsDatabaseURL)
+			require.NoError(t, err)
+			t.Cleanup(storage.Close)
+			return storage
+		})
+	})
+}
 
 func TestCatalogStorage(t *testing.T) {
 	testenv.EachDatabase(t, func(t *testing.T, engine testenv.DatabaseEngine) {

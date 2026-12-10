@@ -10,6 +10,7 @@ import (
 	"github.com/murphyhq/server/internal/httpserver"
 	"github.com/murphyhq/server/internal/idempotency"
 	"github.com/murphyhq/server/services/catalog"
+	"github.com/murphyhq/server/services/connections"
 	"github.com/murphyhq/server/services/escalation"
 	"github.com/murphyhq/server/services/incidents"
 	"github.com/murphyhq/server/services/notifications"
@@ -19,6 +20,7 @@ import (
 
 type Server struct {
 	catalog       *catalog.Service
+	connections   *connections.Service
 	incidents     *incidents.Service
 	people        *people.Service
 	oncall        *oncall.Service
@@ -31,6 +33,7 @@ type Server struct {
 
 type Services struct {
 	Catalog        *catalog.Service
+	Connections    *connections.Service
 	Incidents      *incidents.Service
 	People         *people.Service
 	OnCall         *oncall.Service
@@ -51,7 +54,7 @@ func New(services Services, keys idempotency.Store) (http.Handler, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read access rules from the OpenAPI spec: %w", err)
 	}
-	strict := NewStrictHandlerWithOptions(&Server{catalog: services.Catalog, incidents: services.Incidents, people: services.People, oncall: services.OnCall, escalation: services.Escalation, notifications: services.Notifications, publicKeys: services.PublicKeys, auth: services.Auth, secureCookies: services.SecureCookies}, nil, StrictHTTPServerOptions{
+	strict := NewStrictHandlerWithOptions(&Server{catalog: services.Catalog, connections: services.Connections, incidents: services.Incidents, people: services.People, oncall: services.OnCall, escalation: services.Escalation, notifications: services.Notifications, publicKeys: services.PublicKeys, auth: services.Auth, secureCookies: services.SecureCookies}, nil, StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  httpserver.BadRequest,
 		ResponseErrorHandlerFunc: httpserver.WriteError,
 	})

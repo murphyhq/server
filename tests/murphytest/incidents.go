@@ -371,7 +371,7 @@ func (u *User) WaitForDisabledPhone() client.ContactMethod {
 			return
 		}
 		for _, method := range methods.JSON200.Items {
-			if method.Type == client.Push && method.DisabledAt != nil {
+			if method.Type == client.ContactMethodTypePush && method.DisabledAt != nil {
 				disabled = method
 			}
 		}

@@ -14,51 +14,84 @@ import (
 	"github.com/murphyhq/server/services/notifications"
 )
 
-func (s *Server) GetEmailProvider(ctx context.Context, _ GetEmailProviderRequestObject) (_ GetEmailProviderResponseObject, err error) {
+func (s *Server) ListConnections(ctx context.Context, request ListConnectionsRequestObject) (_ ListConnectionsResponseObject, err error) {
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	provider, err := s.notifications.EmailProvider(ctx)
+	found, next, err := s.connections.ListConnections(ctx, page(request.Params.Limit, request.Params.Cursor))
 	if err != nil {
 		return nil, err
 	}
-	return GetEmailProvider200JSONResponse(toEmailProvider(provider)), nil
+	items := make([]Connection, len(found))
+	for i, connection := range found {
+		items[i] = toConnection(connection)
+	}
+	return ListConnections200JSONResponse{Items: items, NextCursor: next}, nil
 }
 
-func (s *Server) SetEmailProvider(ctx context.Context, request SetEmailProviderRequestObject) (_ SetEmailProviderResponseObject, err error) {
+func (s *Server) CreateConnection(ctx context.Context, request CreateConnectionRequestObject) (_ CreateConnectionResponseObject, err error) {
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	in := request.Body
-	provider, err := s.notifications.SetEmailProvider(ctx, &murphy.EmailProvider{
-		Type: murphy.EmailProviderTypeFromText(string(in.Type)), From: in.From, Host: in.Host, Port: in.Port,
-		Username: text(in.Username), Secret: text(in.Secret),
-	})
+	connection, err := s.connections.CreateConnection(ctx, fromConnectionInput("", request.Body))
 	if err != nil {
 		return nil, err
 	}
-	return SetEmailProvider200JSONResponse(toEmailProvider(provider)), nil
+	return CreateConnection201JSONResponse(toConnection(connection)), nil
 }
 
-func (s *Server) RemoveEmailProvider(ctx context.Context, _ RemoveEmailProviderRequestObject) (_ RemoveEmailProviderResponseObject, err error) {
+func (s *Server) GetConnection(ctx context.Context, request GetConnectionRequestObject) (_ GetConnectionResponseObject, err error) {
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	if err := s.notifications.RemoveEmailProvider(ctx); err != nil {
+	connection, err := s.connections.GetConnection(ctx, request.Id)
+	if err != nil {
 		return nil, err
 	}
-	return RemoveEmailProvider204Response{}, nil
+	return GetConnection200JSONResponse(toConnection(connection)), nil
 }
 
-func toEmailProvider(provider *murphy.EmailProvider) EmailProvider {
-	out := EmailProvider{
-		Type: EmailProviderType(provider.GetType().Text()), From: provider.GetFrom(), Host: provider.GetHost(), Port: provider.GetPort(),
-		Username: provider.GetUsername(), Secret: provider.GetSecret(), UpdatedAt: provider.GetUpdatedAt().AsTime(),
-		Status: EmailProviderStatus(provider.GetStatus().Text()), Problem: provider.GetProblem(),
+func (s *Server) UpdateConnection(ctx context.Context, request UpdateConnectionRequestObject) (_ UpdateConnectionResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	connection, err := s.connections.UpdateConnection(ctx, fromConnectionInput(request.Id, request.Body))
+	if err != nil {
+		return nil, err
 	}
-	if at := provider.GetCheckedAt(); at != nil {
-		checked := at.AsTime()
-		out.CheckedAt = &checked
+	return UpdateConnection200JSONResponse(toConnection(connection)), nil
+}
+
+func (s *Server) DeleteConnection(ctx context.Context, request DeleteConnectionRequestObject) (_ DeleteConnectionResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	if err := s.connections.DeleteConnection(ctx, request.Id); err != nil {
+		return nil, err
+	}
+	return DeleteConnection204Response{}, nil
+}
+
+func fromConnectionInput(id string, in *ConnectionInput) *murphy.Connection {
+	return &murphy.Connection{
+		Id: id, Name: in.Name, Type: murphy.ConnectionTypeFromText(string(in.Type)), Secret: text(in.Secret),
+		Settings: &murphy.Connection_Email{Email: &murphy.EmailSettings{
+			From: in.Email.From, Host: in.Email.Host, Port: in.Email.Port, Username: text(in.Email.Username),
+		}},
+	}
+}
+
+func toConnection(connection *murphy.Connection) Connection {
+	out := Connection{
+		Id: connection.GetId(), Name: connection.GetName(), Type: ConnectionType(connection.GetType().Text()),
+		Secret: connection.GetSecret(), Status: ConnectionStatus(connection.GetStatus().Text()), Problem: connection.GetProblem(),
+		CreatedAt: connection.GetCreatedAt().AsTime(), UpdatedAt: connection.GetUpdatedAt().AsTime(),
+	}
+	if email := connection.GetEmail(); email != nil {
+		out.Email = &EmailSettings{From: email.GetFrom(), Host: email.GetHost(), Port: email.GetPort(), Username: new(email.GetUsername())}
+	}
+	if at := connection.GetCheckedAt(); at != nil {
+		out.CheckedAt = new(at.AsTime())
 	}
 	return out
 }
