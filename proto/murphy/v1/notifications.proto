@@ -117,3 +117,17 @@ enum EmailProviderType {
   EMAIL_PROVIDER_TYPE_UNSPECIFIED = 0;
   EMAIL_PROVIDER_TYPE_SMTP = 1;
 }
+
+message EmailAction {
+  string notification_id = 1;
+  string user_id = 2;
+  string incident_id = 3;
+  EmailActionKind kind = 4;
+  google.protobuf.Timestamp expires_at = 5;
+}
+
+enum EmailActionKind {
+  EMAIL_ACTION_KIND_UNSPECIFIED = 0;
+  EMAIL_ACTION_KIND_ACKNOWLEDGE = 1;
+  EMAIL_ACTION_KIND_RESOLVE = 2;
+}

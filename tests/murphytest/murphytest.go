@@ -182,6 +182,19 @@ func (m *Murphy) Raw(method, path string) *http.Response {
 	return response
 }
 
+func (m *Murphy) Follow(method, link string) string {
+	m.t.Helper()
+	request, err := http.NewRequestWithContext(m.t.Context(), method, link, nil)
+	require.NoError(m.t, err)
+	response, err := http.DefaultClient.Do(request)
+	require.NoError(m.t, err)
+	defer func() { _ = response.Body.Close() }()
+	page, err := io.ReadAll(response.Body)
+	require.NoError(m.t, err)
+	require.Equal(m.t, http.StatusOK, response.StatusCode, string(page))
+	return string(page)
+}
+
 func (m *Murphy) Anonymous() *client.ClientWithResponses {
 	m.t.Helper()
 	api, err := client.NewClientWithResponses(m.apiURL)

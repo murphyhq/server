@@ -2136,6 +2136,40 @@ paths:
       responses:
         "204":
           description: Removed, or there was none.
+  /v1/email-actions/{token}:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        description: The signed part of an Acknowledge or Resolve link in a page email.
+        schema:
+          type: string
+    get:
+      operationId: showEmailAction
+      security: []
+      summary: Show what a link in a page email would do
+      description: A page asking to confirm, with one button. Opening it changes nothing, so mail scanners that open every link are harmless. Links work for 24 hours, until the incident is resolved, and only for an active person.
+      tags: [notifications]
+      responses:
+        "200":
+          description: The confirmation page, or why the link no longer works.
+          content:
+            text/html:
+              schema:
+                type: string
+    post:
+      operationId: takeEmailAction
+      security: []
+      summary: Acknowledge or resolve an incident from a link in a page email
+      description: Acts as the person the email was sent to, and records it on the timeline under their name.
+      tags: [notifications]
+      responses:
+        "200":
+          description: What was done, or why the link no longer works.
+          content:
+            text/html:
+              schema:
+                type: string
   /v1/signing-keys:
     get:
       operationId: getSigningKeys

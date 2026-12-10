@@ -20,6 +20,7 @@ import (
 
 type Emails struct {
 	roots  *x509.CertPool
+	links  *notifications.EmailLinks
 	active atomic.Pointer[transport]
 }
 
@@ -30,8 +31,8 @@ type transport struct {
 
 var _ notifications.Provider = (*Emails)(nil)
 
-func New(roots *x509.CertPool) *Emails {
-	return &Emails{roots: roots}
+func New(roots *x509.CertPool, links *notifications.EmailLinks) *Emails {
+	return &Emails{roots: roots, links: links}
 }
 
 func (e *Emails) Use(ctx context.Context, provider *murphy.EmailProvider, secret string) (err error) {
@@ -69,15 +70,21 @@ func (e *Emails) Send(ctx context.Context, notification *murphy.Notification) (e
 	if err != nil {
 		return &notifications.RefusedError{Reason: "the contact method isn't an email address"}
 	}
-	err = current.server.Send(ctx, current.from.Address, to.Address, Message(current.from, to, notification, time.Now()))
+	err = current.server.Send(ctx, current.from.Address, to.Address, Message(current.from, to, notification, e.links, time.Now()))
 	if smtp.Permanent(err) {
 		return &notifications.RefusedError{Reason: err.Error()}
 	}
 	return err
 }
 
-func Message(from, to *mail.Address, notification *murphy.Notification, at time.Time) []byte {
+func Message(from, to *mail.Address, notification *murphy.Notification, links *notifications.EmailLinks, at time.Time) []byte {
 	words := notifications.WordsFor(notification)
+	if links != nil && notification.GetReason() == murphy.NotificationReason_NOTIFICATION_REASON_PAGED && notification.GetIncident() != nil {
+		words.Lines = append(words.Lines, "",
+			"Acknowledge: "+links.For(notification, murphy.EmailActionKind_EMAIL_ACTION_KIND_ACKNOWLEDGE, at),
+			"Resolve: "+links.For(notification, murphy.EmailActionKind_EMAIL_ACTION_KIND_RESOLVE, at),
+		)
+	}
 	subject := "[Murphy] " + words.Title
 	_, domain, _ := strings.Cut(from.Address, "@")
 

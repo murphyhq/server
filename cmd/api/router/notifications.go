@@ -1,7 +1,13 @@
 package router
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"fmt"
+	"html/template"
+	"strings"
+	"time"
 
 	"github.com/murphyhq/server"
 	"github.com/murphyhq/server/internal/tracer"
@@ -93,4 +99,89 @@ func toTestPage(page *notifications.TestPage) TestPage {
 		}
 	}
 	return out
+}
+
+var emailActionPage = template.Must(template.New("email-action").Parse(`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Murphy</title>
+<style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;line-height:1.5}button{font:inherit;padding:.6rem 1.2rem}</style>
+</head>
+<body>
+<h1>{{.Heading}}</h1>
+<p>{{.Message}}</p>
+{{if .Button}}<form method="post"><button type="submit">{{.Button}}</button></form>{{end}}
+</body>
+</html>
+`))
+
+type emailActionView struct {
+	Heading, Message, Button string
+}
+
+func (s *Server) ShowEmailAction(ctx context.Context, request ShowEmailActionRequestObject) (_ ShowEmailActionResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	page, err := s.emailAction(ctx, request.Token, false)
+	if err != nil {
+		return nil, err
+	}
+	return ShowEmailAction200TexthtmlResponse{Body: page, ContentLength: int64(page.Len())}, nil
+}
+
+func (s *Server) TakeEmailAction(ctx context.Context, request TakeEmailActionRequestObject) (_ TakeEmailActionResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	page, err := s.emailAction(ctx, request.Token, true)
+	if err != nil {
+		return nil, err
+	}
+	return TakeEmailAction200TexthtmlResponse{Body: page, ContentLength: int64(page.Len())}, nil
+}
+
+func (s *Server) emailAction(ctx context.Context, token string, confirmed bool) (*bytes.Buffer, error) {
+	action, err := notifications.ReadEmailAction(token, s.publicKeys, time.Now())
+	if err != nil {
+		return refusedEmailAction(err)
+	}
+	incident, err := s.incidents.ActOnLink(ctx, action, confirmed)
+	if err != nil {
+		return refusedEmailAction(err)
+	}
+	verb := "Acknowledge"
+	if action.GetKind() == murphy.EmailActionKind_EMAIL_ACTION_KIND_RESOLVE {
+		verb = "Resolve"
+	}
+	headline := fmt.Sprintf("#%d %s", incident.GetNumber(), incident.GetTitle())
+	view := emailActionView{Heading: verb + "d " + headline, Message: "It's on the incident's timeline under your name."}
+	if !confirmed {
+		n := newNames()
+		who := n.user(action.GetUserId())
+		if err := s.name(ctx, n); err != nil {
+			return nil, err
+		}
+		view = emailActionView{Heading: verb + " " + headline + "?", Message: "You're doing this as " + *who.Name + ".", Button: verb}
+	}
+	return renderEmailAction(view)
+}
+
+func refusedEmailAction(err error) (*bytes.Buffer, error) {
+	var refusal *murphy.FieldError
+	if !errors.As(err, &refusal) {
+		return nil, err
+	}
+	reason := refusal.Reason
+	return renderEmailAction(emailActionView{Heading: "This link can't be used", Message: strings.ToUpper(reason[:1]) + reason[1:] + "."})
+}
+
+func renderEmailAction(view emailActionView) (*bytes.Buffer, error) {
+	var page bytes.Buffer
+	if err := emailActionPage.Execute(&page, view); err != nil {
+		return nil, err
+	}
+	return &page, nil
 }

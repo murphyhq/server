@@ -2,6 +2,7 @@ package email_test
 
 import (
 	"bytes"
+	"crypto/ed25519"
 	"io"
 	"mime"
 	"mime/quotedprintable"
@@ -30,8 +31,13 @@ func page(title string, reason murphy.NotificationReason) *murphy.Notification {
 
 func read(t *testing.T, notification *murphy.Notification) (*mail.Message, string) {
 	t.Helper()
+	return readWith(t, notification, nil)
+}
+
+func readWith(t *testing.T, notification *murphy.Notification, links *notifications.EmailLinks) (*mail.Message, string) {
+	t.Helper()
 	from := &mail.Address{Name: "Murphy", Address: "murphy@example.com"}
-	raw := email.Message(from, &mail.Address{Address: "ana@example.com"}, notification, time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC))
+	raw := email.Message(from, &mail.Address{Address: "ana@example.com"}, notification, links, time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC))
 	message, err := mail.ReadMessage(bytes.NewReader(raw))
 	require.NoError(t, err)
 	subject, err := new(mime.WordDecoder).DecodeHeader(message.Header.Get("Subject"))
@@ -50,6 +56,22 @@ func TestAPageIsAPlainTextEmailNamingTheIncident(t *testing.T) {
 	assert.Equal(t, "auto-generated", message.Header.Get("Auto-Submitted"), "out-of-office replies stay away")
 	assert.Equal(t, "<0195f3a0-0000-7000-8000-000000000001@example.com>", message.Header.Get("Message-ID"))
 	assert.Contains(t, string(body), "Urgency: high")
+}
+
+func TestAPageEmailLinksToAcknowledgeAndResolveButAFollowUpDoesNot(t *testing.T) {
+	_, key, err := ed25519.GenerateKey(nil)
+	require.NoError(t, err)
+	links := notifications.NewEmailLinks(key, "https://murphy.example.com")
+	paged, _ := readWith(t, page("Disk full", murphy.NotificationReason_NOTIFICATION_REASON_PAGED), links)
+	told, _ := readWith(t, page("Disk full", murphy.NotificationReason_NOTIFICATION_REASON_ACKNOWLEDGED), links)
+
+	pagedBody, err := io.ReadAll(quotedprintable.NewReader(paged.Body))
+	require.NoError(t, err)
+	toldBody, err := io.ReadAll(quotedprintable.NewReader(told.Body))
+	require.NoError(t, err)
+	assert.Contains(t, string(pagedBody), "Acknowledge: https://murphy.example.com/v1/email-actions/")
+	assert.Contains(t, string(pagedBody), "Resolve: https://murphy.example.com/v1/email-actions/")
+	assert.NotContains(t, string(toldBody), "/v1/email-actions/")
 }
 
 func TestFollowUpsSayWhatHappened(t *testing.T) {
@@ -81,7 +103,7 @@ func TestATitleCantAddHeaders(t *testing.T) {
 }
 
 func TestWithoutAProviderAnEmailFailsAtOnce(t *testing.T) {
-	err := email.New(nil).Send(t.Context(), page("Disk full", murphy.NotificationReason_NOTIFICATION_REASON_PAGED))
+	err := email.New(nil, nil).Send(t.Context(), page("Disk full", murphy.NotificationReason_NOTIFICATION_REASON_PAGED))
 
 	var refused *notifications.RefusedError
 	require.ErrorAs(t, err, &refused)

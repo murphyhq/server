@@ -525,3 +525,12 @@ func TestARoleForSomeoneNotYetPagedPagesThem(t *testing.T) {
 	assert.Equal(t, "You're the Incident commander on this incident.", notPaged.GetMessage())
 	assert.Nil(t, incidents.RolePage(commander(), "bo", true, murphy.UserActor("ana")), "someone already paged is not paged again")
 }
+
+func TestALinkActsOnlyForAnActivePersonOnAnOpenIncident(t *testing.T) {
+	resolved := incidentAt(1, 1)
+	resolved.Number, resolved.Status = 14, murphy.IncidentStatus_INCIDENT_STATUS_RESOLVED
+
+	assert.NoError(t, incidents.LinkRefusal(incidentAt(1, 1), true))
+	assert.ErrorContains(t, incidents.LinkRefusal(incidentAt(1, 1), false), "no longer active")
+	assert.ErrorContains(t, incidents.LinkRefusal(resolved, true), "#14 is already resolved")
+}

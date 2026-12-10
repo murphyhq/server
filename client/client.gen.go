@@ -2079,6 +2079,20 @@ type ClientInterface interface {
 	// Corresponds with PUT /v1/contact-methods/{id} (the `UpdateContactMethod` operationId).
 	UpdateContactMethod(ctx context.Context, id ID, body UpdateContactMethodJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ShowEmailAction Show what a link in a page email would do
+	//
+	// A page asking to confirm, with one button. Opening it changes nothing, so mail scanners that open every link are harmless. Links work for 24 hours, until the incident is resolved, and only for an active person.
+	//
+	// Corresponds with GET /v1/email-actions/{token} (the `ShowEmailAction` operationId).
+	ShowEmailAction(ctx context.Context, token string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TakeEmailAction Acknowledge or resolve an incident from a link in a page email
+	//
+	// Acts as the person the email was sent to, and records it on the timeline under their name.
+	//
+	// Corresponds with POST /v1/email-actions/{token} (the `TakeEmailAction` operationId).
+	TakeEmailAction(ctx context.Context, token string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListEscalationPolicies List escalation policies
 	//
 	// Corresponds with GET /v1/escalation-policies (the `ListEscalationPolicies` operationId).
@@ -3107,6 +3121,40 @@ func (c *Client) UpdateContactMethodWithBody(ctx context.Context, id ID, content
 // Corresponds with PUT /v1/contact-methods/{id} (the `UpdateContactMethod` operationId).
 func (c *Client) UpdateContactMethod(ctx context.Context, id ID, body UpdateContactMethodJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateContactMethodRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ShowEmailAction Show what a link in a page email would do
+//
+// A page asking to confirm, with one button. Opening it changes nothing, so mail scanners that open every link are harmless. Links work for 24 hours, until the incident is resolved, and only for an active person.
+//
+// Corresponds with GET /v1/email-actions/{token} (the `ShowEmailAction` operationId).
+func (c *Client) ShowEmailAction(ctx context.Context, token string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewShowEmailActionRequest(c.Server, token)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TakeEmailAction Acknowledge or resolve an incident from a link in a page email
+//
+// Acts as the person the email was sent to, and records it on the timeline under their name.
+//
+// Corresponds with POST /v1/email-actions/{token} (the `TakeEmailAction` operationId).
+func (c *Client) TakeEmailAction(ctx context.Context, token string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTakeEmailActionRequest(c.Server, token)
 	if err != nil {
 		return nil, err
 	}
@@ -5560,6 +5608,74 @@ func NewUpdateContactMethodRequestWithBody(server string, id ID, contentType str
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewShowEmailActionRequest constructs an http.Request for the ShowEmailAction method
+func NewShowEmailActionRequest(server string, token string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "token", token, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/email-actions/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewTakeEmailActionRequest constructs an http.Request for the TakeEmailAction method
+func NewTakeEmailActionRequest(server string, token string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "token", token, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/email-actions/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -9663,6 +9779,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /v1/contact-methods/{id} (the `UpdateContactMethod` operationId).
 	UpdateContactMethodWithResponse(ctx context.Context, id ID, body UpdateContactMethodJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateContactMethodResponse, error)
 
+	// ShowEmailActionWithResponse Show what a link in a page email would do
+	//
+	// A page asking to confirm, with one button. Opening it changes nothing, so mail scanners that open every link are harmless. Links work for 24 hours, until the incident is resolved, and only for an active person.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/email-actions/{token} (the `ShowEmailAction` operationId).
+	ShowEmailActionWithResponse(ctx context.Context, token string, reqEditors ...RequestEditorFn) (*ShowEmailActionResponse, error)
+
+	// TakeEmailActionWithResponse Acknowledge or resolve an incident from a link in a page email
+	//
+	// Acts as the person the email was sent to, and records it on the timeline under their name.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/email-actions/{token} (the `TakeEmailAction` operationId).
+	TakeEmailActionWithResponse(ctx context.Context, token string, reqEditors ...RequestEditorFn) (*TakeEmailActionResponse, error)
+
 	// ListEscalationPoliciesWithResponse List escalation policies
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -11198,6 +11332,74 @@ func (r UpdateContactMethodResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateContactMethodResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ShowEmailActionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r ShowEmailActionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ShowEmailActionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ShowEmailActionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ShowEmailActionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TakeEmailActionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r TakeEmailActionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TakeEmailActionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TakeEmailActionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TakeEmailActionResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -15566,6 +15768,36 @@ func (c *ClientWithResponses) UpdateContactMethodWithResponse(ctx context.Contex
 	return ParseUpdateContactMethodResponse(rsp)
 }
 
+// ShowEmailActionWithResponse Show what a link in a page email would do
+//
+// A page asking to confirm, with one button. Opening it changes nothing, so mail scanners that open every link are harmless. Links work for 24 hours, until the incident is resolved, and only for an active person.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/email-actions/{token} (the `ShowEmailAction` operationId).
+func (c *ClientWithResponses) ShowEmailActionWithResponse(ctx context.Context, token string, reqEditors ...RequestEditorFn) (*ShowEmailActionResponse, error) {
+	rsp, err := c.ShowEmailAction(ctx, token, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseShowEmailActionResponse(rsp)
+}
+
+// TakeEmailActionWithResponse Acknowledge or resolve an incident from a link in a page email
+//
+// Acts as the person the email was sent to, and records it on the timeline under their name.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/email-actions/{token} (the `TakeEmailAction` operationId).
+func (c *ClientWithResponses) TakeEmailActionWithResponse(ctx context.Context, token string, reqEditors ...RequestEditorFn) (*TakeEmailActionResponse, error) {
+	rsp, err := c.TakeEmailAction(ctx, token, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTakeEmailActionResponse(rsp)
+}
+
 // ListEscalationPoliciesWithResponse List escalation policies
 //
 // Returns a wrapper object for the known response body format(s).
@@ -17560,6 +17792,38 @@ func ParseUpdateContactMethodResponse(rsp *http.Response) (*UpdateContactMethodR
 		}
 		response.ApplicationproblemJSON404 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseShowEmailActionResponse parses an HTTP response from a ShowEmailActionWithResponse call
+func ParseShowEmailActionResponse(rsp *http.Response) (*ShowEmailActionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ShowEmailActionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseTakeEmailActionResponse parses an HTTP response from a TakeEmailActionWithResponse call
+func ParseTakeEmailActionResponse(rsp *http.Response) (*TakeEmailActionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TakeEmailActionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
 	}
 
 	return response, nil
