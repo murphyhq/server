@@ -21,6 +21,24 @@ type Storage interface {
 }
 
 func Run(t *testing.T, open func(t *testing.T) Storage) {
+	t.Run("treats emails that differ only in case as the same address", func(t *testing.T) {
+		repo := open(t)
+		require.NoError(t, repo.CreateUser(t.Context(), newUser("ana@example.com")))
+
+		err := repo.CreateUser(t.Context(), newUser("ANA@example.com"))
+		assert.ErrorIs(t, err, murphy.ErrConflict)
+	})
+
+	t.Run("finds a person by email, ignoring case", func(t *testing.T) {
+		repo := open(t)
+		ana := newUser("ana@example.com")
+		require.NoError(t, repo.CreateUser(t.Context(), ana))
+
+		got, err := repo.GetUserByEmail(t.Context(), "Ana@Example.COM")
+		require.NoError(t, err)
+		assert.Equal(t, ana.GetId(), got.GetId())
+	})
+
 	t.Run("stores and reads back a user", func(t *testing.T) {
 		repo := open(t)
 		user := newUser("ana@example.com")

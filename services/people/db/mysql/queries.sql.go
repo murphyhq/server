@@ -803,7 +803,7 @@ func (q *Queries) GetUser(ctx context.Context, id string) (User, error) {
 const getUserByEmail = `-- name: GetUserByEmail :one
 SELECT id, name, email, time_zone, status, role, created_at, updated_at
 FROM users
-WHERE email = ?
+WHERE LOWER(email) = LOWER(?)
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
