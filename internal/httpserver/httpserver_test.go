@@ -104,8 +104,8 @@ func TestSecretsInTheURLStayOutOfTraces(t *testing.T) {
 	assert.Contains(t, recorded.Attributes, attributeOf("url.path", "/links/{token}"))
 	assert.Contains(t, recorded.Attributes, attributeOf("url.query", "code=REDACTED&state=abc"))
 	for _, attribute := range recorded.Attributes {
-		assert.NotContains(t, attribute.Value.Emit(), "s3cr3t", attribute.Key)
-		assert.NotContains(t, attribute.Value.Emit(), "0n3t1me", attribute.Key)
+		assert.NotContains(t, attribute.Value.String(), "s3cr3t", attribute.Key)
+		assert.NotContains(t, attribute.Value.String(), "0n3t1me", attribute.Key)
 	}
 }
 
