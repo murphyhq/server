@@ -29,6 +29,14 @@ message Incident {
   google.protobuf.Timestamp acknowledged_at = 17;
 }
 
+message IncidentRole {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp updated_at = 5;
+}
+
 message IncidentEvent {
   IncidentVerb verb = 1;
   Incident previous = 2;

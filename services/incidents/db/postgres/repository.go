@@ -223,3 +223,62 @@ func (r *Repository) AssigneesOf(ctx context.Context, incidentIDs []string) (_ m
 	}
 	return assignees, nil
 }
+
+func (r *Repository) CreateRole(ctx context.Context, role *murphy.IncidentRole) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	return murphypostgres.Error("incident role", r.queries.CreateIncidentRole(ctx, CreateIncidentRoleParams{
+		ID: role.GetId(), Name: role.GetName(), Description: role.GetDescription(), CreatedAt: role.GetCreatedAt().AsTime(), UpdatedAt: role.GetUpdatedAt().AsTime(),
+	}))
+}
+
+func (r *Repository) GetRole(ctx context.Context, id string) (_ *murphy.IncidentRole, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	row, err := r.queries.GetIncidentRole(ctx, id)
+	if err != nil {
+		return nil, murphypostgres.Error("incident role", err)
+	}
+	return toRole(row), nil
+}
+
+func (r *Repository) ListRoles(ctx context.Context, before string, limit int) (_ []*murphy.IncidentRole, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	rows, err := r.queries.ListIncidentRoles(ctx, ListIncidentRolesParams{Before: before, MaxRows: int32(limit)})
+	if err != nil {
+		return nil, murphypostgres.Error("incident role", err)
+	}
+	roles := make([]*murphy.IncidentRole, len(rows))
+	for i, row := range rows {
+		roles[i] = toRole(row)
+	}
+	return roles, nil
+}
+
+func (r *Repository) UpdateRole(ctx context.Context, role *murphy.IncidentRole) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	rows, err := r.queries.UpdateIncidentRole(ctx, UpdateIncidentRoleParams{
+		ID: role.GetId(), Name: role.GetName(), Description: role.GetDescription(), UpdatedAt: role.GetUpdatedAt().AsTime(),
+	})
+	return murphypostgres.Changed("incident role", rows, err)
+}
+
+func (r *Repository) DeleteRole(ctx context.Context, id string) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	rows, err := r.queries.DeleteIncidentRole(ctx, id)
+	return murphypostgres.Changed("incident role", rows, err)
+}
+
+func toRole(row IncidentRole) *murphy.IncidentRole {
+	return &murphy.IncidentRole{
+		Id: row.ID, Name: row.Name, Description: row.Description, CreatedAt: timestamppb.New(row.CreatedAt), UpdatedAt: timestamppb.New(row.UpdatedAt),
+	}
+}

@@ -265,6 +265,63 @@ func (_c *MockRepository_CountOpenIncidents_Call) RunAndReturn(run func(ctx cont
 	return _c
 }
 
+// CreateRole provides a mock function for the type MockRepository
+func (_mock *MockRepository) CreateRole(ctx context.Context, role *murphy.IncidentRole) error {
+	ret := _mock.Called(ctx, role)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateRole")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *murphy.IncidentRole) error); ok {
+		r0 = returnFunc(ctx, role)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_CreateRole_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateRole'
+type MockRepository_CreateRole_Call struct {
+	*mock.Call
+}
+
+// CreateRole is a helper method to define mock.On call
+//   - ctx context.Context
+//   - role *murphy.IncidentRole
+func (_e *MockRepository_Expecter) CreateRole(ctx any, role any) *MockRepository_CreateRole_Call {
+	return &MockRepository_CreateRole_Call{Call: _e.mock.On("CreateRole", ctx, role)}
+}
+
+func (_c *MockRepository_CreateRole_Call) Run(run func(ctx context.Context, role *murphy.IncidentRole)) *MockRepository_CreateRole_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *murphy.IncidentRole
+		if args[1] != nil {
+			arg1 = args[1].(*murphy.IncidentRole)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_CreateRole_Call) Return(err error) *MockRepository_CreateRole_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_CreateRole_Call) RunAndReturn(run func(ctx context.Context, role *murphy.IncidentRole) error) *MockRepository_CreateRole_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteMessages provides a mock function for the type MockRepository
 func (_mock *MockRepository) DeleteMessages(ctx context.Context, ids []string) error {
 	ret := _mock.Called(ctx, ids)
@@ -318,6 +375,63 @@ func (_c *MockRepository_DeleteMessages_Call) Return(err error) *MockRepository_
 }
 
 func (_c *MockRepository_DeleteMessages_Call) RunAndReturn(run func(ctx context.Context, ids []string) error) *MockRepository_DeleteMessages_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteRole provides a mock function for the type MockRepository
+func (_mock *MockRepository) DeleteRole(ctx context.Context, id string) error {
+	ret := _mock.Called(ctx, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteRole")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
+		r0 = returnFunc(ctx, id)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_DeleteRole_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteRole'
+type MockRepository_DeleteRole_Call struct {
+	*mock.Call
+}
+
+// DeleteRole is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id string
+func (_e *MockRepository_Expecter) DeleteRole(ctx any, id any) *MockRepository_DeleteRole_Call {
+	return &MockRepository_DeleteRole_Call{Call: _e.mock.On("DeleteRole", ctx, id)}
+}
+
+func (_c *MockRepository_DeleteRole_Call) Run(run func(ctx context.Context, id string)) *MockRepository_DeleteRole_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_DeleteRole_Call) Return(err error) *MockRepository_DeleteRole_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_DeleteRole_Call) RunAndReturn(run func(ctx context.Context, id string) error) *MockRepository_DeleteRole_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -464,6 +578,74 @@ func (_c *MockRepository_GetIncident_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
+// GetRole provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetRole(ctx context.Context, id string) (*murphy.IncidentRole, error) {
+	ret := _mock.Called(ctx, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetRole")
+	}
+
+	var r0 *murphy.IncidentRole
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*murphy.IncidentRole, error)); ok {
+		return returnFunc(ctx, id)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *murphy.IncidentRole); ok {
+		r0 = returnFunc(ctx, id)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*murphy.IncidentRole)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, id)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetRole_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetRole'
+type MockRepository_GetRole_Call struct {
+	*mock.Call
+}
+
+// GetRole is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id string
+func (_e *MockRepository_Expecter) GetRole(ctx any, id any) *MockRepository_GetRole_Call {
+	return &MockRepository_GetRole_Call{Call: _e.mock.On("GetRole", ctx, id)}
+}
+
+func (_c *MockRepository_GetRole_Call) Run(run func(ctx context.Context, id string)) *MockRepository_GetRole_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetRole_Call) Return(incidentRole *murphy.IncidentRole, err error) *MockRepository_GetRole_Call {
+	_c.Call.Return(incidentRole, err)
+	return _c
+}
+
+func (_c *MockRepository_GetRole_Call) RunAndReturn(run func(ctx context.Context, id string) (*murphy.IncidentRole, error)) *MockRepository_GetRole_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // LatestFiringAt provides a mock function for the type MockRepository
 func (_mock *MockRepository) LatestFiringAt(ctx context.Context, incidentID string) (time.Time, error) {
 	ret := _mock.Called(ctx, incidentID)
@@ -606,6 +788,80 @@ func (_c *MockRepository_ListIncidents_Call) Return(incidents1 []*murphy.Inciden
 }
 
 func (_c *MockRepository_ListIncidents_Call) RunAndReturn(run func(ctx context.Context, filter incidents.Filter, before string, limit int) ([]*murphy.Incident, error)) *MockRepository_ListIncidents_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListRoles provides a mock function for the type MockRepository
+func (_mock *MockRepository) ListRoles(ctx context.Context, before string, limit int) ([]*murphy.IncidentRole, error) {
+	ret := _mock.Called(ctx, before, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListRoles")
+	}
+
+	var r0 []*murphy.IncidentRole
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int) ([]*murphy.IncidentRole, error)); ok {
+		return returnFunc(ctx, before, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int) []*murphy.IncidentRole); ok {
+		r0 = returnFunc(ctx, before, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*murphy.IncidentRole)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int) error); ok {
+		r1 = returnFunc(ctx, before, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_ListRoles_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListRoles'
+type MockRepository_ListRoles_Call struct {
+	*mock.Call
+}
+
+// ListRoles is a helper method to define mock.On call
+//   - ctx context.Context
+//   - before string
+//   - limit int
+func (_e *MockRepository_Expecter) ListRoles(ctx any, before any, limit any) *MockRepository_ListRoles_Call {
+	return &MockRepository_ListRoles_Call{Call: _e.mock.On("ListRoles", ctx, before, limit)}
+}
+
+func (_c *MockRepository_ListRoles_Call) Run(run func(ctx context.Context, before string, limit int)) *MockRepository_ListRoles_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_ListRoles_Call) Return(incidentRoles []*murphy.IncidentRole, err error) *MockRepository_ListRoles_Call {
+	_c.Call.Return(incidentRoles, err)
+	return _c
+}
+
+func (_c *MockRepository_ListRoles_Call) RunAndReturn(run func(ctx context.Context, before string, limit int) ([]*murphy.IncidentRole, error)) *MockRepository_ListRoles_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -952,6 +1208,63 @@ func (_c *MockRepository_Record_Call) Return(recorded bool, err error) *MockRepo
 }
 
 func (_c *MockRepository_Record_Call) RunAndReturn(run func(ctx context.Context, change *incidents.Change) (bool, error)) *MockRepository_Record_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateRole provides a mock function for the type MockRepository
+func (_mock *MockRepository) UpdateRole(ctx context.Context, role *murphy.IncidentRole) error {
+	ret := _mock.Called(ctx, role)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateRole")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *murphy.IncidentRole) error); ok {
+		r0 = returnFunc(ctx, role)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_UpdateRole_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateRole'
+type MockRepository_UpdateRole_Call struct {
+	*mock.Call
+}
+
+// UpdateRole is a helper method to define mock.On call
+//   - ctx context.Context
+//   - role *murphy.IncidentRole
+func (_e *MockRepository_Expecter) UpdateRole(ctx any, role any) *MockRepository_UpdateRole_Call {
+	return &MockRepository_UpdateRole_Call{Call: _e.mock.On("UpdateRole", ctx, role)}
+}
+
+func (_c *MockRepository_UpdateRole_Call) Run(run func(ctx context.Context, role *murphy.IncidentRole)) *MockRepository_UpdateRole_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *murphy.IncidentRole
+		if args[1] != nil {
+			arg1 = args[1].(*murphy.IncidentRole)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_UpdateRole_Call) Return(err error) *MockRepository_UpdateRole_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_UpdateRole_Call) RunAndReturn(run func(ctx context.Context, role *murphy.IncidentRole) error) *MockRepository_UpdateRole_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -426,3 +426,18 @@ func TestEscalatingMovesTheAssignmentAndPagingByHandAddsToIt(t *testing.T) {
 	assert.Equal(t, []string{incident.ID}, m.IncidentsMatching(client.ListIncidentsParams{AssigneeId: &[]string{dee.ID}}))
 	assert.Empty(t, m.IncidentsMatching(client.ListIncidentsParams{AssigneeId: &[]string{bo.ID}}), "escalating took the incident off bo")
 }
+
+func TestEveryoneSeesTheIncidentRolesAndOnlyAdminsChangeThem(t *testing.T) {
+	m := murphytest.New(t)
+	commander := m.IncidentRole()
+	bo := m.Member(murphytest.Bo)
+
+	seen, err := bo.API.GetIncidentRoleWithResponse(t.Context(), commander.ID)
+	require.NoError(t, err)
+	created, err := bo.API.CreateIncidentRoleWithResponse(t.Context(), nil, client.IncidentRoleInput{Name: m.Name("scribe")})
+	require.NoError(t, err)
+
+	assert.Equal(t, http.StatusOK, seen.StatusCode())
+	assert.Equal(t, commander.Name, seen.JSON200.Name)
+	assert.Equal(t, http.StatusForbidden, created.StatusCode())
+}

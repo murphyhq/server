@@ -454,6 +454,32 @@ func Run(t *testing.T, open func(t *testing.T) incidents.Repository) {
 		assert.WithinDuration(t, later.Alert.GetReceivedAt().AsTime(), latest, time.Millisecond)
 	})
 
+	t.Run("keeps incident roles with unique names, newest first, until deleted", func(t *testing.T) {
+		repo := open(t)
+		commander, scribe := role("Incident commander"), role("Scribe")
+		require.NoError(t, repo.CreateRole(t.Context(), commander))
+		require.NoError(t, repo.CreateRole(t.Context(), scribe))
+
+		duplicate := repo.CreateRole(t.Context(), role("Incident commander"))
+		scribe.Name, scribe.Description, scribe.UpdatedAt = "Communications lead", "Updates the status page", murphy.Now()
+		require.NoError(t, repo.UpdateRole(t.Context(), scribe))
+		scribe.Name = "Incident commander"
+		renamedOnto := repo.UpdateRole(t.Context(), scribe)
+		scribe.Name = "Communications lead"
+		listed, err := repo.ListRoles(t.Context(), maxID, 10)
+		require.NoError(t, err)
+		require.NoError(t, repo.DeleteRole(t.Context(), commander.GetId()))
+		_, deleted := repo.GetRole(t.Context(), commander.GetId())
+
+		assert.ErrorIs(t, duplicate, murphy.ErrConflict)
+		assert.ErrorIs(t, renamedOnto, murphy.ErrConflict)
+		require.Len(t, listed, 2)
+		assert.True(t, proto.Equal(scribe, listed[0]), "got %v", listed[0])
+		assert.True(t, proto.Equal(commander, listed[1]), "got %v", listed[1])
+		assert.ErrorIs(t, deleted, murphy.ErrNotFound)
+		assert.ErrorIs(t, repo.DeleteRole(t.Context(), commander.GetId()), murphy.ErrNotFound)
+	})
+
 	t.Run("forgets handled messages older than the purge", func(t *testing.T) {
 		repo := open(t)
 		outcome := opened(murphy.NewID(), "disk-full")
@@ -470,6 +496,11 @@ func Run(t *testing.T, open func(t *testing.T) incidents.Repository) {
 }
 
 const maxID = "ffffffff-ffff-ffff-ffff-ffffffffffff"
+
+func role(name string) *murphy.IncidentRole {
+	now := murphy.Now()
+	return &murphy.IncidentRole{Id: murphy.NewID(), Name: name, CreatedAt: now, UpdatedAt: now}
+}
 
 func alert(serviceID, dedupKey string, status murphy.AlertStatus) *murphy.Alert {
 	return &murphy.Alert{

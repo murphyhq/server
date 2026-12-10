@@ -140,3 +140,28 @@ SELECT incident_id, user_id
 FROM incident_assignees
 WHERE incident_id = ANY(@incident_ids::uuid[])
 ORDER BY incident_id, id;
+
+-- name: CreateIncidentRole :exec
+INSERT INTO incident_roles (id, name, description, created_at, updated_at)
+VALUES (@id, @name, @description, @created_at, @updated_at);
+
+-- name: GetIncidentRole :one
+SELECT id, name, description, created_at, updated_at
+FROM incident_roles
+WHERE id = @id;
+
+-- name: ListIncidentRoles :many
+SELECT id, name, description, created_at, updated_at
+FROM incident_roles
+WHERE id < @before
+ORDER BY id DESC
+LIMIT @max_rows;
+
+-- name: UpdateIncidentRole :execrows
+UPDATE incident_roles
+SET name = @name, description = @description, updated_at = @updated_at
+WHERE id = @id;
+
+-- name: DeleteIncidentRole :execrows
+DELETE FROM incident_roles
+WHERE id = @id;

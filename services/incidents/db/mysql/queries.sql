@@ -121,3 +121,28 @@ SELECT incident_id, user_id
 FROM incident_assignees
 WHERE incident_id IN (sqlc.slice(incident_ids))
 ORDER BY incident_id, id;
+
+-- name: CreateIncidentRole :exec
+INSERT INTO incident_roles (id, name, description, created_at, updated_at)
+VALUES (sqlc.arg(id), sqlc.arg(name), sqlc.arg(description), sqlc.arg(created_at), sqlc.arg(updated_at));
+
+-- name: GetIncidentRole :one
+SELECT id, name, description, created_at, updated_at
+FROM incident_roles
+WHERE id = sqlc.arg(id);
+
+-- name: ListIncidentRoles :many
+SELECT id, name, description, created_at, updated_at
+FROM incident_roles
+WHERE id < sqlc.arg(before)
+ORDER BY id DESC
+LIMIT ?;
+
+-- name: UpdateIncidentRole :execrows
+UPDATE incident_roles
+SET name = sqlc.arg(name), description = sqlc.arg(description), updated_at = sqlc.arg(updated_at)
+WHERE id = sqlc.arg(id);
+
+-- name: DeleteIncidentRole :execrows
+DELETE FROM incident_roles
+WHERE id = sqlc.arg(id);

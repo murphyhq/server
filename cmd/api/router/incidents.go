@@ -382,3 +382,68 @@ func all[T any](values *[]T) []T {
 	}
 	return *values
 }
+
+func (s *Server) ListIncidentRoles(ctx context.Context, request ListIncidentRolesRequestObject) (_ ListIncidentRolesResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	roles, next, err := s.incidents.ListRoles(ctx, page(request.Params.Limit, request.Params.Cursor))
+	if err != nil {
+		return nil, err
+	}
+	items := make([]IncidentRole, len(roles))
+	for i, role := range roles {
+		items[i] = toIncidentRole(role)
+	}
+	return ListIncidentRoles200JSONResponse{Items: items, NextCursor: next}, nil
+}
+
+func (s *Server) CreateIncidentRole(ctx context.Context, request CreateIncidentRoleRequestObject) (_ CreateIncidentRoleResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	role, err := s.incidents.CreateRole(ctx, &murphy.IncidentRole{Name: request.Body.Name, Description: text(request.Body.Description)})
+	if err != nil {
+		return nil, err
+	}
+	return CreateIncidentRole201JSONResponse(toIncidentRole(role)), nil
+}
+
+func (s *Server) GetIncidentRole(ctx context.Context, request GetIncidentRoleRequestObject) (_ GetIncidentRoleResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	role, err := s.incidents.GetRole(ctx, request.Id)
+	if err != nil {
+		return nil, err
+	}
+	return GetIncidentRole200JSONResponse(toIncidentRole(role)), nil
+}
+
+func (s *Server) UpdateIncidentRole(ctx context.Context, request UpdateIncidentRoleRequestObject) (_ UpdateIncidentRoleResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	role, err := s.incidents.UpdateRole(ctx, &murphy.IncidentRole{Id: request.Id, Name: request.Body.Name, Description: text(request.Body.Description)})
+	if err != nil {
+		return nil, err
+	}
+	return UpdateIncidentRole200JSONResponse(toIncidentRole(role)), nil
+}
+
+func (s *Server) DeleteIncidentRole(ctx context.Context, request DeleteIncidentRoleRequestObject) (_ DeleteIncidentRoleResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	if err := s.incidents.DeleteRole(ctx, request.Id); err != nil {
+		return nil, err
+	}
+	return DeleteIncidentRole204Response{}, nil
+}
+
+func toIncidentRole(role *murphy.IncidentRole) IncidentRole {
+	return IncidentRole{
+		Id: role.GetId(), Name: role.GetName(), Description: role.GetDescription(),
+		CreatedAt: role.GetCreatedAt().AsTime(), UpdatedAt: role.GetUpdatedAt().AsTime(),
+	}
+}

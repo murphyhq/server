@@ -279,6 +279,30 @@ func (q *Queries) CreateIncident(ctx context.Context, arg CreateIncidentParams) 
 	)
 }
 
+const createIncidentRole = `-- name: CreateIncidentRole :exec
+INSERT INTO incident_roles (id, name, description, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?)
+`
+
+type CreateIncidentRoleParams struct {
+	ID          string
+	Name        string
+	Description string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) CreateIncidentRole(ctx context.Context, arg CreateIncidentRoleParams) error {
+	_, err := q.db.ExecContext(ctx, createIncidentRole,
+		arg.ID,
+		arg.Name,
+		arg.Description,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	return err
+}
+
 const deleteAssignees = `-- name: DeleteAssignees :exec
 DELETE FROM incident_assignees
 WHERE incident_id = ?
@@ -313,6 +337,19 @@ func (q *Queries) DeleteAssigneesAmong(ctx context.Context, arg DeleteAssigneesA
 	}
 	_, err := q.db.ExecContext(ctx, query, queryParams...)
 	return err
+}
+
+const deleteIncidentRole = `-- name: DeleteIncidentRole :execrows
+DELETE FROM incident_roles
+WHERE id = ?
+`
+
+func (q *Queries) DeleteIncidentRole(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteIncidentRole, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const deleteMessages = `-- name: DeleteMessages :exec
@@ -452,6 +489,25 @@ func (q *Queries) GetIncident(ctx context.Context, id string) (GetIncidentRow, e
 	return i, err
 }
 
+const getIncidentRole = `-- name: GetIncidentRole :one
+SELECT id, name, description, created_at, updated_at
+FROM incident_roles
+WHERE id = ?
+`
+
+func (q *Queries) GetIncidentRole(ctx context.Context, id string) (IncidentRole, error) {
+	row := q.db.QueryRowContext(ctx, getIncidentRole, id)
+	var i IncidentRole
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const latestFiringAt = `-- name: LatestFiringAt :one
 SELECT received_at
 FROM alerts
@@ -465,6 +521,48 @@ func (q *Queries) LatestFiringAt(ctx context.Context, incidentID *string) (time.
 	var received_at time.Time
 	err := row.Scan(&received_at)
 	return received_at, err
+}
+
+const listIncidentRoles = `-- name: ListIncidentRoles :many
+SELECT id, name, description, created_at, updated_at
+FROM incident_roles
+WHERE id < ?
+ORDER BY id DESC
+LIMIT ?
+`
+
+type ListIncidentRolesParams struct {
+	Before string
+	Limit  int32
+}
+
+func (q *Queries) ListIncidentRoles(ctx context.Context, arg ListIncidentRolesParams) ([]IncidentRole, error) {
+	rows, err := q.db.QueryContext(ctx, listIncidentRoles, arg.Before, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []IncidentRole
+	for rows.Next() {
+		var i IncidentRole
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Description,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listIncidents = `-- name: ListIncidents :many
@@ -830,6 +928,32 @@ func (q *Queries) UpdateIncident(ctx context.Context, arg UpdateIncidentParams) 
 		arg.Version,
 		arg.ID,
 		arg.PreviousVersion,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const updateIncidentRole = `-- name: UpdateIncidentRole :execrows
+UPDATE incident_roles
+SET name = ?, description = ?, updated_at = ?
+WHERE id = ?
+`
+
+type UpdateIncidentRoleParams struct {
+	Name        string
+	Description string
+	UpdatedAt   time.Time
+	ID          string
+}
+
+func (q *Queries) UpdateIncidentRole(ctx context.Context, arg UpdateIncidentRoleParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateIncidentRole,
+		arg.Name,
+		arg.Description,
+		arg.UpdatedAt,
+		arg.ID,
 	)
 	if err != nil {
 		return 0, err

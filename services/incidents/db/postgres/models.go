@@ -63,6 +63,14 @@ type IncidentPage struct {
 	CreatedAt  time.Time
 }
 
+type IncidentRole struct {
+	ID          string
+	Name        string
+	Description string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
 type ScheduledMessage struct {
 	ID           string
 	IncidentID   string

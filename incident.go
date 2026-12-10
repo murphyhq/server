@@ -18,6 +18,10 @@ func (i *Incident) Validate() error {
 	return errors.Join(errs...)
 }
 
+func (r *IncidentRole) Validate() error {
+	return requireName("name", r.GetName())
+}
+
 func (i *Incident) Open() bool {
 	return i.GetStatus() != IncidentStatus_INCIDENT_STATUS_RESOLVED
 }

@@ -111,3 +111,13 @@ CREATE TABLE incident_assignees (
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
 
 CREATE INDEX incident_assignees_user_id_incident_id_idx ON incident_assignees (user_id, incident_id);
+
+CREATE TABLE incident_roles (
+  id CHAR(36) NOT NULL,
+  name VARCHAR(255) NOT NULL,
+  description TEXT NOT NULL,
+  created_at DATETIME(6) NOT NULL,
+  updated_at DATETIME(6) NOT NULL,
+  CONSTRAINT incident_roles_pkey PRIMARY KEY (id),
+  CONSTRAINT incident_roles_name_key UNIQUE (name)
+) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
