@@ -109,7 +109,7 @@ func TestInvalidServiceRequestsAreRefused(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Equal(t, http.StatusBadRequest, invalid.StatusCode())
-	for _, field := range []string{"name", "escalation_policy_id", "urgency"} {
+	for _, field := range []string{"name", "escalation_policy.id", "urgency"} {
 		assert.Contains(t, *invalid.ApplicationproblemJSON400.Detail, field)
 	}
 	resp := m.Raw(http.MethodGet, "/v1/services?status=active")
@@ -130,7 +130,7 @@ func TestMissingResourcesAndRoutesAnswerWithProblems(t *testing.T) {
 		status       int
 	}{
 		{http.MethodGet, "/v1/services/", http.StatusNotFound},
-		{http.MethodGet, "/v1/services//integrations", http.StatusNotFound},
+		{http.MethodGet, "/v1/services//integrations", http.StatusBadRequest},
 		{http.MethodGet, "/v1/services/not-a-uuid", http.StatusBadRequest},
 		{http.MethodGet, "/v1/incidents?status=bogus", http.StatusBadRequest},
 		{http.MethodDelete, "/v1/services", http.StatusMethodNotAllowed},

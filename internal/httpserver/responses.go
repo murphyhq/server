@@ -116,7 +116,7 @@ func ValidateRequests(spec *openapi3.T) func(http.Handler) http.Handler {
 			routes[method+" "+path] = &routers.Route{Spec: spec, Path: path, PathItem: item, Method: method, Operation: operation}
 		}
 	}
-	options := &openapi3filter.Options{AuthenticationFunc: openapi3filter.NoopAuthenticationFunc}
+	options := &openapi3filter.Options{AuthenticationFunc: openapi3filter.NoopAuthenticationFunc, MultiError: true}
 	known := RejectUnknownParameters(spec)
 
 	return func(next http.Handler) http.Handler {
@@ -143,14 +143,56 @@ func ValidateRequests(spec *openapi3.T) func(http.Handler) http.Handler {
 }
 
 func refusal(err error) string {
+	var many openapi3.MultiError
+	if errors.As(err, &many) && len(many) > 0 && !isRequestError(err) {
+		reasons := make([]string, len(many))
+		for i, one := range many {
+			reasons[i] = refusal(one)
+		}
+		return strings.Join(reasons, "; ")
+	}
 	var request *openapi3filter.RequestError
-	var schema *openapi3.SchemaError
-	if !errors.As(err, &request) || !errors.As(err, &schema) {
+	if !errors.As(err, &request) {
 		return err.Error()
 	}
-	field := strings.Join(schema.JSONPointer(), ".")
+	field := ""
 	if request.Parameter != nil {
 		field = request.Parameter.Name
 	}
-	return field + ": " + schema.Reason
+	reasons := schemaReasons(request.Err, field)
+	if len(reasons) == 0 {
+		return request.Error()
+	}
+	return strings.Join(reasons, "; ")
+}
+
+func isRequestError(err error) bool {
+	_, ok := err.(*openapi3filter.RequestError)
+	return ok
+}
+
+func schemaReasons(err error, field string) []string {
+	if many, ok := err.(openapi3.MultiError); ok {
+		var reasons []string
+		for _, one := range many {
+			reasons = append(reasons, schemaReasons(one, field)...)
+		}
+		return reasons
+	}
+	var schema *openapi3.SchemaError
+	if !errors.As(err, &schema) {
+		return nil
+	}
+	path := strings.Join(append(strings.Fields(field), schema.JSONPointer()...), ".")
+	reason := schema.Reason
+	switch {
+	case schema.SchemaField == "format" && schema.Schema.Format == "uuid":
+		reason = "must be a UUID"
+	case schema.SchemaField == "pattern" && schema.Schema.Pattern == `\S`:
+		reason = "must not be blank"
+	}
+	if path == "" {
+		return []string{reason}
+	}
+	return []string{path + ": " + reason}
 }
