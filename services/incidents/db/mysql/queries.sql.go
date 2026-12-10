@@ -13,6 +13,51 @@ import (
 	"time"
 )
 
+const assigneesOf = `-- name: AssigneesOf :many
+SELECT incident_id, user_id
+FROM incident_assignees
+WHERE incident_id IN (/*SLICE:incident_ids*/?)
+ORDER BY incident_id, id
+`
+
+type AssigneesOfRow struct {
+	IncidentID string
+	UserID     string
+}
+
+func (q *Queries) AssigneesOf(ctx context.Context, incidentIds []string) ([]AssigneesOfRow, error) {
+	query := assigneesOf
+	var queryParams []interface{}
+	if len(incidentIds) > 0 {
+		for _, v := range incidentIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:incident_ids*/?", strings.Repeat(",?", len(incidentIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:incident_ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AssigneesOfRow
+	for rows.Next() {
+		var i AssigneesOfRow
+		if err := rows.Scan(&i.IncidentID, &i.UserID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const claimMessages = `-- name: ClaimMessages :exec
 UPDATE scheduled_messages
 SET claimed_until = ?
@@ -48,6 +93,7 @@ WHERE status IN ('triggered', 'acknowledged')
   AND (? OR escalation_policy_id IN (/*SLICE:escalation_policy_ids*/?))
   AND (? OR urgency IN (/*SLICE:urgencies*/?))
   AND (? OR incidents.id IN (SELECT p.incident_id FROM incident_pages AS p WHERE p.user_id IN (/*SLICE:paged_user_ids*/?)))
+  AND (? OR incidents.id IN (SELECT a.incident_id FROM incident_assignees AS a WHERE a.user_id IN (/*SLICE:assignee_ids*/?)))
   AND (? IS NULL OR incidents.created_at > ?)
   AND (? IS NULL OR incidents.created_at < ?)
 GROUP BY service_id, status
@@ -62,6 +108,8 @@ type CountOpenIncidentsParams struct {
 	Urgencies           []string
 	AnyonePaged         interface{}
 	PagedUserIds        []string
+	AnyoneAssigned      interface{}
+	AssigneeIds         []string
 	CreatedAfter        *time.Time
 	CreatedBefore       *time.Time
 }
@@ -110,6 +158,15 @@ func (q *Queries) CountOpenIncidents(ctx context.Context, arg CountOpenIncidents
 		query = strings.Replace(query, "/*SLICE:paged_user_ids*/?", strings.Repeat(",?", len(arg.PagedUserIds))[1:], 1)
 	} else {
 		query = strings.Replace(query, "/*SLICE:paged_user_ids*/?", "NULL", 1)
+	}
+	queryParams = append(queryParams, arg.AnyoneAssigned)
+	if len(arg.AssigneeIds) > 0 {
+		for _, v := range arg.AssigneeIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:assignee_ids*/?", strings.Repeat(",?", len(arg.AssigneeIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:assignee_ids*/?", "NULL", 1)
 	}
 	queryParams = append(queryParams, arg.CreatedAfter)
 	queryParams = append(queryParams, arg.CreatedAfter)
@@ -220,6 +277,42 @@ func (q *Queries) CreateIncident(ctx context.Context, arg CreateIncidentParams) 
 		arg.EscalationExhausted,
 		arg.AcknowledgedAt,
 	)
+}
+
+const deleteAssignees = `-- name: DeleteAssignees :exec
+DELETE FROM incident_assignees
+WHERE incident_id = ?
+`
+
+func (q *Queries) DeleteAssignees(ctx context.Context, incidentID string) error {
+	_, err := q.db.ExecContext(ctx, deleteAssignees, incidentID)
+	return err
+}
+
+const deleteAssigneesAmong = `-- name: DeleteAssigneesAmong :exec
+DELETE FROM incident_assignees
+WHERE incident_id = ? AND user_id IN (/*SLICE:user_ids*/?)
+`
+
+type DeleteAssigneesAmongParams struct {
+	IncidentID string
+	UserIds    []string
+}
+
+func (q *Queries) DeleteAssigneesAmong(ctx context.Context, arg DeleteAssigneesAmongParams) error {
+	query := deleteAssigneesAmong
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.IncidentID)
+	if len(arg.UserIds) > 0 {
+		for _, v := range arg.UserIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:user_ids*/?", strings.Repeat(",?", len(arg.UserIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:user_ids*/?", "NULL", 1)
+	}
+	_, err := q.db.ExecContext(ctx, query, queryParams...)
+	return err
 }
 
 const deleteMessages = `-- name: DeleteMessages :exec
@@ -383,6 +476,7 @@ WHERE incidents.id < ?
   AND (? OR escalation_policy_id IN (/*SLICE:escalation_policy_ids*/?))
   AND (? OR urgency IN (/*SLICE:urgencies*/?))
   AND (? OR incidents.id IN (SELECT p.incident_id FROM incident_pages AS p WHERE p.user_id IN (/*SLICE:paged_user_ids*/?)))
+  AND (? OR incidents.id IN (SELECT a.incident_id FROM incident_assignees AS a WHERE a.user_id IN (/*SLICE:assignee_ids*/?)))
   AND (? IS NULL OR incidents.created_at > ?)
   AND (? IS NULL OR incidents.created_at < ?)
 ORDER BY id DESC
@@ -401,6 +495,8 @@ type ListIncidentsParams struct {
 	Urgencies           []string
 	AnyonePaged         interface{}
 	PagedUserIds        []string
+	AnyoneAssigned      interface{}
+	AssigneeIds         []string
 	CreatedAfter        *time.Time
 	CreatedBefore       *time.Time
 	Limit               int32
@@ -474,6 +570,15 @@ func (q *Queries) ListIncidents(ctx context.Context, arg ListIncidentsParams) ([
 		query = strings.Replace(query, "/*SLICE:paged_user_ids*/?", strings.Repeat(",?", len(arg.PagedUserIds))[1:], 1)
 	} else {
 		query = strings.Replace(query, "/*SLICE:paged_user_ids*/?", "NULL", 1)
+	}
+	queryParams = append(queryParams, arg.AnyoneAssigned)
+	if len(arg.AssigneeIds) > 0 {
+		for _, v := range arg.AssigneeIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:assignee_ids*/?", strings.Repeat(",?", len(arg.AssigneeIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:assignee_ids*/?", "NULL", 1)
 	}
 	queryParams = append(queryParams, arg.CreatedAfter)
 	queryParams = append(queryParams, arg.CreatedAfter)

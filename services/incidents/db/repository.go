@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"google.golang.org/protobuf/proto"
@@ -19,6 +20,9 @@ type Tx interface {
 	CreateAlert(ctx context.Context, alert *murphy.Alert, incidentID string) error
 	CreateTimelineEntries(ctx context.Context, entries []*murphy.TimelineEntry) error
 	CreatePages(ctx context.Context, entries []*murphy.TimelineEntry, at time.Time) error
+	DeleteAssignees(ctx context.Context, incidentID string) error
+	DeleteAssigneesAmong(ctx context.Context, incidentID string, userIDs []string) error
+	CreateAssignees(ctx context.Context, incidentID string, userIDs []string, at time.Time) error
 	DeleteTimers(ctx context.Context, incidentID string) error
 	CreateScheduledMessages(ctx context.Context, messages []*incidents.ScheduledMessage, at time.Time) error
 	LockDueMessages(ctx context.Context, now time.Time, limit int) ([]*incidents.ScheduledMessage, error)
@@ -31,6 +35,7 @@ type Engine[T Tx] interface {
 	ListIncidents(ctx context.Context, filter incidents.Filter, before string, limit int) ([]*murphy.Incident, error)
 	CountOpenIncidents(ctx context.Context, filter incidents.Filter) ([]incidents.OpenCount, error)
 	ListTimeline(ctx context.Context, incidentID string) ([]*murphy.TimelineEntry, error)
+	AssigneesOf(ctx context.Context, incidentIDs []string) (map[string][]string, error)
 	PolicyOfIncident(ctx context.Context, id, userID string) (policyID string, paged bool, err error)
 	LatestFiringAt(ctx context.Context, incidentID string) (time.Time, error)
 	OpenInstances(ctx context.Context, incidentID string) ([]string, error)
@@ -87,6 +92,11 @@ func (r *Repository[T]) Record(ctx context.Context, change *incidents.Change) (r
 		if err := tx.CreatePages(ctx, decision.GetTimeline(), now); err != nil {
 			return err
 		}
+		if assign := decision.GetAssign(); assign != nil {
+			if err := assignIn(ctx, tx, change.IncidentID, assign, now); err != nil {
+				return err
+			}
+		}
 		messages, err := scheduledMessages(ctx, decision)
 		if err != nil {
 			return err
@@ -98,6 +108,18 @@ func (r *Repository[T]) Record(ctx context.Context, change *incidents.Change) (r
 		return nil
 	})
 	return recorded, err
+}
+
+func assignIn[T Tx](ctx context.Context, tx T, incidentID string, assign *incidents.Assignment, at time.Time) error {
+	users := slices.Compact(slices.Sorted(slices.Values(assign.UserIDs)))
+	unassign := func() error { return tx.DeleteAssigneesAmong(ctx, incidentID, users) }
+	if assign.Replace {
+		unassign = func() error { return tx.DeleteAssignees(ctx, incidentID) }
+	}
+	if err := unassign(); err != nil {
+		return err
+	}
+	return tx.CreateAssignees(ctx, incidentID, users, at)
 }
 
 func scheduledMessages(ctx context.Context, decision *incidents.Decision) ([]*incidents.ScheduledMessage, error) {

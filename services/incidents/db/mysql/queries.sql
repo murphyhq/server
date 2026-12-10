@@ -34,6 +34,7 @@ WHERE incidents.id < sqlc.arg(before)
   AND (sqlc.arg(any_policy) OR escalation_policy_id IN (sqlc.slice(escalation_policy_ids)))
   AND (sqlc.arg(any_urgency) OR urgency IN (sqlc.slice(urgencies)))
   AND (sqlc.arg(anyone_paged) OR incidents.id IN (SELECT p.incident_id FROM incident_pages AS p WHERE p.user_id IN (sqlc.slice(paged_user_ids))))
+  AND (sqlc.arg(anyone_assigned) OR incidents.id IN (SELECT a.incident_id FROM incident_assignees AS a WHERE a.user_id IN (sqlc.slice(assignee_ids))))
   AND (sqlc.narg(created_after) IS NULL OR incidents.created_at > sqlc.narg(created_after))
   AND (sqlc.narg(created_before) IS NULL OR incidents.created_at < sqlc.narg(created_before))
 ORDER BY id DESC
@@ -102,6 +103,21 @@ WHERE status IN ('triggered', 'acknowledged')
   AND (sqlc.arg(any_policy) OR escalation_policy_id IN (sqlc.slice(escalation_policy_ids)))
   AND (sqlc.arg(any_urgency) OR urgency IN (sqlc.slice(urgencies)))
   AND (sqlc.arg(anyone_paged) OR incidents.id IN (SELECT p.incident_id FROM incident_pages AS p WHERE p.user_id IN (sqlc.slice(paged_user_ids))))
+  AND (sqlc.arg(anyone_assigned) OR incidents.id IN (SELECT a.incident_id FROM incident_assignees AS a WHERE a.user_id IN (sqlc.slice(assignee_ids))))
   AND (sqlc.narg(created_after) IS NULL OR incidents.created_at > sqlc.narg(created_after))
   AND (sqlc.narg(created_before) IS NULL OR incidents.created_at < sqlc.narg(created_before))
 GROUP BY service_id, status;
+
+-- name: DeleteAssignees :exec
+DELETE FROM incident_assignees
+WHERE incident_id = sqlc.arg(incident_id);
+
+-- name: DeleteAssigneesAmong :exec
+DELETE FROM incident_assignees
+WHERE incident_id = sqlc.arg(incident_id) AND user_id IN (sqlc.slice(user_ids));
+
+-- name: AssigneesOf :many
+SELECT incident_id, user_id
+FROM incident_assignees
+WHERE incident_id IN (sqlc.slice(incident_ids))
+ORDER BY incident_id, id;

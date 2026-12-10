@@ -424,3 +424,17 @@ func (m *Member) AddResponders(incident *Incident, message string, targets ...cl
 	m.m.expect(got, err, http.StatusAccepted, "page people by hand")
 	return got.JSON202
 }
+
+func Assigned(users ...*User) Expectation {
+	want := make([]string, len(users))
+	for i, user := range users {
+		want[i] = user.ID
+	}
+	return func(c *assert.CollectT, incident *client.IncidentWithTimeline) {
+		got := make([]string, len(incident.Assignees))
+		for i, assignee := range incident.Assignees {
+			got[i] = assignee.Id
+		}
+		assert.ElementsMatch(c, want, got, "who is assigned")
+	}
+}

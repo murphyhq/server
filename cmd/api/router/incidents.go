@@ -20,6 +20,7 @@ func (s *Server) ListIncidents(ctx context.Context, request ListIncidentsRequest
 	filter := incidents.Filter{
 		ServiceIDs:    all(request.Params.ServiceId),
 		PagedUserIDs:  all(request.Params.PagedUserId),
+		AssigneeIDs:   all(request.Params.AssigneeId),
 		CreatedAfter:  request.Params.CreatedAfter,
 		CreatedBefore: request.Params.CreatedBefore,
 	}
@@ -47,9 +48,17 @@ func (s *Server) ListIncidents(ctx context.Context, request ListIncidentsRequest
 	if err != nil {
 		return nil, err
 	}
+	ids := make([]string, len(found))
+	for i, incident := range found {
+		ids[i] = incident.GetId()
+	}
+	assignees, err := s.incidents.AssigneesOf(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
 	items := make([]Incident, len(found))
 	for i, incident := range found {
-		items[i] = toIncident(incident, n)
+		items[i] = toIncident(incident, assignees[incident.GetId()], n)
 	}
 	var counts *IncidentCounts
 	if counting {
@@ -93,7 +102,11 @@ func (s *Server) GetIncident(ctx context.Context, request GetIncidentRequestObje
 	if err != nil {
 		return nil, err
 	}
-	out := toIncident(incident, n)
+	assignees, err := s.incidents.AssigneesOf(ctx, []string{incident.GetId()})
+	if err != nil {
+		return nil, err
+	}
+	out := toIncident(incident, assignees[incident.GetId()], n)
 	entries := make([]TimelineEntry, len(timeline))
 	for i, entry := range timeline {
 		entries[i] = toTimelineEntry(entry, n)
@@ -113,6 +126,7 @@ func (s *Server) GetIncident(ctx context.Context, request GetIncidentRequestObje
 		Title:      out.Title,
 		Status:     out.Status,
 		Urgency:    out.Urgency,
+		Assignees:  out.Assignees,
 		CreatedAt:  out.CreatedAt,
 		UpdatedAt:  out.UpdatedAt,
 		ResolvedAt: out.ResolvedAt,
@@ -215,7 +229,15 @@ func pagedIn(timeline []*murphy.TimelineEntry, userID string) bool {
 	})
 }
 
-func toIncident(incident *murphy.Incident, n *names) Incident {
+func (s *Server) assigned(ctx context.Context, incident *murphy.Incident) (Incident, error) {
+	assignees, err := s.incidents.AssigneesOf(ctx, []string{incident.GetId()})
+	if err != nil {
+		return Incident{}, err
+	}
+	return toIncident(incident, assignees[incident.GetId()], nil), nil
+}
+
+func toIncident(incident *murphy.Incident, assignees []string, n *names) Incident {
 	out := Incident{
 		Id:        incident.GetId(),
 		Number:    incident.GetNumber(),
@@ -224,6 +246,7 @@ func toIncident(incident *murphy.Incident, n *names) Incident {
 		Title:     incident.GetTitle(),
 		Status:    IncidentStatus(incident.GetStatus().Text()),
 		Urgency:   Urgency(incident.GetUrgency().Text()),
+		Assignees: each(assignees, n.user),
 		CreatedAt: incident.GetCreatedAt().AsTime(),
 		UpdatedAt: incident.GetUpdatedAt().AsTime(),
 	}
@@ -259,7 +282,7 @@ func (s *Server) OpenIncident(ctx context.Context, request OpenIncidentRequestOb
 		return nil, err
 	}
 	telemetry.Collect(ctx, telemetry.WithField("incident.id", incident.GetId()))
-	return OpenIncident201JSONResponse(toIncident(incident, nil)), nil
+	return OpenIncident201JSONResponse(toIncident(incident, nil, nil)), nil
 }
 
 func (s *Server) AddIncidentNote(ctx context.Context, request AddIncidentNoteRequestObject) (_ AddIncidentNoteResponseObject, err error) {
@@ -289,7 +312,8 @@ func (s *Server) AcknowledgeIncident(ctx context.Context, request AcknowledgeInc
 	if err != nil {
 		return nil, err
 	}
-	return AcknowledgeIncident200JSONResponse(toIncident(incident, nil)), nil
+	out, err := s.assigned(ctx, incident)
+	return AcknowledgeIncident200JSONResponse(out), err
 }
 
 func (s *Server) EscalateIncident(ctx context.Context, request EscalateIncidentRequestObject) (_ EscalateIncidentResponseObject, err error) {
@@ -301,7 +325,8 @@ func (s *Server) EscalateIncident(ctx context.Context, request EscalateIncidentR
 	if err != nil {
 		return nil, err
 	}
-	return EscalateIncident200JSONResponse(toIncident(incident, nil)), nil
+	out, err := s.assigned(ctx, incident)
+	return EscalateIncident200JSONResponse(out), err
 }
 
 func (s *Server) AddIncidentResponders(ctx context.Context, request AddIncidentRespondersRequestObject) (_ AddIncidentRespondersResponseObject, err error) {
@@ -347,7 +372,8 @@ func (s *Server) ResolveIncident(ctx context.Context, request ResolveIncidentReq
 	if err != nil {
 		return nil, err
 	}
-	return ResolveIncident200JSONResponse(toIncident(incident, nil)), nil
+	out, err := s.assigned(ctx, incident)
+	return ResolveIncident200JSONResponse(out), err
 }
 
 func all[T any](values *[]T) []T {
