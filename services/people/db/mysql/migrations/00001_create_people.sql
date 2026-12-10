@@ -9,7 +9,6 @@ CREATE TABLE users (
   created_at DATETIME(6) NOT NULL,
   updated_at DATETIME(6) NOT NULL,
   CONSTRAINT users_pkey PRIMARY KEY (id),
-  CONSTRAINT users_email_key UNIQUE (email),
   CONSTRAINT users_status_check CHECK (status IN ('active', 'deactivated')),
   CONSTRAINT users_role_check CHECK (role IN ('admin', 'member'))
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
@@ -30,6 +29,7 @@ CREATE TABLE contact_methods (
   CONSTRAINT contact_methods_push_platform_check CHECK ((type = 'push' AND COALESCE(push_platform, '') IN ('ios', 'android')) OR (type <> 'push' AND push_platform IS NULL))
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
 
+CREATE UNIQUE INDEX users_email_lower_key ON users ((LOWER(email)));
 CREATE INDEX contact_methods_user_id_id_idx ON contact_methods (user_id, id);
 
 CREATE TABLE notification_rules (

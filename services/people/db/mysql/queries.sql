@@ -121,7 +121,7 @@ WHERE id IN (sqlc.slice(ids)) AND status = 'active';
 -- name: GetUserByEmail :one
 SELECT id, name, email, time_zone, status, role, created_at, updated_at
 FROM users
-WHERE email = sqlc.arg(email);
+WHERE LOWER(email) = LOWER(sqlc.arg(email));
 
 -- name: AdminExists :one
 SELECT EXISTS (SELECT 1 FROM users WHERE role = 'admin' AND status = 'active');
