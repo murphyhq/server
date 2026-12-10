@@ -55,9 +55,6 @@ func (s *Service) CreateService(ctx context.Context, in *murphy.Service) (_ *mur
 		UpdatedAt:          now,
 	}
 	ctx = span.Set(ctx, telemetry.WithField("service.id", service.GetId()))
-	if err := service.Validate(); err != nil {
-		return nil, err
-	}
 	if err := s.repo.CreateService(ctx, service); err != nil {
 		return nil, fmt.Errorf("create service: %w", err)
 	}
@@ -69,9 +66,6 @@ func (s *Service) GetService(ctx context.Context, id string) (_ *murphy.Service,
 	ctx = span.Set(ctx, telemetry.WithField("service.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("service", id); err != nil {
-		return nil, err
-	}
 	service, err := s.repo.GetService(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("get service: %w", err)
@@ -114,9 +108,6 @@ func (s *Service) UpdateService(ctx context.Context, in *murphy.Service) (_ *mur
 		CreatedAt:          current.GetCreatedAt(),
 		UpdatedAt:          murphy.Now(),
 	}
-	if err := service.Validate(); err != nil {
-		return nil, err
-	}
 	if err := s.repo.UpdateService(ctx, service); err != nil {
 		return nil, fmt.Errorf("update service: %w", err)
 	}
@@ -128,9 +119,6 @@ func (s *Service) DeleteService(ctx context.Context, id string) (err error) {
 	ctx = span.Set(ctx, telemetry.WithField("service.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("service", id); err != nil {
-		return err
-	}
 	if err := s.repo.DeleteService(ctx, id); err != nil {
 		return fmt.Errorf("delete service: %w", err)
 	}
@@ -154,9 +142,6 @@ func (s *Service) CreateIntegration(ctx context.Context, in *murphy.Integration)
 		UpdatedAt:  now,
 	}
 	ctx = span.Set(ctx, telemetry.WithField("integration.id", integration.GetId()))
-	if err := integration.Validate(); err != nil {
-		return nil, "", err
-	}
 	if _, err := s.GetService(ctx, integration.GetServiceId()); err != nil {
 		return nil, "", err
 	}
@@ -175,9 +160,6 @@ func (s *Service) RotateIntegrationKey(ctx context.Context, id string) (_ *murph
 	ctx = span.Set(ctx, telemetry.WithField("integration.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("integration", id); err != nil {
-		return nil, "", err
-	}
 	now := murphy.Now()
 	integration, err := s.repo.RotateIntegrationKey(ctx, id, now.AsTime().Add(previousKeyGrace), now.AsTime())
 	if err != nil {
@@ -195,9 +177,6 @@ func (s *Service) GetIntegration(ctx context.Context, id string) (_ *murphy.Inte
 	ctx = span.Set(ctx, telemetry.WithField("integration.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("integration", id); err != nil {
-		return nil, err
-	}
 	integration, err := s.repo.GetIntegration(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("get integration: %w", err)
@@ -246,9 +225,6 @@ func (s *Service) UpdateIntegration(ctx context.Context, in *murphy.Integration)
 		CreatedAt:             current.GetCreatedAt(),
 		UpdatedAt:             murphy.Now(),
 	}
-	if err := integration.Validate(); err != nil {
-		return nil, err
-	}
 	if err := s.repo.UpdateIntegration(ctx, integration); err != nil {
 		return nil, fmt.Errorf("update integration: %w", err)
 	}
@@ -260,9 +236,6 @@ func (s *Service) DeleteIntegration(ctx context.Context, id string) (err error) 
 	ctx = span.Set(ctx, telemetry.WithField("integration.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("integration", id); err != nil {
-		return err
-	}
 	if err := s.repo.DeleteIntegration(ctx, id); err != nil {
 		return fmt.Errorf("delete integration: %w", err)
 	}
@@ -296,9 +269,6 @@ func (s *Service) GetIntegrationAndService(ctx context.Context, integrationID st
 	ctx = span.Set(ctx, telemetry.WithField("integration.id", integrationID))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("integration", integrationID); err != nil {
-		return nil, nil, err
-	}
 	integration, service, err := s.repo.GetIntegrationAndService(ctx, integrationID)
 	if err != nil {
 		return nil, nil, fmt.Errorf("get integration and service: %w", err)

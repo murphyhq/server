@@ -109,7 +109,7 @@ func TestInvalidServiceRequestsAreRefused(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Equal(t, http.StatusBadRequest, invalid.StatusCode())
-	for _, field := range []string{"name", "escalation_policy_id", "urgency"} {
+	for _, field := range []string{"name", "escalation_policy.id", "urgency"} {
 		assert.Contains(t, *invalid.ApplicationproblemJSON400.Detail, field)
 	}
 	resp := m.Raw(http.MethodGet, "/v1/services?status=active")
@@ -130,7 +130,9 @@ func TestMissingResourcesAndRoutesAnswerWithProblems(t *testing.T) {
 		status       int
 	}{
 		{http.MethodGet, "/v1/services/", http.StatusNotFound},
-		{http.MethodGet, "/v1/services//integrations", http.StatusNotFound},
+		{http.MethodGet, "/v1/services//integrations", http.StatusBadRequest},
+		{http.MethodGet, "/v1/services/not-a-uuid", http.StatusBadRequest},
+		{http.MethodGet, "/v1/incidents?status=bogus", http.StatusBadRequest},
 		{http.MethodDelete, "/v1/services", http.StatusMethodNotAllowed},
 	} {
 		resp := m.Raw(request.method, request.path)
@@ -156,4 +158,14 @@ func TestAServicesUrgencyCarriesIntoItsIncidents(t *testing.T) {
 	incident := service.Fire("disk-full")
 
 	assert.Equal(t, client.Low, incident.Get().Urgency)
+}
+
+func TestRequestBodiesAreCheckedAgainstTheSpec(t *testing.T) {
+	m := murphytest.New(t)
+
+	blank, err := m.API.CreateTeamWithResponse(t.Context(), nil, client.TeamInput{Name: "  "})
+
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusBadRequest, blank.StatusCode())
+	assert.Contains(t, *blank.ApplicationproblemJSON400.Detail, "name")
 }

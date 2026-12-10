@@ -2,7 +2,6 @@ package incidents_test
 
 import (
 	"context"
-	"strings"
 	"testing"
 	"time"
 
@@ -376,15 +375,6 @@ func TestCountsOpenIncidentsPerStatusAndService(t *testing.T) {
 	assert.Equal(t, map[string]int64{first: 5, second: 1}, counts.ByService)
 }
 
-func TestCountingRejectsAnUnknownUrgencyBeforeReadingAnything(t *testing.T) {
-	f := setup(t)
-
-	_, err := f.service.CountOpenIncidents(t.Context(), incidents.Filter{Urgencies: []murphy.Urgency{murphy.Urgency_URGENCY_UNSPECIFIED}})
-	var fieldErr *murphy.FieldError
-	assert.ErrorAs(t, err, &fieldErr)
-	assert.Equal(t, "urgency", fieldErr.Field)
-}
-
 func TestOpeningAnIncidentByHandRecordsItWithWhoOpenedIt(t *testing.T) {
 	f := setup(t)
 
@@ -406,28 +396,6 @@ func TestAnIncidentCantBeOpenedOnADisabledService(t *testing.T) {
 	require.ErrorIs(t, err, murphy.ErrInvalid)
 	assert.Contains(t, err.Error(), "the service is disabled")
 	assert.Nil(t, f.recorded)
-}
-
-func TestAnIncidentNeedsATitle(t *testing.T) {
-	f := setup(t)
-
-	_, err := f.service.Open(t.Context(), &murphy.Incident{ServiceId: f.integration.GetServiceId(), Title: " "}, murphy.UserActor(bo))
-
-	require.ErrorIs(t, err, murphy.ErrInvalid)
-	assert.Contains(t, err.Error(), "title is required")
-	assert.Nil(t, f.recorded)
-}
-
-func TestAnEmptyOrOverlongNoteIsRefusedBeforeReadingAnything(t *testing.T) {
-	f := setup(t)
-
-	_, empty := f.service.AddNote(t.Context(), murphy.NewID(), "  ", murphy.UserActor(bo))
-	_, long := f.service.AddNote(t.Context(), murphy.NewID(), strings.Repeat("é", 5001), murphy.UserActor(bo))
-
-	require.ErrorIs(t, empty, murphy.ErrInvalid)
-	require.ErrorIs(t, long, murphy.ErrInvalid)
-	assert.Contains(t, long.Error(), "at most 5000 characters")
-	f.repo.AssertNotCalled(t, "GetIncident", mock.Anything, mock.Anything)
 }
 
 func TestANoteOnAnIncidentThatDoesntExistIsNotFound(t *testing.T) {

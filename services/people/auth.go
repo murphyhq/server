@@ -278,9 +278,6 @@ func (a *Auth) EndSession(ctx context.Context, userID, sessionID string) (err er
 	ctx = span.Set(ctx, telemetry.WithField("user.id", userID))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("session", sessionID); err != nil {
-		return err
-	}
 	if err := a.repo.RevokeSessionOfUser(ctx, userID, sessionID, time.Now().UTC()); err != nil {
 		return fmt.Errorf("end session: %w", err)
 	}
@@ -662,9 +659,6 @@ func (a *Auth) CreatePasswordLink(ctx context.Context, userID string) (_ *Passwo
 
 	if !a.settings.PasswordsAllowed {
 		return nil, errNoPassword
-	}
-	if err := murphy.LookupID("user", userID); err != nil {
-		return nil, err
 	}
 	if _, err := a.repo.GetUser(ctx, userID); err != nil {
 		return nil, err

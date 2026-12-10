@@ -7,3 +7,9 @@ generate:
   embedded-spec: true
 compatibility:
   enable-auth-scopes-on-context: true
+output-options:
+  type-mapping:
+    string:
+      formats:
+        uuid:
+          type: string

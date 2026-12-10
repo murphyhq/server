@@ -141,9 +141,6 @@ func (s *Service) PageByHand(ctx context.Context, incident *murphy.Incident, man
 	ctx = span.Set(ctx, telemetry.WithField("incident.id", incident.GetId()))
 	defer span.End(&err)
 
-	if err := manual.Validate(); err != nil {
-		return nil, err
-	}
 	if !incident.Open() {
 		return nil, &murphy.FieldError{Field: "incident", Reason: "a resolved incident can't page anyone"}
 	}
@@ -353,9 +350,6 @@ func (s *Service) TestPage(ctx context.Context, userID, id string) (_ *TestPage,
 	ctx = span.Set(ctx, telemetry.WithField("user.id", userID))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("test page", id); err != nil {
-		return nil, err
-	}
 	page, err := s.repo.GetTestPage(ctx, id, userID)
 	if err != nil {
 		return nil, fmt.Errorf("get test page: %w", err)

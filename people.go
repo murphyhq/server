@@ -27,7 +27,7 @@ func (u *User) Validate() error {
 }
 
 func (c *ContactMethod) Validate() error {
-	errs := []error{requireID("user_id", c.GetUserId())}
+	var errs []error
 	address := c.GetAddress()
 	switch c.GetType() {
 	case ContactMethodType_CONTACT_METHOD_TYPE_EMAIL:
@@ -108,32 +108,11 @@ func (p *NotificationPreference) Wants(channel ContactMethodType) bool {
 	return slices.Contains(p.GetChannels(), channel)
 }
 
-func (t *Team) Validate() error {
-	return requireName("name", t.GetName())
-}
-
-func (a *ServiceAccount) Validate() error {
-	return requireName("name", a.GetName())
-}
-
 func (t *ApiToken) Validate(now time.Time) error {
-	errs := []error{requireName("name", t.GetName())}
 	if t.GetExpiresAt() != nil && !t.GetExpiresAt().AsTime().After(now) {
-		errs = append(errs, invalid("expires_at", "must be in the future"))
+		return invalid("expires_at", "must be in the future")
 	}
-	return errors.Join(errs...)
-}
-
-func (m *TeamMembership) Validate() error {
-	errs := []error{requireID("team_id", m.GetTeamId()), requireID("user_id", m.GetUserId())}
-	if !m.GetRole().valid() {
-		errs = append(errs, invalid("role", "must be manager, responder or observer"))
-	}
-	return errors.Join(errs...)
-}
-
-func (r TeamRole) valid() bool {
-	return r == TeamRole_TEAM_ROLE_MANAGER || r == TeamRole_TEAM_ROLE_RESPONDER || r == TeamRole_TEAM_ROLE_OBSERVER
+	return nil
 }
 
 func (r TeamRole) Text() string {

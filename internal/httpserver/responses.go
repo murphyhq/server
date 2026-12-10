@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/getkin/kin-openapi/openapi3filter"
+	"github.com/getkin/kin-openapi/routers"
 
 	"github.com/murphyhq/server"
 	"github.com/murphyhq/server/internal/logger"
@@ -104,4 +106,93 @@ func RejectUnknownParameters(spec *openapi3.T) func(http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+func ValidateRequests(spec *openapi3.T) func(http.Handler) http.Handler {
+	openapi3.DefineStringFormatValidator("uuid", openapi3.NewRegexpFormatValidator(openapi3.FormatOfStringForUUIDOfRFC9562))
+	routes := map[string]*routers.Route{}
+	for path, item := range spec.Paths.Map() {
+		for method, operation := range item.Operations() {
+			routes[method+" "+path] = &routers.Route{Spec: spec, Path: path, PathItem: item, Method: method, Operation: operation}
+		}
+	}
+	options := &openapi3filter.Options{AuthenticationFunc: openapi3filter.NoopAuthenticationFunc, MultiError: true}
+	known := RejectUnknownParameters(spec)
+
+	return func(next http.Handler) http.Handler {
+		return known(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			route := routes[r.Pattern]
+			if route == nil {
+				next.ServeHTTP(w, r)
+				return
+			}
+			params := map[string]string{}
+			for _, parameter := range append(route.PathItem.Parameters, route.Operation.Parameters...) {
+				if parameter.Value.In == "path" {
+					params[parameter.Value.Name] = r.PathValue(parameter.Value.Name)
+				}
+			}
+			input := &openapi3filter.RequestValidationInput{Request: r, PathParams: params, Route: route, Options: options}
+			if err := openapi3filter.ValidateRequest(r.Context(), input); err != nil {
+				WriteProblem(w, r, http.StatusBadRequest, refusal(err))
+				return
+			}
+			next.ServeHTTP(w, r)
+		}))
+	}
+}
+
+func refusal(err error) string {
+	var many openapi3.MultiError
+	if errors.As(err, &many) && len(many) > 0 && !isRequestError(err) {
+		reasons := make([]string, len(many))
+		for i, one := range many {
+			reasons[i] = refusal(one)
+		}
+		return strings.Join(reasons, "; ")
+	}
+	var request *openapi3filter.RequestError
+	if !errors.As(err, &request) {
+		return err.Error()
+	}
+	field := ""
+	if request.Parameter != nil {
+		field = request.Parameter.Name
+	}
+	reasons := schemaReasons(request.Err, field)
+	if len(reasons) == 0 {
+		return request.Error()
+	}
+	return strings.Join(reasons, "; ")
+}
+
+func isRequestError(err error) bool {
+	_, ok := err.(*openapi3filter.RequestError)
+	return ok
+}
+
+func schemaReasons(err error, field string) []string {
+	if many, ok := err.(openapi3.MultiError); ok {
+		var reasons []string
+		for _, one := range many {
+			reasons = append(reasons, schemaReasons(one, field)...)
+		}
+		return reasons
+	}
+	var schema *openapi3.SchemaError
+	if !errors.As(err, &schema) {
+		return nil
+	}
+	path := strings.Join(append(strings.Fields(field), schema.JSONPointer()...), ".")
+	reason := schema.Reason
+	switch {
+	case schema.SchemaField == "format" && schema.Schema.Format == "uuid":
+		reason = "must be a UUID"
+	case schema.SchemaField == "pattern" && schema.Schema.Pattern == `\S`:
+		reason = "must not be blank"
+	}
+	if path == "" {
+		return []string{reason}
+	}
+	return []string{path + ": " + reason}
 }

@@ -3,3 +3,9 @@ output: client/client.gen.go
 generate:
   client: true
   models: true
+output-options:
+  type-mapping:
+    string:
+      formats:
+        uuid:
+          type: string

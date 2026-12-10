@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"sync"
 	"time"
 
@@ -216,9 +215,6 @@ func (s *Service) Open(ctx context.Context, in *murphy.Incident, actor *murphy.A
 		return nil, err
 	}
 	decision := OpenIncidentByHand(in, service, policy, actor, murphy.Now())
-	if err := decision.Incident.Validate(); err != nil {
-		return nil, err
-	}
 	ctx = span.Set(ctx, telemetry.WithField("incident.id", decision.Incident.GetId()))
 	if err := s.record(ctx, &Change{IncidentID: decision.Incident.GetId(), Decision: decision}); err != nil {
 		return nil, err
@@ -231,12 +227,6 @@ func (s *Service) AddNote(ctx context.Context, id, text string, actor *murphy.Ac
 	ctx = span.Set(ctx, telemetry.WithField("incident.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("incident", id); err != nil {
-		return nil, err
-	}
-	if err := murphy.ValidateNote(text); err != nil {
-		return nil, err
-	}
 	if _, err := s.repo.GetIncident(ctx, id); err != nil {
 		return nil, fmt.Errorf("get incident: %w", err)
 	}
@@ -252,9 +242,6 @@ func (s *Service) HoldRole(ctx context.Context, id, roleID, userID string, actor
 	ctx = span.Set(ctx, telemetry.WithField("incident.id", id), telemetry.WithField("incident_role.id", roleID))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("user", userID); err != nil {
-		return nil, nil, err
-	}
 	incident, role, holder, paged, err := s.roleOf(ctx, id, roleID, userID)
 	if err != nil {
 		return nil, nil, err
@@ -292,12 +279,6 @@ func (s *Service) hold(ctx context.Context, id string, decision *Decision) error
 }
 
 func (s *Service) roleOf(ctx context.Context, id, roleID, userID string) (*murphy.Incident, *murphy.IncidentRole, string, bool, error) {
-	if err := murphy.LookupID("incident", id); err != nil {
-		return nil, nil, "", false, err
-	}
-	if err := murphy.LookupID("incident role", roleID); err != nil {
-		return nil, nil, "", false, err
-	}
 	incident, err := s.repo.GetIncident(ctx, id)
 	if err != nil {
 		return nil, nil, "", false, fmt.Errorf("get incident: %w", err)
@@ -369,9 +350,6 @@ func (s *Service) Escalate(ctx context.Context, id string, actor *murphy.Actor) 
 }
 
 func (s *Service) change(ctx context.Context, id string, decide func(*murphy.Incident, *timestamppb.Timestamp) (*Decision, error)) (*murphy.Incident, error) {
-	if err := murphy.LookupID("incident", id); err != nil {
-		return nil, err
-	}
 	for attempt := 1; ; attempt++ {
 		incident, err := s.repo.GetIncident(ctx, id)
 		if err != nil {
@@ -507,9 +485,6 @@ func (s *Service) CreateRole(ctx context.Context, in *murphy.IncidentRole) (_ *m
 	now := murphy.Now()
 	role := &murphy.IncidentRole{Id: murphy.NewID(), Name: in.GetName(), Description: in.GetDescription(), CreatedAt: now, UpdatedAt: now}
 	ctx = span.Set(ctx, telemetry.WithField("incident_role.id", role.GetId()))
-	if err := role.Validate(); err != nil {
-		return nil, err
-	}
 	if err := s.repo.CreateRole(ctx, role); err != nil {
 		return nil, fmt.Errorf("create incident role: %w", err)
 	}
@@ -521,9 +496,6 @@ func (s *Service) GetRole(ctx context.Context, id string) (_ *murphy.IncidentRol
 	ctx = span.Set(ctx, telemetry.WithField("incident_role.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("incident role", id); err != nil {
-		return nil, err
-	}
 	role, err := s.repo.GetRole(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("get incident role: %w", err)
@@ -557,9 +529,6 @@ func (s *Service) UpdateRole(ctx context.Context, in *murphy.IncidentRole) (_ *m
 		return nil, err
 	}
 	role := &murphy.IncidentRole{Id: current.GetId(), Name: in.GetName(), Description: in.GetDescription(), CreatedAt: current.GetCreatedAt(), UpdatedAt: murphy.Now()}
-	if err := role.Validate(); err != nil {
-		return nil, err
-	}
 	if err := s.repo.UpdateRole(ctx, role); err != nil {
 		return nil, fmt.Errorf("update incident role: %w", err)
 	}
@@ -571,9 +540,6 @@ func (s *Service) DeleteRole(ctx context.Context, id string) (err error) {
 	ctx = span.Set(ctx, telemetry.WithField("incident_role.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("incident role", id); err != nil {
-		return err
-	}
 	if err := s.repo.DeleteRole(ctx, id); err != nil {
 		return fmt.Errorf("delete incident role: %w", err)
 	}
@@ -585,9 +551,6 @@ func (s *Service) GetIncidentRecord(ctx context.Context, id string) (_ *murphy.I
 	ctx = span.Set(ctx, telemetry.WithField("incident.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("incident", id); err != nil {
-		return nil, err
-	}
 	incident, err := s.repo.GetIncident(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("get incident: %w", err)
@@ -600,9 +563,6 @@ func (s *Service) GetIncident(ctx context.Context, id string) (_ *murphy.Inciden
 	ctx = span.Set(ctx, telemetry.WithField("incident.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("incident", id); err != nil {
-		return nil, nil, err
-	}
 	incident, err := s.repo.GetIncident(ctx, id)
 	if err != nil {
 		return nil, nil, fmt.Errorf("get incident: %w", err)
@@ -625,30 +585,6 @@ type Filter struct {
 	CreatedBefore *time.Time
 }
 
-func validateFilter(filter Filter) error {
-	for _, status := range filter.Statuses {
-		if status == murphy.IncidentStatus_INCIDENT_STATUS_UNSPECIFIED || murphy.IncidentStatus_name[int32(status)] == "" {
-			return &murphy.FieldError{Field: "status", Reason: "must be triggered, acknowledged or resolved"}
-		}
-	}
-	for _, id := range filter.ServiceIDs {
-		if err := murphy.LookupID("service", id); err != nil {
-			return err
-		}
-	}
-	for _, id := range slices.Concat(filter.PagedUserIDs, filter.AssigneeIDs) {
-		if err := murphy.LookupID("user", id); err != nil {
-			return err
-		}
-	}
-	for _, urgency := range filter.Urgencies {
-		if urgency == murphy.Urgency_URGENCY_UNSPECIFIED || murphy.Urgency_name[int32(urgency)] == "" {
-			return &murphy.FieldError{Field: "urgency", Reason: "must be high or low"}
-		}
-	}
-	return nil
-}
-
 type OpenCount struct {
 	ServiceID string
 	Status    murphy.IncidentStatus
@@ -664,9 +600,6 @@ func (s *Service) ListIncidents(ctx context.Context, filter Filter, page paginat
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	if err := validateFilter(filter); err != nil {
-		return nil, "", err
-	}
 	window, err := pagination.Resolve(page)
 	if err != nil {
 		return nil, "", err
@@ -683,9 +616,6 @@ func (s *Service) CountOpenIncidents(ctx context.Context, filter Filter) (_ Coun
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	if err := validateFilter(filter); err != nil {
-		return Counts{}, err
-	}
 	rows, err := s.repo.CountOpenIncidents(ctx, filter)
 	if err != nil {
 		return Counts{}, fmt.Errorf("count open incidents: %w", err)
@@ -753,8 +683,5 @@ func (s *Service) PolicyOfIncident(ctx context.Context, id, userID string) (poli
 	ctx = span.Set(ctx, telemetry.WithField("incident.id", id))
 	defer span.End(&err)
 
-	if err := murphy.LookupID("incident", id); err != nil {
-		return "", false, err
-	}
 	return s.repo.PolicyOfIncident(ctx, id, userID)
 }
