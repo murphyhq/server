@@ -237,3 +237,19 @@ func (t *Tx) CreateAssignees(ctx context.Context, incidentID string, userIDs []s
 	}
 	return murphypostgres.Error("assignee", t.queries.CreateAssignees(ctx, params))
 }
+
+func (t *Tx) DeleteRoleHolder(ctx context.Context, incidentID, roleID string) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	return murphypostgres.Error("role holder", t.queries.DeleteRoleHolder(ctx, DeleteRoleHolderParams{IncidentID: incidentID, RoleID: roleID}))
+}
+
+func (t *Tx) CreateRoleHolder(ctx context.Context, incidentID, roleID, userID string, at time.Time) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	return murphypostgres.Error("role holder", t.queries.CreateRoleHolder(ctx, CreateRoleHolderParams{
+		ID: murphy.NewID(), IncidentID: incidentID, RoleID: roleID, UserID: userID, CreatedAt: at,
+	}))
+}

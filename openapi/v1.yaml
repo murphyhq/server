@@ -702,6 +702,53 @@ paths:
           $ref: "#/components/responses/Problem"
         "422":
           $ref: "#/components/responses/Problem"
+  /v1/incidents/{id}/roles/{role_id}:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+      - name: role_id
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setIncidentRole
+      security:
+        - session: [incidents:respond]
+        - sessionCookie: [incidents:respond]
+      summary: Give someone a role on an incident
+      description: Replaces whoever held the role. Someone not yet paged for the incident is paged, as if by hand, so they can respond. A resolved incident's roles can't change.
+      tags: [incidents]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IncidentRoleHolderInput"
+      responses:
+        "204":
+          description: The person holds the role.
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: clearIncidentRole
+      security:
+        - session: [incidents:respond]
+        - sessionCookie: [incidents:respond]
+      summary: Take a role on an incident from whoever holds it
+      tags: [incidents]
+      responses:
+        "204":
+          description: Nobody holds the role.
+        "404":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
   /v1/incidents/{id}/resolve:
     parameters:
       - $ref: "#/components/parameters/ID"
@@ -2477,8 +2524,8 @@ components:
           type: string
         type:
           type: string
-          enum: [triggered, alerted, acknowledged, resolved, escalated, escalation_skipped, escalation_exhausted, notified, notification_failed, note, paged]
-          description: "`triggered` with an actor is an incident opened by hand, and `escalated` with an actor was escalated by hand; the page that follows is its own `escalated` entry. `paged` is someone paging people by hand, with who was reached in `escalation` (level 0) and their message in `note`. `notified` is a page that reached someone. Telling people an incident was acknowledged or resolved appears only when it fails, as `notification_failed`."
+          enum: [triggered, alerted, acknowledged, resolved, escalated, escalation_skipped, escalation_exhausted, notified, notification_failed, note, paged, role]
+          description: "`triggered` with an actor is an incident opened by hand, and `escalated` with an actor was escalated by hand; the page that follows is its own `escalated` entry. `paged` is someone paging people by hand, with who was reached in `escalation` (level 0) and their message in `note`. `role` is someone giving a role or taking it away, in `role`. `notified` is a page that reached someone. Telling people an incident was acknowledged or resolved appears only when it fails, as `notification_failed`."
         alert:
           $ref: "#/components/schemas/Reference"
         actor:
@@ -2497,6 +2544,8 @@ components:
         note:
           type: string
           description: The note's text, on `note`.
+        role:
+          $ref: "#/components/schemas/TimelineRole"
     TimelineNotification:
       type: object
       required: [reason, user]
@@ -2584,8 +2633,13 @@ components:
       allOf:
         - $ref: "#/components/schemas/Incident"
         - type: object
-          required: [timeline, viewer]
+          required: [timeline, roles, viewer]
           properties:
+            roles:
+              type: array
+              description: Who holds which role, in the order the roles were created. Roles nobody holds are left out.
+              items:
+                $ref: "#/components/schemas/IncidentRoleHolder"
             timeline:
               type: array
               items:
@@ -2595,7 +2649,7 @@ components:
     IncidentViewer:
       type: object
       description: What the signed-in person can do to this incident, by the same rules the actions enforce.
-      required: [can_acknowledge, can_resolve, can_escalate, can_add_responders, can_add_note]
+      required: [can_acknowledge, can_resolve, can_escalate, can_add_responders, can_add_note, can_set_roles]
       properties:
         can_acknowledge:
           type: boolean
@@ -2609,6 +2663,35 @@ components:
         can_add_note:
           type: boolean
           description: Also after the incident is resolved.
+        can_set_roles:
+          type: boolean
+    IncidentRoleHolder:
+      type: object
+      required: [role, user]
+      properties:
+        role:
+          $ref: "#/components/schemas/Reference"
+        user:
+          $ref: "#/components/schemas/Reference"
+    IncidentRoleHolderInput:
+      type: object
+      required: [user]
+      properties:
+        user:
+          $ref: "#/components/schemas/Reference"
+    TimelineRole:
+      type: object
+      required: [role]
+      description: A role given or taken away. The role is named as it was then.
+      properties:
+        role:
+          $ref: "#/components/schemas/Reference"
+        user:
+          $ref: "#/components/schemas/Reference"
+          description: Who holds the role now; absent when it was taken away.
+        previous_user:
+          $ref: "#/components/schemas/Reference"
+          description: Who held it before, if anyone.
     IncidentRole:
       type: object
       required: [id, name, description, created_at, updated_at]

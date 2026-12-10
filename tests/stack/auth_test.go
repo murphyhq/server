@@ -376,7 +376,7 @@ func TestAnIncidentTellsTheViewerWhetherTheyCanRespond(t *testing.T) {
 	resolved, err := bo.API.GetIncidentWithResponse(t.Context(), incident.ID)
 	require.NoError(t, err)
 
-	assert.Equal(t, client.IncidentViewer{CanAcknowledge: true, CanResolve: true, CanEscalate: true, CanAddResponders: true, CanAddNote: true}, responder.JSON200.Viewer)
+	assert.Equal(t, client.IncidentViewer{CanAcknowledge: true, CanResolve: true, CanEscalate: true, CanAddResponders: true, CanAddNote: true, CanSetRoles: true}, responder.JSON200.Viewer)
 	assert.Equal(t, client.IncidentViewer{}, outsider.JSON200.Viewer)
 	assert.Equal(t, client.IncidentViewer{CanAddNote: true}, resolved.JSON200.Viewer, "a resolved incident takes only notes")
 }

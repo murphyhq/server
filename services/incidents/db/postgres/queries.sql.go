@@ -273,6 +273,30 @@ func (q *Queries) CreatePages(ctx context.Context, arg CreatePagesParams) error 
 	return err
 }
 
+const createRoleHolder = `-- name: CreateRoleHolder :exec
+INSERT INTO incident_role_holders (id, incident_id, role_id, user_id, created_at)
+VALUES ($1, $2, $3, $4, $5)
+`
+
+type CreateRoleHolderParams struct {
+	ID         string
+	IncidentID string
+	RoleID     string
+	UserID     string
+	CreatedAt  time.Time
+}
+
+func (q *Queries) CreateRoleHolder(ctx context.Context, arg CreateRoleHolderParams) error {
+	_, err := q.db.Exec(ctx, createRoleHolder,
+		arg.ID,
+		arg.IncidentID,
+		arg.RoleID,
+		arg.UserID,
+		arg.CreatedAt,
+	)
+	return err
+}
+
 const createScheduledMessages = `-- name: CreateScheduledMessages :exec
 INSERT INTO scheduled_messages (id, incident_id, kind, due_at, envelope, created_at)
 SELECT unnest($1::uuid[]), unnest($2::uuid[]), unnest($3::text[]), unnest($4::timestamptz[]), unnest($5::bytea[]), $6::timestamptz
@@ -370,6 +394,21 @@ WHERE id = ANY($1::uuid[])
 
 func (q *Queries) DeleteMessages(ctx context.Context, ids []string) error {
 	_, err := q.db.Exec(ctx, deleteMessages, ids)
+	return err
+}
+
+const deleteRoleHolder = `-- name: DeleteRoleHolder :exec
+DELETE FROM incident_role_holders
+WHERE incident_id = $1 AND role_id = $2
+`
+
+type DeleteRoleHolderParams struct {
+	IncidentID string
+	RoleID     string
+}
+
+func (q *Queries) DeleteRoleHolder(ctx context.Context, arg DeleteRoleHolderParams) error {
+	_, err := q.db.Exec(ctx, deleteRoleHolder, arg.IncidentID, arg.RoleID)
 	return err
 }
 
@@ -763,6 +802,80 @@ func (q *Queries) PurgeHandledMessages(ctx context.Context, before time.Time) (i
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const roleHoldersOf = `-- name: RoleHoldersOf :many
+SELECT h.role_id, r.name AS role_name, h.user_id
+FROM incident_role_holders AS h
+JOIN incident_roles AS r ON r.id = h.role_id
+WHERE h.incident_id = $1
+ORDER BY r.id
+`
+
+type RoleHoldersOfRow struct {
+	RoleID   string
+	RoleName string
+	UserID   string
+}
+
+func (q *Queries) RoleHoldersOf(ctx context.Context, incidentID string) ([]RoleHoldersOfRow, error) {
+	rows, err := q.db.Query(ctx, roleHoldersOf, incidentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RoleHoldersOfRow
+	for rows.Next() {
+		var i RoleHoldersOfRow
+		if err := rows.Scan(&i.RoleID, &i.RoleName, &i.UserID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const roleOnIncident = `-- name: RoleOnIncident :one
+SELECT r.id, r.name, r.description, r.created_at, r.updated_at,
+  coalesce(h.user_id::text, '')::text AS holder_id,
+  EXISTS (SELECT 1 FROM incident_pages AS p WHERE p.incident_id = $1 AND p.user_id = $2::uuid) AS paged
+FROM incident_roles AS r
+LEFT JOIN incident_role_holders AS h ON h.role_id = r.id AND h.incident_id = $1
+WHERE r.id = $3
+`
+
+type RoleOnIncidentParams struct {
+	IncidentID string
+	UserID     *string
+	RoleID     string
+}
+
+type RoleOnIncidentRow struct {
+	ID          string
+	Name        string
+	Description string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	HolderID    string
+	Paged       bool
+}
+
+func (q *Queries) RoleOnIncident(ctx context.Context, arg RoleOnIncidentParams) (RoleOnIncidentRow, error) {
+	row := q.db.QueryRow(ctx, roleOnIncident, arg.IncidentID, arg.UserID, arg.RoleID)
+	var i RoleOnIncidentRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.HolderID,
+		&i.Paged,
+	)
+	return i, err
 }
 
 const updateIncident = `-- name: UpdateIncident :execrows

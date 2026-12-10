@@ -37,6 +37,12 @@ message IncidentRole {
   google.protobuf.Timestamp updated_at = 5;
 }
 
+message IncidentRoleHolder {
+  string role_id = 1;
+  string role_name = 2;
+  string user_id = 3;
+}
+
 message IncidentEvent {
   IncidentVerb verb = 1;
   Incident previous = 2;
@@ -70,6 +76,7 @@ message TimelineEntry {
   TimelineNotification notification = 8;
   Actor actor = 10;
   string note = 11;
+  TimelineRole role = 12;
 }
 
 message TimelineEscalation {
@@ -86,6 +93,13 @@ message TimelineNotification {
   string contact_method_id = 4;
   ContactMethodType channel = 5;
   string failure = 6;
+}
+
+message TimelineRole {
+  string role_id = 1;
+  string role_name = 2;
+  string user_id = 3;
+  string previous_user_id = 4;
 }
 
 message TimelinePage {
@@ -106,6 +120,7 @@ enum TimelineEntryType {
   TIMELINE_ENTRY_TYPE_NOTIFICATION_FAILED = 9;
   TIMELINE_ENTRY_TYPE_NOTE = 10;
   TIMELINE_ENTRY_TYPE_PAGED = 11;
+  TIMELINE_ENTRY_TYPE_ROLE = 12;
 }
 
 message Timer {

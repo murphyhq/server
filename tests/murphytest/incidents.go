@@ -425,6 +425,32 @@ func (m *Member) AddResponders(incident *Incident, message string, targets ...cl
 	return got.JSON202
 }
 
+func (m *Member) SetRole(incident *Incident, role *IncidentRole, user *User) {
+	m.m.t.Helper()
+	got, err := m.API.SetIncidentRoleWithResponse(m.m.t.Context(), incident.ID, role.ID, client.IncidentRoleHolderInput{User: client.Reference{Id: user.ID}})
+	m.m.expect(got, err, http.StatusNoContent, "give someone a role")
+}
+
+func (m *Member) ClearRole(incident *Incident, role *IncidentRole) {
+	m.m.t.Helper()
+	got, err := m.API.ClearIncidentRoleWithResponse(m.m.t.Context(), incident.ID, role.ID)
+	m.m.expect(got, err, http.StatusNoContent, "take a role away")
+}
+
+func Holds(role *IncidentRole, user *User) Expectation {
+	return func(c *assert.CollectT, incident *client.IncidentWithTimeline) {
+		assert.Contains(c, incident.Roles, client.IncidentRoleHolder{
+			Role: client.Reference{Id: role.ID, Name: &role.Name}, User: client.Reference{Id: user.ID, Name: &user.Name},
+		}, "who holds which role")
+	}
+}
+
+func HoldsNoRoles() Expectation {
+	return func(c *assert.CollectT, incident *client.IncidentWithTimeline) {
+		assert.Empty(c, incident.Roles, "who holds which role")
+	}
+}
+
 func Assigned(users ...*User) Expectation {
 	want := make([]string, len(users))
 	for i, user := range users {

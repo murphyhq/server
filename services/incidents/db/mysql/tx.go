@@ -219,3 +219,19 @@ func (t *Tx) CreateAssignees(ctx context.Context, incidentID string, userIDs []s
 	}
 	return murphymysql.Error("assignee", murphymysql.Insert(ctx, t.tx, rows))
 }
+
+func (t *Tx) DeleteRoleHolder(ctx context.Context, incidentID, roleID string) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	return murphymysql.Error("role holder", t.queries.DeleteRoleHolder(ctx, DeleteRoleHolderParams{IncidentID: incidentID, RoleID: roleID}))
+}
+
+func (t *Tx) CreateRoleHolder(ctx context.Context, incidentID, roleID, userID string, at time.Time) (err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	return murphymysql.Error("role holder", t.queries.CreateRoleHolder(ctx, CreateRoleHolderParams{
+		ID: murphy.NewID(), IncidentID: incidentID, RoleID: roleID, UserID: userID, CreatedAt: at,
+	}))
+}

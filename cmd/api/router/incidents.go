@@ -107,6 +107,14 @@ func (s *Server) GetIncident(ctx context.Context, request GetIncidentRequestObje
 		return nil, err
 	}
 	out := toIncident(incident, assignees[incident.GetId()], n)
+	holders, err := s.incidents.RolesOf(ctx, incident.GetId())
+	if err != nil {
+		return nil, err
+	}
+	roles := make([]IncidentRoleHolder, len(holders))
+	for i, holder := range holders {
+		roles[i] = IncidentRoleHolder{Role: Reference{Id: holder.GetRoleId(), Name: new(holder.GetRoleName())}, User: n.user(holder.GetUserId())}
+	}
 	entries := make([]TimelineEntry, len(timeline))
 	for i, entry := range timeline {
 		entries[i] = toTimelineEntry(entry, n)
@@ -130,6 +138,7 @@ func (s *Server) GetIncident(ctx context.Context, request GetIncidentRequestObje
 		CreatedAt:  out.CreatedAt,
 		UpdatedAt:  out.UpdatedAt,
 		ResolvedAt: out.ResolvedAt,
+		Roles:      roles,
 		Timeline:   entries,
 		Viewer:     viewer,
 
@@ -150,6 +159,7 @@ func (s *Server) viewerOf(ctx context.Context, incident *murphy.Incident, timeli
 		CanEscalate:      actions.Escalate,
 		CanAddResponders: actions.AddResponders,
 		CanAddNote:       actions.AddNote,
+		CanSetRoles:      actions.SetRoles,
 	}, nil
 }
 
@@ -219,6 +229,16 @@ func toTimelineEntry(entry *murphy.TimelineEntry, n *names) TimelineEntry {
 			sent.Failure = &failure
 		}
 		out.Notification = sent
+	}
+	if role := entry.GetRole(); role != nil {
+		held := &TimelineRole{Role: Reference{Id: role.GetRoleId(), Name: new(role.GetRoleName())}}
+		if id := role.GetUserId(); id != "" {
+			held.User = new(n.user(id))
+		}
+		if id := role.GetPreviousUserId(); id != "" {
+			held.PreviousUser = new(n.user(id))
+		}
+		out.Role = held
 	}
 	return out
 }
@@ -361,6 +381,42 @@ func (s *Server) AddIncidentResponders(ctx context.Context, request AddIncidentR
 		out.ReachedNobody = append(out.ReachedNobody, unnamed.target(target))
 	}
 	return out, nil
+}
+
+func (s *Server) SetIncidentRole(ctx context.Context, request SetIncidentRoleRequestObject) (_ SetIncidentRoleResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	telemetry.Collect(ctx, telemetry.WithField("incident.id", request.Id))
+	actor := sessionFrom(ctx).caller.Actor
+	incident, manual, err := s.incidents.HoldRole(ctx, request.Id, request.RoleId, request.Body.User.Id, actor)
+	if err != nil {
+		return nil, err
+	}
+	if manual == nil {
+		return SetIncidentRole204Response{}, nil
+	}
+	n := newNames()
+	asker := n.actor(actor)
+	if err := s.name(ctx, n); err != nil {
+		return nil, err
+	}
+	manual.ActorName = *asker.Name
+	if _, err := s.notifications.PageByHand(ctx, incident, manual); err != nil {
+		return nil, err
+	}
+	return SetIncidentRole204Response{}, nil
+}
+
+func (s *Server) ClearIncidentRole(ctx context.Context, request ClearIncidentRoleRequestObject) (_ ClearIncidentRoleResponseObject, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	telemetry.Collect(ctx, telemetry.WithField("incident.id", request.Id))
+	if err := s.incidents.ClearRole(ctx, request.Id, request.RoleId, sessionFrom(ctx).caller.Actor); err != nil {
+		return nil, err
+	}
+	return ClearIncidentRole204Response{}, nil
 }
 
 func (s *Server) ResolveIncident(ctx context.Context, request ResolveIncidentRequestObject) (_ ResolveIncidentResponseObject, err error) {

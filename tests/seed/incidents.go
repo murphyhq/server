@@ -33,7 +33,7 @@ var seededNotes = []string{
 	"Root cause: the new client retried declined cards. A fix is in review.",
 }
 
-func seedIncidents(ctx context.Context, api *client.ClientWithResponses, ingest string, keys map[string]string) error {
+func seedIncidents(ctx context.Context, api *client.ClientWithResponses, ingest string, keys, roles map[string]string) error {
 	var fired []seededAlert
 	for _, alert := range seededAlerts {
 		key, ok := keys[alert.service]
@@ -48,7 +48,7 @@ func seedIncidents(ctx context.Context, api *client.ClientWithResponses, ingest 
 	if len(fired) == 0 {
 		return nil
 	}
-	if err := seedOpenedByHand(ctx, api); err != nil {
+	if err := seedOpenedByHand(ctx, api, roles["Incident commander"]); err != nil {
 		return err
 	}
 	time.Sleep(3 * time.Second)
@@ -85,7 +85,7 @@ func sendAlert(ctx context.Context, ingest, key string, alert seededAlert, statu
 	return nil
 }
 
-func seedOpenedByHand(ctx context.Context, api *client.ClientWithResponses) error {
+func seedOpenedByHand(ctx context.Context, api *client.ClientWithResponses, commander string) error {
 	services, err := serviceIDs(ctx, api)
 	if err != nil {
 		return err
@@ -100,7 +100,12 @@ func seedOpenedByHand(ctx context.Context, api *client.ClientWithResponses) erro
 			return err
 		}
 	}
-	return nil
+	session, err := api.GetSessionWithResponse(ctx)
+	if err := expect(session, err, http.StatusOK, "read who signed in"); err != nil {
+		return err
+	}
+	role, err := api.SetIncidentRoleWithResponse(ctx, opened.JSON201.Id, commander, client.IncidentRoleHolderInput{User: client.Reference{Id: session.JSON200.User.Id}})
+	return expect(role, err, http.StatusNoContent, "make someone incident commander")
 }
 
 var seededIncidentRoles = []client.IncidentRoleInput{
@@ -109,7 +114,7 @@ var seededIncidentRoles = []client.IncidentRoleInput{
 	{Name: "Scribe", Description: new("Writes down what happens, for the review afterwards.")},
 }
 
-func seedIncidentRoles(ctx context.Context, api *client.ClientWithResponses) error {
+func seedIncidentRoles(ctx context.Context, api *client.ClientWithResponses) (map[string]string, error) {
 	roles, err := byName(func(cursor *string) ([]client.IncidentRole, string, error) {
 		page, err := api.ListIncidentRolesWithResponse(ctx, &client.ListIncidentRolesParams{Cursor: cursor})
 		if err := expect(page, err, http.StatusOK, "list incident roles"); err != nil {
@@ -118,7 +123,7 @@ func seedIncidentRoles(ctx context.Context, api *client.ClientWithResponses) err
 		return page.JSON200.Items, page.JSON200.NextCursor, nil
 	}, func(role client.IncidentRole) (string, string) { return role.Name, role.Id })
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for _, role := range seededIncidentRoles {
 		if _, ok := roles[role.Name]; ok {
@@ -126,8 +131,9 @@ func seedIncidentRoles(ctx context.Context, api *client.ClientWithResponses) err
 		}
 		created, err := api.CreateIncidentRoleWithResponse(ctx, nil, role)
 		if err := expect(created, err, http.StatusCreated, "create incident role "+role.Name); err != nil {
-			return err
+			return nil, err
 		}
+		roles[role.Name] = created.JSON201.Id
 	}
-	return nil
+	return roles, nil
 }

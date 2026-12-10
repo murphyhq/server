@@ -457,8 +457,8 @@ func TestSomeoneWhoMayRespondCanDoWhatTheIncidentsStateAllows(t *testing.T) {
 	resolved.Status = murphy.IncidentStatus_INCIDENT_STATUS_RESOLVED
 	exhausted.EscalationExhausted = true
 
-	assert.Equal(t, incidents.Actions{Acknowledge: true, Resolve: true, Escalate: true, AddResponders: true, AddNote: true}, incidents.ActionsFor(incidentAt(1, 1), true))
-	assert.Equal(t, incidents.Actions{Acknowledge: true, Resolve: true, AddResponders: true, AddNote: true}, incidents.ActionsFor(exhausted, true), "nothing left to escalate to")
+	assert.Equal(t, incidents.Actions{Acknowledge: true, Resolve: true, Escalate: true, AddResponders: true, AddNote: true, SetRoles: true}, incidents.ActionsFor(incidentAt(1, 1), true))
+	assert.Equal(t, incidents.Actions{Acknowledge: true, Resolve: true, AddResponders: true, AddNote: true, SetRoles: true}, incidents.ActionsFor(exhausted, true), "nothing left to escalate to")
 	assert.Equal(t, incidents.Actions{AddNote: true}, incidents.ActionsFor(resolved, true), "a resolved incident takes only notes")
 	assert.Equal(t, incidents.Actions{}, incidents.ActionsFor(incidentAt(1, 1), false))
 }
@@ -487,4 +487,41 @@ func TestAPageByHandAddsWhoeverItReachedToTheAssignees(t *testing.T) {
 	decision := incidents.RecordPage(incidentAt(1, 1), asked, twoLevels(), murphy.Now())
 
 	assert.Equal(t, &incidents.Assignment{UserIDs: []string{bo}}, decision.Assign)
+}
+
+func commander() *murphy.IncidentRole {
+	return &murphy.IncidentRole{Id: murphy.NewID(), Name: "Incident commander"}
+}
+
+func TestGivingARoleRecordsWhoHeldItBefore(t *testing.T) {
+	role := commander()
+
+	decision := incidents.HoldRole(incidentAt(1, 1), role, "cy", "bo", murphy.UserActor("ana"), murphy.Now())
+
+	assert.Equal(t, &incidents.Holding{RoleID: role.GetId(), UserID: "cy"}, decision.Hold)
+	require.Len(t, decision.Timeline, 1)
+	assert.Equal(t, &murphy.TimelineRole{RoleId: role.GetId(), RoleName: "Incident commander", UserId: "cy", PreviousUserId: "bo"}, decision.Timeline[0].GetRole())
+	assert.Equal(t, "Ana made Cy Incident commander", incidents.Summary(decision.Timeline[0], named))
+}
+
+func TestGivingARoleToWhoeverHoldsItChangesNothing(t *testing.T) {
+	assert.Nil(t, incidents.HoldRole(incidentAt(1, 1), commander(), "bo", "bo", murphy.UserActor("ana"), murphy.Now()))
+	assert.Nil(t, incidents.HoldRole(incidentAt(1, 1), commander(), "", "", murphy.UserActor("ana"), murphy.Now()), "clearing a role nobody holds")
+}
+
+func TestClearingARoleSaysWhoLostIt(t *testing.T) {
+	role := commander()
+
+	decision := incidents.HoldRole(incidentAt(1, 1), role, "", "bo", murphy.UserActor("ana"), murphy.Now())
+
+	assert.Equal(t, &incidents.Holding{RoleID: role.GetId()}, decision.Hold)
+	assert.Equal(t, "Ana removed Bo as Incident commander", incidents.Summary(decision.Timeline[0], named))
+}
+
+func TestARoleForSomeoneNotYetPagedPagesThem(t *testing.T) {
+	notPaged := incidents.RolePage(commander(), "bo", false, murphy.UserActor("ana"))
+
+	assert.Equal(t, []*murphy.EscalationTarget{{Type: murphy.EscalationTargetType_ESCALATION_TARGET_TYPE_USER, Id: "bo"}}, notPaged.GetTargets())
+	assert.Equal(t, "You're the Incident commander on this incident.", notPaged.GetMessage())
+	assert.Nil(t, incidents.RolePage(commander(), "bo", true, murphy.UserActor("ana")), "someone already paged is not paged again")
 }

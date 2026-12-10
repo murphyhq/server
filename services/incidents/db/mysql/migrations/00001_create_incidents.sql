@@ -60,7 +60,7 @@ CREATE TABLE timeline_entries (
   created_at DATETIME(6) NOT NULL,
   CONSTRAINT timeline_entries_pkey PRIMARY KEY (id),
   CONSTRAINT timeline_entries_incident_id_fkey FOREIGN KEY (incident_id) REFERENCES incidents (id) ON DELETE CASCADE,
-  CONSTRAINT timeline_entries_type_check CHECK (type IN ('triggered', 'alerted', 'acknowledged', 'resolved', 'escalated', 'escalation_skipped', 'escalation_exhausted', 'notified', 'notification_failed', 'note', 'paged'))
+  CONSTRAINT timeline_entries_type_check CHECK (type IN ('triggered', 'alerted', 'acknowledged', 'resolved', 'escalated', 'escalation_skipped', 'escalation_exhausted', 'notified', 'notification_failed', 'note', 'paged', 'role'))
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
 
 CREATE INDEX timeline_entries_incident_id_id_idx ON timeline_entries (incident_id, id);
@@ -121,3 +121,17 @@ CREATE TABLE incident_roles (
   CONSTRAINT incident_roles_pkey PRIMARY KEY (id),
   CONSTRAINT incident_roles_name_key UNIQUE (name)
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
+
+CREATE TABLE incident_role_holders (
+  id CHAR(36) NOT NULL,
+  incident_id CHAR(36) NOT NULL,
+  role_id CHAR(36) NOT NULL,
+  user_id CHAR(36) NOT NULL,
+  created_at DATETIME(6) NOT NULL,
+  CONSTRAINT incident_role_holders_pkey PRIMARY KEY (id),
+  CONSTRAINT incident_role_holders_incident_id_fkey FOREIGN KEY (incident_id) REFERENCES incidents (id) ON DELETE CASCADE,
+  CONSTRAINT incident_role_holders_role_id_fkey FOREIGN KEY (role_id) REFERENCES incident_roles (id) ON DELETE CASCADE,
+  CONSTRAINT incident_role_holders_incident_id_role_id_key UNIQUE (incident_id, role_id)
+) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
+
+CREATE INDEX incident_role_holders_role_id_idx ON incident_role_holders (role_id);

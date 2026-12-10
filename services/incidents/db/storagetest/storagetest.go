@@ -419,6 +419,44 @@ func Run(t *testing.T, open func(t *testing.T) incidents.Repository) {
 		assert.Equal(t, other.Decision.Incident.GetServiceId(), counted[0].ServiceID, "ana is assigned only to the other incident now")
 	})
 
+	t.Run("each role has one holder on an incident, and its holders go with the role", func(t *testing.T) {
+		repo := open(t)
+		outcome := opened(murphy.NewID(), "disk-full")
+		_, err := repo.Record(t.Context(), outcome)
+		require.NoError(t, err)
+		commander, scribe := role("Incident commander"), role("Scribe")
+		require.NoError(t, repo.CreateRole(t.Context(), commander))
+		require.NoError(t, repo.CreateRole(t.Context(), scribe))
+		incident, bo, cy := outcome.Decision.Incident, murphy.NewID(), murphy.NewID()
+		hold(t, repo, incident, scribe, bo, "")
+		hold(t, repo, incident, commander, bo, "")
+		hold(t, repo, incident, commander, cy, bo)
+
+		held, err := repo.RoleHoldersOf(t.Context(), incident.GetId())
+		require.NoError(t, err)
+		found, holder, paged, err := repo.RoleOnIncident(t.Context(), incident.GetId(), commander.GetId(), bo)
+		require.NoError(t, err)
+		_, _, _, unknown := repo.RoleOnIncident(t.Context(), incident.GetId(), murphy.NewID(), bo)
+		hold(t, repo, incident, scribe, "", bo)
+		require.NoError(t, repo.DeleteRole(t.Context(), commander.GetId()))
+		left, err := repo.RoleHoldersOf(t.Context(), incident.GetId())
+		require.NoError(t, err)
+		timeline, err := repo.ListTimeline(t.Context(), incident.GetId())
+		require.NoError(t, err)
+
+		assert.Equal(t, []*murphy.IncidentRoleHolder{
+			{RoleId: commander.GetId(), RoleName: "Incident commander", UserId: cy},
+			{RoleId: scribe.GetId(), RoleName: "Scribe", UserId: bo},
+		}, held, "cy replaced bo as commander, in the order the roles were created")
+		assert.True(t, proto.Equal(commander, found), "got %v", found)
+		assert.Equal(t, cy, holder)
+		assert.False(t, paged, "bo holds a role but was never paged")
+		assert.ErrorIs(t, unknown, murphy.ErrNotFound)
+		assert.Empty(t, left, "the scribe was cleared, and the commander went with its role")
+		require.Len(t, timeline, 5)
+		assert.Equal(t, "Incident commander", timeline[2].GetRole().GetRoleName(), "the timeline names the role as it was")
+	})
+
 	t.Run("an instance is open until its episode resolves, and a new episode is a new instance", func(t *testing.T) {
 		repo := open(t)
 		outcome := opened(murphy.NewID(), "disk-full")
@@ -559,6 +597,13 @@ func joined(incident *murphy.Incident, messageID string) *incidents.Change {
 func assign(t *testing.T, repo incidents.Repository, incidentID string, assignment *incidents.Assignment) {
 	t.Helper()
 	_, err := repo.Record(t.Context(), &incidents.Change{IncidentID: incidentID, Decision: &incidents.Decision{Assign: assignment}})
+	require.NoError(t, err)
+}
+
+func hold(t *testing.T, repo incidents.Repository, incident *murphy.Incident, role *murphy.IncidentRole, userID, holder string) {
+	t.Helper()
+	decision := incidents.HoldRole(incident, role, userID, holder, murphy.UserActor(murphy.NewID()), murphy.Now())
+	_, err := repo.Record(t.Context(), &incidents.Change{IncidentID: incident.GetId(), Decision: decision})
 	require.NoError(t, err)
 }
 

@@ -23,6 +23,8 @@ type Tx interface {
 	DeleteAssignees(ctx context.Context, incidentID string) error
 	DeleteAssigneesAmong(ctx context.Context, incidentID string, userIDs []string) error
 	CreateAssignees(ctx context.Context, incidentID string, userIDs []string, at time.Time) error
+	DeleteRoleHolder(ctx context.Context, incidentID, roleID string) error
+	CreateRoleHolder(ctx context.Context, incidentID, roleID, userID string, at time.Time) error
 	DeleteTimers(ctx context.Context, incidentID string) error
 	CreateScheduledMessages(ctx context.Context, messages []*incidents.ScheduledMessage, at time.Time) error
 	LockDueMessages(ctx context.Context, now time.Time, limit int) ([]*incidents.ScheduledMessage, error)
@@ -41,6 +43,8 @@ type Engine[T Tx] interface {
 	ListRoles(ctx context.Context, before string, limit int) ([]*murphy.IncidentRole, error)
 	UpdateRole(ctx context.Context, role *murphy.IncidentRole) error
 	DeleteRole(ctx context.Context, id string) error
+	RoleHoldersOf(ctx context.Context, incidentID string) ([]*murphy.IncidentRoleHolder, error)
+	RoleOnIncident(ctx context.Context, incidentID, roleID, userID string) (role *murphy.IncidentRole, holder string, paged bool, err error)
 	PolicyOfIncident(ctx context.Context, id, userID string) (policyID string, paged bool, err error)
 	LatestFiringAt(ctx context.Context, incidentID string) (time.Time, error)
 	OpenInstances(ctx context.Context, incidentID string) ([]string, error)
@@ -102,6 +106,11 @@ func (r *Repository[T]) Record(ctx context.Context, change *incidents.Change) (r
 				return err
 			}
 		}
+		if hold := decision.GetHold(); hold != nil {
+			if err := holdIn(ctx, tx, change.IncidentID, hold, now); err != nil {
+				return err
+			}
+		}
 		messages, err := scheduledMessages(ctx, decision)
 		if err != nil {
 			return err
@@ -125,6 +134,16 @@ func assignIn[T Tx](ctx context.Context, tx T, incidentID string, assign *incide
 		return err
 	}
 	return tx.CreateAssignees(ctx, incidentID, users, at)
+}
+
+func holdIn[T Tx](ctx context.Context, tx T, incidentID string, hold *incidents.Holding, at time.Time) error {
+	if err := tx.DeleteRoleHolder(ctx, incidentID, hold.RoleID); err != nil {
+		return err
+	}
+	if hold.UserID == "" {
+		return nil
+	}
+	return tx.CreateRoleHolder(ctx, incidentID, hold.RoleID, hold.UserID, at)
 }
 
 func scheduledMessages(ctx context.Context, decision *incidents.Decision) ([]*incidents.ScheduledMessage, error) {

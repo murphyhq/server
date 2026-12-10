@@ -146,3 +146,26 @@ WHERE id = sqlc.arg(id);
 -- name: DeleteIncidentRole :execrows
 DELETE FROM incident_roles
 WHERE id = sqlc.arg(id);
+
+-- name: DeleteRoleHolder :exec
+DELETE FROM incident_role_holders
+WHERE incident_id = sqlc.arg(incident_id) AND role_id = sqlc.arg(role_id);
+
+-- name: CreateRoleHolder :exec
+INSERT INTO incident_role_holders (id, incident_id, role_id, user_id, created_at)
+VALUES (sqlc.arg(id), sqlc.arg(incident_id), sqlc.arg(role_id), sqlc.arg(user_id), sqlc.arg(created_at));
+
+-- name: RoleHoldersOf :many
+SELECT h.role_id, r.name AS role_name, h.user_id
+FROM incident_role_holders AS h
+JOIN incident_roles AS r ON r.id = h.role_id
+WHERE h.incident_id = sqlc.arg(incident_id)
+ORDER BY r.id;
+
+-- name: RoleOnIncident :one
+SELECT r.id, r.name, r.description, r.created_at, r.updated_at,
+  h.user_id AS holder_id,
+  EXISTS (SELECT 1 FROM incident_pages AS p WHERE p.incident_id = sqlc.arg(incident_id) AND p.user_id = sqlc.arg(user_id)) AS paged
+FROM incident_roles AS r
+LEFT JOIN incident_role_holders AS h ON h.role_id = r.id AND h.incident_id = sqlc.arg(incident_id)
+WHERE r.id = sqlc.arg(role_id);

@@ -74,10 +74,11 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := seedIncidentRoles(ctx, api); err != nil {
+	roles, err := seedIncidentRoles(ctx, api)
+	if err != nil {
 		return err
 	}
-	if err := seedIncidents(ctx, api, s.IngestURL, keys); err != nil {
+	if err := seedIncidents(ctx, api, s.IngestURL, keys, roles); err != nil {
 		return err
 	}
 	return seedDogfood(ctx, api, policies["platform"], s.Dogfood)

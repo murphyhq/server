@@ -30,6 +30,8 @@ type Repository interface {
 	ListRoles(ctx context.Context, before string, limit int) ([]*murphy.IncidentRole, error)
 	UpdateRole(ctx context.Context, role *murphy.IncidentRole) error
 	DeleteRole(ctx context.Context, id string) error
+	RoleHoldersOf(ctx context.Context, incidentID string) ([]*murphy.IncidentRoleHolder, error)
+	RoleOnIncident(ctx context.Context, incidentID, roleID, userID string) (role *murphy.IncidentRole, holder string, paged bool, err error)
 	LatestFiringAt(ctx context.Context, incidentID string) (time.Time, error)
 	OpenInstances(ctx context.Context, incidentID string) ([]string, error)
 	PurgeHandledMessages(ctx context.Context, before time.Time) (int64, error)
@@ -45,6 +47,10 @@ type Catalog interface {
 type Policies interface {
 	CurrentVersion(ctx context.Context, id string) (int32, error)
 	GetPolicyVersion(ctx context.Context, id string, version int32) (*murphy.EscalationPolicy, error)
+}
+
+type People interface {
+	ActiveUsers(ctx context.Context, ids []string) (map[string]bool, error)
 }
 
 type Change struct {
@@ -82,11 +88,12 @@ type Service struct {
 	repo     Repository
 	catalog  Catalog
 	policies Policies
+	people   People
 	versions sync.Map
 }
 
-func New(repo Repository, catalog Catalog, policies Policies) *Service {
-	return &Service{repo: repo, catalog: catalog, policies: policies}
+func New(repo Repository, catalog Catalog, policies Policies, people People) *Service {
+	return &Service{repo: repo, catalog: catalog, policies: policies, people: people}
 }
 
 func (s *Service) AlertReceived(ctx context.Context, messageID string, alert *murphy.Alert) (err error) {
@@ -238,6 +245,83 @@ func (s *Service) AddNote(ctx context.Context, id, text string, actor *murphy.Ac
 		return nil, err
 	}
 	return decision.Timeline[0], nil
+}
+
+func (s *Service) HoldRole(ctx context.Context, id, roleID, userID string, actor *murphy.Actor) (_ *murphy.Incident, _ *murphy.ManualPage, err error) {
+	ctx, span := tracer.Span(ctx)
+	ctx = span.Set(ctx, telemetry.WithField("incident.id", id), telemetry.WithField("incident_role.id", roleID))
+	defer span.End(&err)
+
+	if err := murphy.LookupID("user", userID); err != nil {
+		return nil, nil, err
+	}
+	incident, role, holder, paged, err := s.roleOf(ctx, id, roleID, userID)
+	if err != nil {
+		return nil, nil, err
+	}
+	active, err := s.people.ActiveUsers(ctx, []string{userID})
+	if err != nil {
+		return nil, nil, fmt.Errorf("find active users: %w", err)
+	}
+	if !active[userID] {
+		return nil, nil, &murphy.FieldError{Field: "user", Reason: "must be an active person"}
+	}
+	if err := s.hold(ctx, id, HoldRole(incident, role, userID, holder, actor, murphy.Now())); err != nil {
+		return nil, nil, err
+	}
+	return incident, RolePage(role, userID, paged, actor), nil
+}
+
+func (s *Service) ClearRole(ctx context.Context, id, roleID string, actor *murphy.Actor) (err error) {
+	ctx, span := tracer.Span(ctx)
+	ctx = span.Set(ctx, telemetry.WithField("incident.id", id), telemetry.WithField("incident_role.id", roleID))
+	defer span.End(&err)
+
+	incident, role, holder, _, err := s.roleOf(ctx, id, roleID, "")
+	if err != nil {
+		return err
+	}
+	return s.hold(ctx, id, HoldRole(incident, role, "", holder, actor, murphy.Now()))
+}
+
+func (s *Service) hold(ctx context.Context, id string, decision *Decision) error {
+	if decision == nil {
+		return nil
+	}
+	return s.record(ctx, &Change{IncidentID: id, Decision: decision})
+}
+
+func (s *Service) roleOf(ctx context.Context, id, roleID, userID string) (*murphy.Incident, *murphy.IncidentRole, string, bool, error) {
+	if err := murphy.LookupID("incident", id); err != nil {
+		return nil, nil, "", false, err
+	}
+	if err := murphy.LookupID("incident role", roleID); err != nil {
+		return nil, nil, "", false, err
+	}
+	incident, err := s.repo.GetIncident(ctx, id)
+	if err != nil {
+		return nil, nil, "", false, fmt.Errorf("get incident: %w", err)
+	}
+	if !incident.Open() {
+		return nil, nil, "", false, &murphy.FieldError{Field: "status", Reason: "a resolved incident's roles can't change"}
+	}
+	role, holder, paged, err := s.repo.RoleOnIncident(ctx, id, roleID, userID)
+	if err != nil {
+		return nil, nil, "", false, fmt.Errorf("get incident role: %w", err)
+	}
+	return incident, role, holder, paged, nil
+}
+
+func (s *Service) RolesOf(ctx context.Context, id string) (_ []*murphy.IncidentRoleHolder, err error) {
+	ctx, span := tracer.Span(ctx)
+	ctx = span.Set(ctx, telemetry.WithField("incident.id", id))
+	defer span.End(&err)
+
+	holders, err := s.repo.RoleHoldersOf(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("find who holds the incident's roles: %w", err)
+	}
+	return holders, nil
 }
 
 func (s *Service) Acknowledge(ctx context.Context, id string, actor *murphy.Actor) (_ *murphy.Incident, err error) {
