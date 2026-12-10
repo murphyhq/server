@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -19,6 +20,7 @@ import (
 const MailPort = 1025
 
 type Mail struct {
+	ID      string
 	Subject string
 	From    struct{ Address string }
 	To      []struct{ Address string }
@@ -41,6 +43,22 @@ func (b *Mailbox) WaitForMail(count int) []Mail {
 		assert.Len(c, found, count, "mail to %s", b.address)
 	}, Settle, tick)
 	return found
+}
+
+func (b *Mailbox) Link(mail Mail, label string) string {
+	b.t.Helper()
+	response, err := http.Get(mailpitURL + "/api/v1/message/" + mail.ID)
+	require.NoError(b.t, err)
+	defer func() { _ = response.Body.Close() }()
+	var message struct{ Text string }
+	require.NoError(b.t, json.NewDecoder(response.Body).Decode(&message))
+	for _, line := range strings.Split(message.Text, "\n") {
+		if link, found := strings.CutPrefix(strings.TrimSpace(line), label+": "); found {
+			return link
+		}
+	}
+	require.Failf(b.t, "no link in the mail", "%q in %q", label, message.Text)
+	return ""
 }
 
 func (b *Mailbox) GetsNoMoreFor(count int, wait time.Duration) {

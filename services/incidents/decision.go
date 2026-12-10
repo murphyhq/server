@@ -111,6 +111,16 @@ func RolePage(role *murphy.IncidentRole, userID string, paged bool, actor *murph
 	}
 }
 
+func LinkRefusal(incident *murphy.Incident, active bool) error {
+	switch {
+	case !active:
+		return &murphy.FieldError{Field: "link", Reason: "you're no longer active in Murphy, so this link can't act for you"}
+	case !incident.Open():
+		return &murphy.FieldError{Field: "link", Reason: fmt.Sprintf("#%d is already resolved, so there's nothing left to do", incident.GetNumber())}
+	}
+	return nil
+}
+
 func newIncident(service *murphy.Service, title string, urgency murphy.Urgency, now *timestamppb.Timestamp) *murphy.Incident {
 	return &murphy.Incident{
 		Id:                 murphy.NewID(),

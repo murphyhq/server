@@ -5,9 +5,13 @@ import (
 	"context"
 	"crypto/x509"
 	"fmt"
+	"html/template"
 	"mime"
+	"mime/multipart"
 	"mime/quotedprintable"
 	"net/mail"
+	"net/textproto"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -20,6 +24,7 @@ import (
 
 type Emails struct {
 	roots  *x509.CertPool
+	links  *notifications.EmailLinks
 	active atomic.Pointer[transport]
 }
 
@@ -30,8 +35,8 @@ type transport struct {
 
 var _ notifications.Provider = (*Emails)(nil)
 
-func New(roots *x509.CertPool) *Emails {
-	return &Emails{roots: roots}
+func New(roots *x509.CertPool, links *notifications.EmailLinks) *Emails {
+	return &Emails{roots: roots, links: links}
 }
 
 func (e *Emails) Use(ctx context.Context, provider *murphy.EmailProvider, secret string) (err error) {
@@ -69,19 +74,46 @@ func (e *Emails) Send(ctx context.Context, notification *murphy.Notification) (e
 	if err != nil {
 		return &notifications.RefusedError{Reason: "the contact method isn't an email address"}
 	}
-	err = current.server.Send(ctx, current.from.Address, to.Address, Message(current.from, to, notification, time.Now()))
+	err = current.server.Send(ctx, current.from.Address, to.Address, Message(current.from, to, notification, e.links, time.Now()))
 	if smtp.Permanent(err) {
 		return &notifications.RefusedError{Reason: err.Error()}
 	}
 	return err
 }
 
-func Message(from, to *mail.Address, notification *murphy.Notification, at time.Time) []byte {
+var emailPage = template.Must(template.New("email").Parse(`<!doctype html>
+<html lang="en">
+<body style="margin:0;padding:24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:16px;line-height:1.5;color:#111827">
+{{range .Lines}}{{if .}}<p style="margin:0 0 4px">{{.}}</p>{{else}}<div style="height:12px"></div>{{end}}
+{{end}}{{if .Acknowledge}}<p style="margin:24px 0 0">
+<a href="{{.Acknowledge}}" style="display:inline-block;padding:10px 20px;margin:0 8px 8px 0;border-radius:6px;background:#111827;color:#ffffff;text-decoration:none;font-weight:600">Acknowledge</a>
+<a href="{{.Resolve}}" style="display:inline-block;padding:9px 19px;margin:0 8px 8px 0;border-radius:6px;border:1px solid #111827;color:#111827;text-decoration:none;font-weight:600">Resolve</a>
+</p>
+{{end}}</body>
+</html>
+`))
+
+type emailView struct {
+	Lines                []string
+	Acknowledge, Resolve string
+}
+
+func Message(from, to *mail.Address, notification *murphy.Notification, links *notifications.EmailLinks, at time.Time) []byte {
 	words := notifications.WordsFor(notification)
+	view := emailView{Lines: words.Lines}
+	text := words.Lines
+	if links != nil && notification.GetReason() == murphy.NotificationReason_NOTIFICATION_REASON_PAGED && notification.GetIncident() != nil {
+		view.Acknowledge = links.For(notification, murphy.EmailActionKind_EMAIL_ACTION_KIND_ACKNOWLEDGE, at)
+		view.Resolve = links.For(notification, murphy.EmailActionKind_EMAIL_ACTION_KIND_RESOLVE, at)
+		text = append(slices.Clone(text), "", "Acknowledge: "+view.Acknowledge, "Resolve: "+view.Resolve)
+	}
+	var page bytes.Buffer
+	_ = emailPage.Execute(&page, view)
 	subject := "[Murphy] " + words.Title
 	_, domain, _ := strings.Cut(from.Address, "@")
 
 	var out bytes.Buffer
+	parts := multipart.NewWriter(&out)
 	header := func(name, value string) { fmt.Fprintf(&out, "%s: %s\r\n", name, value) }
 	header("From", from.String())
 	header("To", to.String())
@@ -90,12 +122,20 @@ func Message(from, to *mail.Address, notification *murphy.Notification, at time.
 	header("Message-ID", fmt.Sprintf("<%s@%s>", notification.GetId(), domain))
 	header("Auto-Submitted", "auto-generated")
 	header("MIME-Version", "1.0")
-	header("Content-Type", "text/plain; charset=utf-8")
-	header("Content-Transfer-Encoding", "quoted-printable")
+	header("Content-Type", "multipart/alternative; boundary="+parts.Boundary())
 	out.WriteString("\r\n")
-
-	body := quotedprintable.NewWriter(&out)
-	_, _ = body.Write([]byte(strings.Join(words.Lines, "\r\n") + "\r\n"))
-	_ = body.Close()
+	writePart(parts, "text/plain", strings.Join(text, "\r\n")+"\r\n")
+	writePart(parts, "text/html", page.String())
+	_ = parts.Close()
 	return out.Bytes()
+}
+
+func writePart(parts *multipart.Writer, kind, content string) {
+	part, _ := parts.CreatePart(textproto.MIMEHeader{
+		"Content-Type":              {kind + "; charset=utf-8"},
+		"Content-Transfer-Encoding": {"quoted-printable"},
+	})
+	body := quotedprintable.NewWriter(part)
+	_, _ = body.Write([]byte(content))
+	_ = body.Close()
 }

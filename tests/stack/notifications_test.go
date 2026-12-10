@@ -263,6 +263,24 @@ func TestAPageReachesSomeoneByEmail(t *testing.T) {
 	incident.WaitFor(murphytest.Summaries(client.TimelineEntryTypeNotified, "Paged "+ana.Name+" by email"))
 }
 
+func TestALinkInAPageEmailAcknowledgesAsWhoeverWasPaged(t *testing.T) {
+	m := murphytest.New(t)
+	m.EmailThroughMailpit()
+	ana := m.User()
+	incident := m.Service(murphytest.Pages(ana.Target())).Fire("disk-full")
+	mail := ana.Mailbox().WaitForMail(1)
+	link := ana.Mailbox().Link(mail[0], "Acknowledge")
+
+	shown := m.Follow(http.MethodGet, link)
+	incident.WaitFor(murphytest.Status(client.IncidentStatusTriggered))
+	done := m.Follow(http.MethodPost, link)
+
+	assert.Contains(t, shown, "You&#39;re doing this as "+ana.Name)
+	assert.Contains(t, done, "Acknowledged #")
+	incident.WaitFor(murphytest.Status(client.IncidentStatusAcknowledged), murphytest.Summaries(client.TimelineEntryTypeAcknowledged, "Acknowledged by "+ana.Name))
+	assert.Contains(t, m.Follow(http.MethodGet, link+"x"), "This link can&#39;t be used")
+}
+
 func TestAPasswordOutsideWhatTheInstallAllowsFailsTheEmailProvider(t *testing.T) {
 	m := murphytest.New(t)
 

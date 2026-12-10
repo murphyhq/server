@@ -305,6 +305,29 @@ func (s *Service) RolesOf(ctx context.Context, id string) (_ []*murphy.IncidentR
 	return holders, nil
 }
 
+func (s *Service) ActOnLink(ctx context.Context, action *murphy.EmailAction, confirmed bool) (_ *murphy.Incident, err error) {
+	ctx, span := tracer.Span(ctx)
+	ctx = span.Set(ctx, telemetry.WithField("incident.id", action.GetIncidentId()), telemetry.WithField("user.id", action.GetUserId()))
+	defer span.End(&err)
+
+	incident, err := s.repo.GetIncident(ctx, action.GetIncidentId())
+	if err != nil {
+		return nil, fmt.Errorf("get incident: %w", err)
+	}
+	active, err := s.people.ActiveUsers(ctx, []string{action.GetUserId()})
+	if err != nil {
+		return nil, fmt.Errorf("find active users: %w", err)
+	}
+	if err := LinkRefusal(incident, active[action.GetUserId()]); err != nil || !confirmed {
+		return incident, err
+	}
+	actor := murphy.UserActor(action.GetUserId())
+	if action.GetKind() == murphy.EmailActionKind_EMAIL_ACTION_KIND_RESOLVE {
+		return s.Resolve(ctx, incident.GetId(), actor)
+	}
+	return s.Acknowledge(ctx, incident.GetId(), actor)
+}
+
 func (s *Service) Acknowledge(ctx context.Context, id string, actor *murphy.Actor) (_ *murphy.Incident, err error) {
 	ctx, span := tracer.Span(ctx)
 	ctx = span.Set(ctx, telemetry.WithField("incident.id", id))

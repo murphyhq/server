@@ -124,7 +124,11 @@ func New(ctx context.Context, s Settings) (_ *App, err error) {
 	if err != nil {
 		return nil, err
 	}
-	emails := email.New(roots)
+	var links *notifications.EmailLinks
+	if s.PublicURL != "" {
+		links = notifications.NewEmailLinks(keys[0], s.PublicURL)
+	}
+	emails := email.New(roots, links)
 	providers := map[murphy.ContactMethodType]notifications.Provider{
 		murphy.ContactMethodType_CONTACT_METHOD_TYPE_WEBHOOK: webhook.New(keys, s.WebhookAllowedNetworks),
 		murphy.ContactMethodType_CONTACT_METHOD_TYPE_EMAIL:   emails,
