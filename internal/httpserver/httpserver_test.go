@@ -43,6 +43,9 @@ func serve(t *testing.T) (*httptest.Server, *tracetest.InMemoryExporter) {
 	exporter := traced(t)
 
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /links/{token}", func(w http.ResponseWriter, r *http.Request) {
+		httpserver.WriteError(w, r, &murphy.NotFoundError{Entity: "link"})
+	})
 	mux.HandleFunc("GET /things/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if r.PathValue("id") == "broken" {
 			httpserver.WriteError(w, r, errors.New("database unavailable"))
@@ -90,6 +93,20 @@ func TestRequestsAreTracedAndAnswerWithTheirTraceID(t *testing.T) {
 	assert.Equal(t, "GET /things/{id}", recorded.Name)
 	assert.Contains(t, recorded.Attributes, attributeOf("http.route", "/things/{id}"))
 	assert.Equal(t, codes.Unset, recorded.Status.Code, "a 4xx is not a server failure")
+}
+
+func TestSecretsInTheURLStayOutOfTraces(t *testing.T) {
+	server, exporter := serve(t)
+
+	get(t, server.URL+"/links/s3cr3t?code=0n3t1me&state=abc", nil)
+
+	recorded := span(t, exporter)
+	assert.Contains(t, recorded.Attributes, attributeOf("url.path", "/links/{token}"))
+	assert.Contains(t, recorded.Attributes, attributeOf("url.query", "code=REDACTED&state=abc"))
+	for _, attribute := range recorded.Attributes {
+		assert.NotContains(t, attribute.Value.String(), "s3cr3t", attribute.Key)
+		assert.NotContains(t, attribute.Value.String(), "0n3t1me", attribute.Key)
+	}
 }
 
 func TestRequestsContinueTheCallersTrace(t *testing.T) {

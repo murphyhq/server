@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -102,6 +103,7 @@ func observe(next http.Handler) http.Handler {
 			telemetry.Standard("http.response.status_code", recorder.status),
 			telemetry.WithField("duration_ms", time.Since(start).Milliseconds()),
 		}, clientFields(r)...)
+		hideSecrets(trace.SpanFromContext(ctx), r)
 		if _, route, ok := strings.Cut(r.Pattern, " "); ok {
 			trace.SpanFromContext(ctx).SetAttributes(attribute.String("http.route", route))
 			if labeler, ok := otelhttp.LabelerFromContext(ctx); ok {
@@ -167,4 +169,32 @@ func clean(value string) string {
 		runes = runes[:64]
 	}
 	return string(runes)
+}
+
+var secretParameters = []string{"token", "code"}
+
+func hideSecrets(span trace.Span, r *http.Request) {
+	_, route, _ := strings.Cut(r.Pattern, " ")
+	segments, placeholders := strings.Split(r.URL.Path, "/"), strings.Split(route, "/")
+	hidden := false
+	for i, placeholder := range placeholders {
+		name, wildcard := strings.CutPrefix(placeholder, "{")
+		if wildcard && i < len(segments) && slices.Contains(secretParameters, strings.TrimSuffix(name, "}")) {
+			segments[i], hidden = placeholder, true
+		}
+	}
+	if hidden {
+		span.SetAttributes(attribute.String("url.path", strings.Join(segments, "/")))
+	}
+	query := r.URL.Query()
+	secret := false
+	for _, name := range secretParameters {
+		if query.Has(name) {
+			query.Set(name, "REDACTED")
+			secret = true
+		}
+	}
+	if secret {
+		span.SetAttributes(attribute.String("url.query", query.Encode()))
+	}
 }
