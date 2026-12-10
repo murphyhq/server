@@ -181,7 +181,7 @@ func shiftsSinceTheRotationStarted(items []client.Shift) []shift {
 
 func TestSomeoneHearsTheirShiftEndedAndThatTheNextStartsInAnHour(t *testing.T) {
 	m := murphytest.New(t)
-	ana := m.User(murphytest.WithWebhook(), murphytest.Wants(client.ShiftReminders, client.Webhook))
+	ana := m.User(murphytest.WithWebhook(), murphytest.Wants(client.ShiftReminders, client.ContactMethodTypeWebhook))
 	bo := m.User()
 	handoff := time.Now().Add(10 * time.Second).Truncate(time.Second)
 	schedule := createSchedule(t, m, client.ScheduleInput{
@@ -198,8 +198,8 @@ func TestSomeoneHearsTheirShiftEndedAndThatTheNextStartsInAnHour(t *testing.T) {
 
 func TestACoverTellsWhoCoversAndWhoseShiftItTakesAndSoDoesRemovingIt(t *testing.T) {
 	m := murphytest.New(t)
-	ana := m.User(murphytest.WithWebhook(), murphytest.Wants(client.Covers, client.Webhook))
-	bo := m.User(murphytest.WithWebhook(), murphytest.Wants(client.Covers, client.Webhook))
+	ana := m.User(murphytest.WithWebhook(), murphytest.Wants(client.Covers, client.ContactMethodTypeWebhook))
+	bo := m.User(murphytest.WithWebhook(), murphytest.Wants(client.Covers, client.ContactMethodTypeWebhook))
 	schedule := createSchedule(t, m, client.ScheduleInput{
 		Name:   m.Name("schedule"),
 		Layers: []client.Layer{{TurnLengthSeconds: 7 * 24 * 60 * 60, StartsAt: time.Now().Add(-time.Hour), Participants: references(bo.ID)}},

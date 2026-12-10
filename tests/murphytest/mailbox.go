@@ -92,34 +92,53 @@ func MailCA(t T) *x509.CertPool {
 	return roots
 }
 
-func Mailpit(secret string) client.EmailProviderInput {
-	return client.EmailProviderInput{
-		Type: client.Smtp, From: "Murphy <murphy@murphy.test>", Host: MailServerFromMurphy, Port: MailPort,
-		Username: new("murphy"), Secret: &secret,
+func Mailpit(secret string) client.ConnectionInput {
+	return client.ConnectionInput{
+		Name: "Mailpit", Type: client.ConnectionTypeEmail, Secret: &secret,
+		Email: client.EmailSettings{From: "Murphy <murphy@murphy.test>", Host: MailServerFromMurphy, Port: MailPort, Username: new("murphy")},
 	}
 }
 
 func (m *Murphy) EmailThroughMailpit() {
 	m.t.Helper()
-	m.SetEmailProvider(Mailpit("env://MURPHY_SECRET_SMTP_PASSWORD"))
-	m.WaitForEmailProvider(client.EmailProviderStatusReady)
+	m.SetEmailConnection(Mailpit("env://MURPHY_SECRET_SMTP_PASSWORD"))
+	m.WaitForEmailConnection(client.ConnectionStatusReady)
 }
 
-func (m *Murphy) SetEmailProvider(input client.EmailProviderInput) {
+func (m *Murphy) SetEmailConnection(input client.ConnectionInput) {
 	m.t.Helper()
-	set, err := m.API.SetEmailProviderWithResponse(m.t.Context(), input)
-	m.ok(set, err, "set the email provider")
+	if m.emailConnection() == nil {
+		created, err := m.API.CreateConnectionWithResponse(m.t.Context(), nil, input)
+		require.NoError(m.t, err)
+		if created.StatusCode() == http.StatusCreated {
+			return
+		}
+	}
+	updated, err := m.API.UpdateConnectionWithResponse(m.t.Context(), m.emailConnection().Id, input)
+	m.ok(updated, err, "update the email connection")
 }
 
-func (m *Murphy) WaitForEmailProvider(status client.EmailProviderStatus) client.EmailProvider {
+func (m *Murphy) WaitForEmailConnection(status client.ConnectionStatus) client.Connection {
 	m.t.Helper()
-	var last client.EmailProvider
+	var last client.Connection
 	require.EventuallyWithT(m.t, func(c *assert.CollectT) {
-		got, err := m.API.GetEmailProviderWithResponse(m.t.Context())
-		if assert.NoError(c, err) && assert.NotNil(c, got.JSON200) {
-			last = *got.JSON200
+		found := m.emailConnection()
+		if assert.NotNil(c, found, "an email connection") {
+			last = *found
 			assert.Equal(c, status, last.Status, last.Problem)
 		}
 	}, Settle, tick)
 	return last
+}
+
+func (m *Murphy) emailConnection() *client.Connection {
+	m.t.Helper()
+	listed, err := m.API.ListConnectionsWithResponse(m.t.Context(), &client.ListConnectionsParams{Limit: new(100)})
+	m.ok(listed, err, "list connections")
+	for _, connection := range listed.JSON200.Items {
+		if connection.Type == client.ConnectionTypeEmail {
+			return &connection
+		}
+	}
+	return nil
 }

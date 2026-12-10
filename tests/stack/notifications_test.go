@@ -25,8 +25,8 @@ func TestAPageReachesEveryContactMethodOfEveryonePaged(t *testing.T) {
 
 	incident.WaitFor(
 		murphytest.Paged(ana),
-		murphytest.Notified(ana, client.Webhook),
-		murphytest.Notified(ana, client.Push),
+		murphytest.Notified(ana, client.ContactMethodTypeWebhook),
+		murphytest.Notified(ana, client.ContactMethodTypePush),
 	)
 	page := ana.Webhook().WaitForWebhooks(1)[0]
 	assert.True(t, page.Verified, "signed with a key the API publishes")
@@ -45,7 +45,7 @@ func TestAPageReachesAPhoneThroughTheRelay(t *testing.T) {
 
 	incident := service.Fire("disk-full")
 
-	incident.WaitFor(murphytest.Paged(ana), murphytest.Notified(ana, client.Push))
+	incident.WaitFor(murphytest.Paged(ana), murphytest.Notified(ana, client.ContactMethodTypePush))
 	push := ana.Phone().WaitForPushes(1)[0]
 	assert.Equal(t, "ios", push.Platform)
 	assert.Equal(t, "page", push.Category)
@@ -60,7 +60,7 @@ func TestAPhoneWhoseTokenIsGoneIsDisabledAndNotTriedAgain(t *testing.T) {
 	service := m.Service(murphytest.Pages(ana.Target()))
 	reason := "the phone is no longer registered for pushes, so it's disabled until the app registers again"
 
-	service.Fire("disk-full").WaitFor(murphytest.NotificationFailedBecause(ana, client.Push, reason))
+	service.Fire("disk-full").WaitFor(murphytest.NotificationFailedBecause(ana, client.ContactMethodTypePush, reason))
 	phone := ana.WaitForDisabledPhone()
 	next := service.Fire("cpu-high")
 
@@ -75,7 +75,7 @@ func TestANewTokenEnablesADisabledPhone(t *testing.T) {
 	phone := ana.WaitForDisabledPhone()
 	ios := client.Ios
 
-	updated, err := ana.Own().UpdateContactMethodWithResponse(t.Context(), phone.Id, client.ContactMethodInput{Type: client.Push, Address: m.Name("device"), Platform: &ios})
+	updated, err := ana.Own().UpdateContactMethodWithResponse(t.Context(), phone.Id, client.ContactMethodInput{Type: client.ContactMethodTypePush, Address: m.Name("device"), Platform: &ios})
 
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, updated.StatusCode())
@@ -90,7 +90,7 @@ func TestTheSameDeadTokenKeepsAPhoneDisabled(t *testing.T) {
 	phone := ana.WaitForDisabledPhone()
 	ios := client.Ios
 
-	updated, err := ana.Own().UpdateContactMethodWithResponse(t.Context(), phone.Id, client.ContactMethodInput{Type: client.Push, Address: phone.Address, Platform: &ios})
+	updated, err := ana.Own().UpdateContactMethodWithResponse(t.Context(), phone.Id, client.ContactMethodInput{Type: client.ContactMethodTypePush, Address: phone.Address, Platform: &ios})
 
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, updated.StatusCode())
@@ -106,12 +106,12 @@ func TestSomeoneOnCallIsPagedThroughTheirSchedule(t *testing.T) {
 
 	incident := service.Fire("disk-full")
 
-	incident.WaitFor(murphytest.PagedVia(ana, primary.Target()), murphytest.Notified(ana, client.Webhook))
+	incident.WaitFor(murphytest.PagedVia(ana, primary.Target()), murphytest.Notified(ana, client.ContactMethodTypeWebhook))
 }
 
 func TestAcknowledgingAndResolvingTellEveryonePaged(t *testing.T) {
 	m := murphytest.New(t)
-	ana := m.User(murphytest.WithWebhook(), murphytest.Wants(client.IncidentUpdates, client.Webhook))
+	ana := m.User(murphytest.WithWebhook(), murphytest.Wants(client.IncidentUpdates, client.ContactMethodTypeWebhook))
 	service := m.Service(murphytest.Pages(ana.Target()))
 	incident := service.Fire("disk-full")
 	ana.Webhook().WaitForWebhooks(1)
@@ -134,7 +134,7 @@ func TestAFailingWebhookIsRetriedUntilItIsSent(t *testing.T) {
 
 	incident := service.Fire("disk-full")
 
-	incident.WaitFor(murphytest.Notified(ana, client.Webhook))
+	incident.WaitFor(murphytest.Notified(ana, client.ContactMethodTypeWebhook))
 	attempts := ana.Webhook().WaitForWebhooks(2)
 	assert.Equal(t, attempts[0].ID, attempts[1].ID, "a retry carries the same webhook-id")
 }
@@ -146,7 +146,7 @@ func TestARefusedWebhookFailsAtOnce(t *testing.T) {
 
 	incident := service.Fire("disk-full")
 
-	incident.WaitFor(murphytest.NotificationFailedBecause(ana, client.Webhook, "the receiver answered 410"))
+	incident.WaitFor(murphytest.NotificationFailedBecause(ana, client.ContactMethodTypeWebhook, "the receiver answered 410"))
 	assert.Len(t, ana.Webhook().Received(), 1, "a refused webhook is not sent again")
 }
 
@@ -175,15 +175,15 @@ func TestALevelThatReachesNobodyMovesOnAtOnce(t *testing.T) {
 	incident.WaitFor(
 		murphytest.Entries(client.TimelineEntryTypeEscalationSkipped, client.TimelineEntryTypeEscalated),
 		murphytest.Paged(bo),
-		murphytest.Notified(bo, client.Webhook),
+		murphytest.Notified(bo, client.ContactMethodTypeWebhook),
 	)
 }
 
 func TestResolvingThroughTheAlertTellsEveryonePaged(t *testing.T) {
 	m := murphytest.New(t)
-	ana := m.User(murphytest.WithWebhook(), murphytest.Wants(client.IncidentUpdates, client.Webhook))
+	ana := m.User(murphytest.WithWebhook(), murphytest.Wants(client.IncidentUpdates, client.ContactMethodTypeWebhook))
 	service := m.Service(murphytest.Pages(ana.Target()))
-	service.Fire("disk-full").WaitFor(murphytest.Notified(ana, client.Webhook))
+	service.Fire("disk-full").WaitFor(murphytest.Notified(ana, client.ContactMethodTypeWebhook))
 
 	service.Recover("disk-full")
 
@@ -198,7 +198,7 @@ func TestAPageGivesUpWhenTheNextLevelIsDue(t *testing.T) {
 
 	incident := service.Fire("disk-full")
 
-	incident.WaitFor(murphytest.NotificationFailedBecause(ana, client.Webhook, "still failing after 2s: the receiver answered 503"))
+	incident.WaitFor(murphytest.NotificationFailedBecause(ana, client.ContactMethodTypeWebhook, "still failing after 2s: the receiver answered 503"))
 }
 
 func TestWebhooksCarryASignatureFromEveryKeyDuringARotation(t *testing.T) {
@@ -233,7 +233,7 @@ func TestAContactMethodMurphyCantSendToYetIsRefused(t *testing.T) {
 	m := murphytest.New(t)
 	ana := m.User()
 
-	created, err := ana.Own().CreateContactMethodWithResponse(t.Context(), nil, client.ContactMethodInput{Type: client.Sms, Address: "+14155550100"})
+	created, err := ana.Own().CreateContactMethodWithResponse(t.Context(), nil, client.ContactMethodInput{Type: client.ContactMethodTypeSms, Address: "+14155550100"})
 
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusBadRequest, created.StatusCode())
@@ -246,7 +246,7 @@ func TestSomeoneNewCanBeReachedAtTheirEmail(t *testing.T) {
 
 	methods := ana.ContactMethods()
 	require.Len(t, methods, 1)
-	assert.Equal(t, client.Email, methods[0].Type)
+	assert.Equal(t, client.ContactMethodTypeEmail, methods[0].Type)
 	assert.Equal(t, ana.Email, methods[0].Address)
 }
 
@@ -281,55 +281,46 @@ func TestALinkInAPageEmailAcknowledgesAsWhoeverWasPaged(t *testing.T) {
 	assert.Contains(t, m.Follow(http.MethodGet, link+"x"), "This link can&#39;t be used")
 }
 
-func TestAPasswordOutsideWhatTheInstallAllowsFailsTheEmailProvider(t *testing.T) {
+func TestAPasswordOutsideWhatTheInstallAllowsFailsTheEmailConnection(t *testing.T) {
 	m := murphytest.New(t)
 
-	m.SetEmailProvider(murphytest.Mailpit("env://SMTP_PASSWORD"))
+	m.SetEmailConnection(murphytest.Mailpit("env://SMTP_PASSWORD"))
 
-	failing := m.WaitForEmailProvider(client.EmailProviderStatusFailing)
+	failing := m.WaitForEmailConnection(client.ConnectionStatusFailing)
 	assert.Contains(t, failing.Problem, "only variables starting with MURPHY_SECRET_")
 }
 
-func TestAnAdminSetsAndRemovesTheEmailProvider(t *testing.T) {
+func TestAnInstallHasOneConnectionOfEachType(t *testing.T) {
 	m := murphytest.New(t)
-	input := client.EmailProviderInput{Type: client.Smtp, From: "Murphy <murphy@example.com>", Host: "smtp.example.com", Port: 587, Username: new("murphy"), Secret: new("env://SMTP_PASSWORD")}
+	m.EmailThroughMailpit()
 
-	set, err := m.API.SetEmailProviderWithResponse(t.Context(), input)
-	require.NoError(t, err)
-	read, err := m.API.GetEmailProviderWithResponse(t.Context())
-	require.NoError(t, err)
-	removed, err := m.API.RemoveEmailProviderWithResponse(t.Context())
-	require.NoError(t, err)
-	gone, err := m.API.GetEmailProviderWithResponse(t.Context())
+	second, err := m.API.CreateConnectionWithResponse(t.Context(), nil, client.ConnectionInput{
+		Name: m.Name("mail"), Type: client.ConnectionTypeEmail, Email: client.EmailSettings{From: "Murphy <murphy@example.com>", Host: "smtp.example.com", Port: 587},
+	})
 	require.NoError(t, err)
 
-	require.Equal(t, http.StatusOK, set.StatusCode())
-	require.Equal(t, http.StatusOK, read.StatusCode())
-	assert.Equal(t, set.JSON200.UpdatedAt, read.JSON200.UpdatedAt)
-	assert.Equal(t, "smtp.example.com", read.JSON200.Host)
-	assert.Equal(t, "env://SMTP_PASSWORD", read.JSON200.Secret)
-	assert.Equal(t, client.EmailProviderStatusPending, set.JSON200.Status, "notifier hasn't checked it yet")
-	assert.Equal(t, http.StatusNoContent, removed.StatusCode())
-	assert.Equal(t, http.StatusNotFound, gone.StatusCode())
+	assert.Equal(t, http.StatusConflict, second.StatusCode())
 }
 
-func TestOnlyAdminsSeeOrChangeTheEmailProvider(t *testing.T) {
+func TestOnlyAdminsSeeOrChangeConnections(t *testing.T) {
 	m := murphytest.New(t)
 	bo := m.ClientWith(m.SessionAs(murphytest.Bo))
 
-	read, err := bo.GetEmailProviderWithResponse(t.Context())
+	read, err := bo.ListConnectionsWithResponse(t.Context(), nil)
 	require.NoError(t, err)
-	set, err := bo.SetEmailProviderWithResponse(t.Context(), client.EmailProviderInput{Type: client.Smtp, From: "murphy@example.com", Host: "smtp.example.com", Port: 587})
+	created, err := bo.CreateConnectionWithResponse(t.Context(), nil, client.ConnectionInput{
+		Name: m.Name("mail"), Type: client.ConnectionTypeEmail, Email: client.EmailSettings{From: "murphy@example.com", Host: "smtp.example.com", Port: 587},
+	})
 	require.NoError(t, err)
 
 	assert.Equal(t, http.StatusForbidden, read.StatusCode())
-	assert.Equal(t, http.StatusForbidden, set.StatusCode())
+	assert.Equal(t, http.StatusForbidden, created.StatusCode())
 }
 
 func TestSomeoneChoosesHowTheyArePagedAndCanGoBackToTheDefault(t *testing.T) {
 	m := murphytest.New(t)
 	ana := m.User(murphytest.WithWebhook())
-	email, hook := ana.ContactMethodOf(client.Email), ana.ContactMethodOf(client.Webhook)
+	email, hook := ana.ContactMethodOf(client.ContactMethodTypeEmail), ana.ContactMethodOf(client.ContactMethodTypeWebhook)
 	steps := client.NotificationRuleInput{Steps: []client.NotificationStep{
 		{ContactMethod: client.Reference{Id: email.Id}, DelaySeconds: 120},
 		{ContactMethod: client.Reference{Id: hook.Id}, DelaySeconds: 0},
@@ -361,7 +352,7 @@ func TestSomeoneChoosesHowTheyArePagedAndCanGoBackToTheDefault(t *testing.T) {
 func TestRulesThatWouldDelayEveryNotificationAreRefused(t *testing.T) {
 	m := murphytest.New(t)
 	ana := m.User()
-	email := ana.ContactMethodOf(client.Email)
+	email := ana.ContactMethodOf(client.ContactMethodTypeEmail)
 
 	set, err := ana.Own().SetNotificationRuleWithResponse(t.Context(), client.High, client.NotificationRuleInput{Steps: []client.NotificationStep{
 		{ContactMethod: client.Reference{Id: email.Id}, DelaySeconds: 300},
@@ -377,7 +368,7 @@ func TestNobodyRoutesTheirPagesToSomeoneElsesContactMethod(t *testing.T) {
 	bo := m.Member(murphytest.Bo)
 
 	set, err := bo.API.SetNotificationRuleWithResponse(t.Context(), client.High, client.NotificationRuleInput{Steps: []client.NotificationStep{
-		{ContactMethod: client.Reference{Id: ana.ContactMethodOf(client.Email).Id}, DelaySeconds: 0},
+		{ContactMethod: client.Reference{Id: ana.ContactMethodOf(client.ContactMethodTypeEmail).Id}, DelaySeconds: 0},
 	}})
 
 	require.NoError(t, err)
@@ -387,10 +378,10 @@ func TestNobodyRoutesTheirPagesToSomeoneElsesContactMethod(t *testing.T) {
 func TestAcknowledgingStopsTheStepsStillWaiting(t *testing.T) {
 	m := murphytest.New(t)
 	m.EmailThroughMailpit()
-	ana := m.User(murphytest.WithWebhook(), murphytest.Wants(client.IncidentUpdates, client.Email))
+	ana := m.User(murphytest.WithWebhook(), murphytest.Wants(client.IncidentUpdates, client.ContactMethodTypeEmail))
 	set, err := ana.Own().SetNotificationRuleWithResponse(t.Context(), client.High, client.NotificationRuleInput{Steps: []client.NotificationStep{
 		{ContactMethod: client.Reference{Id: ana.Webhook().ContactMethodID}, DelaySeconds: 0},
-		{ContactMethod: client.Reference{Id: ana.ContactMethodOf(client.Email).Id}, DelaySeconds: 10},
+		{ContactMethod: client.Reference{Id: ana.ContactMethodOf(client.ContactMethodTypeEmail).Id}, DelaySeconds: 10},
 	}})
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, set.StatusCode())
@@ -435,9 +426,9 @@ func TestSomeoneChoosesHowUpdatesReachThemAndCanGoBackToTheDefault(t *testing.T)
 
 	require.Equal(t, http.StatusOK, before.StatusCode())
 	assert.Equal(t, []client.NotificationPreference{
-		{Kind: client.IncidentUpdates, Channels: []client.ContactMethodType{client.Push}},
-		{Kind: client.ShiftReminders, Channels: []client.ContactMethodType{client.Email, client.Push}},
-		{Kind: client.Covers, Channels: []client.ContactMethodType{client.Email}},
+		{Kind: client.IncidentUpdates, Channels: []client.ContactMethodType{client.ContactMethodTypePush}},
+		{Kind: client.ShiftReminders, Channels: []client.ContactMethodType{client.ContactMethodTypeEmail, client.ContactMethodTypePush}},
+		{Kind: client.Covers, Channels: []client.ContactMethodType{client.ContactMethodTypeEmail}},
 	}, before.JSON200.Items)
 	require.Equal(t, http.StatusOK, off.StatusCode())
 	assert.Equal(t, client.NotificationPreference{Kind: client.Covers, Custom: true, Channels: []client.ContactMethodType{}}, *off.JSON200, "turned off")
@@ -459,7 +450,7 @@ func TestATestPageShowsWhetherEachContactMethodWasReached(t *testing.T) {
 	someoneElses, err := m.API.GetTestPageWithResponse(t.Context(), sent.JSON202.Id)
 	require.NoError(t, err)
 
-	assert.Equal(t, client.TestDeliveryStatusSent, murphytest.DeliveriesByChannel(page)[client.Email], "everyone has their email")
+	assert.Equal(t, client.TestDeliveryStatusSent, murphytest.DeliveriesByChannel(page)[client.ContactMethodTypeEmail], "everyone has their email")
 	assert.Empty(t, murphytest.Failures(page))
 	assert.Equal(t, http.StatusTooManyRequests, again.StatusCode(), "one test page a minute")
 	assert.Equal(t, http.StatusNotFound, someoneElses.StatusCode(), "a test page is only its sender's, admins included")

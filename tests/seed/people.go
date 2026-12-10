@@ -166,11 +166,11 @@ func seedWebhooks(ctx context.Context, own map[string]*client.ClientWithResponse
 		if err := expect(methods, err, http.StatusOK, "list contact methods of "+user.email); err != nil {
 			return err
 		}
-		if slices.ContainsFunc(methods.JSON200.Items, func(method client.ContactMethod) bool { return method.Type == client.Webhook }) {
+		if slices.ContainsFunc(methods.JSON200.Items, func(method client.ContactMethod) bool { return method.Type == client.ContactMethodTypeWebhook }) {
 			continue
 		}
 		local, _, _ := strings.Cut(user.email, "@")
-		created, err := own[user.email].CreateContactMethodWithResponse(ctx, nil, client.ContactMethodInput{Type: client.Webhook, Address: receiver + failingWebhooks[local] + "/" + local})
+		created, err := own[user.email].CreateContactMethodWithResponse(ctx, nil, client.ContactMethodInput{Type: client.ContactMethodTypeWebhook, Address: receiver + failingWebhooks[local] + "/" + local})
 		if err := expect(created, err, http.StatusCreated, "create webhook for "+user.email); err != nil {
 			return err
 		}
@@ -185,12 +185,12 @@ type seededPreference struct {
 }
 
 var seededPreferences = []seededPreference{
-	{"ana@murphy.test", client.IncidentUpdates, []client.ContactMethodType{client.Push, client.Email}},
+	{"ana@murphy.test", client.IncidentUpdates, []client.ContactMethodType{client.ContactMethodTypePush, client.ContactMethodTypeEmail}},
 	{"bo@murphy.test", client.Covers, []client.ContactMethodType{}},
-	{"cy@murphy.test", client.IncidentUpdates, []client.ContactMethodType{client.Push, client.Webhook}},
-	{"dee@murphy.test", client.ShiftReminders, []client.ContactMethodType{client.Push}},
-	{"yara@murphy.test", client.IncidentUpdates, []client.ContactMethodType{client.Email}},
-	{"yara@murphy.test", client.ShiftReminders, []client.ContactMethodType{client.Email}},
+	{"cy@murphy.test", client.IncidentUpdates, []client.ContactMethodType{client.ContactMethodTypePush, client.ContactMethodTypeWebhook}},
+	{"dee@murphy.test", client.ShiftReminders, []client.ContactMethodType{client.ContactMethodTypePush}},
+	{"yara@murphy.test", client.IncidentUpdates, []client.ContactMethodType{client.ContactMethodTypeEmail}},
+	{"yara@murphy.test", client.ShiftReminders, []client.ContactMethodType{client.ContactMethodTypeEmail}},
 	{"leo@murphy.test", client.IncidentUpdates, []client.ContactMethodType{}},
 }
 

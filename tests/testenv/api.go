@@ -23,6 +23,7 @@ func Databases(t *testing.T, engine DatabaseEngine) migrateapp.Settings {
 		OnCallDatabaseURL:        engine(t),
 		EscalationDatabaseURL:    engine(t),
 		NotificationsDatabaseURL: engine(t),
+		ConnectionsDatabaseURL:   engine(t),
 	}
 	require.NoError(t, migrateapp.Migrate(t.Context(), databases))
 	return databases
@@ -39,6 +40,7 @@ func APIWith(t *testing.T, databases migrateapp.Settings) string {
 		OnCallDatabaseURL:        databases.OnCallDatabaseURL,
 		EscalationDatabaseURL:    databases.EscalationDatabaseURL,
 		NotificationsDatabaseURL: databases.NotificationsDatabaseURL,
+		ConnectionsDatabaseURL:   databases.ConnectionsDatabaseURL,
 		IdempotencyStoreURL:      RedisURL(),
 		IntegrationKeySecrets:    IntegrationKeySecrets,
 		WebhookPublicKeys:        WebhookPublicKey,

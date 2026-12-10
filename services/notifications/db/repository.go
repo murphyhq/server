@@ -27,10 +27,6 @@ type Engine[T Tx] interface {
 	GetTestPage(ctx context.Context, id, userID string) (*notifications.TestPage, error)
 	DeleteMessages(ctx context.Context, ids []string) error
 	PurgeHandledMessages(ctx context.Context, before time.Time) (int64, error)
-	GetEmailProvider(ctx context.Context) (*murphy.EmailProvider, error)
-	SetEmailProvider(ctx context.Context, provider *murphy.EmailProvider) error
-	DeleteEmailProvider(ctx context.Context) error
-	RecordEmailProviderCheck(ctx context.Context, provider *murphy.EmailProvider) error
 	ShiftCheckedUntil(ctx context.Context, now time.Time) (time.Time, error)
 	Transaction(ctx context.Context, work func(tx T) error) error
 	Migrate(ctx context.Context) error

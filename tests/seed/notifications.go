@@ -2,23 +2,23 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/murphyhq/server/client"
 )
 
 func seedEmail(ctx context.Context, api *client.ClientWithResponses, server string) error {
-	current, err := api.GetEmailProviderWithResponse(ctx)
-	if err != nil {
-		return fmt.Errorf("get the email provider: %w", err)
+	current, err := api.ListConnectionsWithResponse(ctx, nil)
+	if err := expect(current, err, http.StatusOK, "list connections"); err != nil {
+		return err
 	}
-	if current.StatusCode() == http.StatusOK {
+	if slices.ContainsFunc(current.JSON200.Items, func(connection client.Connection) bool { return connection.Type == client.ConnectionTypeEmail }) {
 		return nil
 	}
-	set, err := api.SetEmailProviderWithResponse(ctx, client.EmailProviderInput{
-		Type: client.Smtp, From: "Murphy <murphy@murphy.test>", Host: server, Port: 1025,
-		Username: new("murphy"), Secret: new("env://MURPHY_SECRET_SMTP_PASSWORD"),
+	created, err := api.CreateConnectionWithResponse(ctx, nil, client.ConnectionInput{
+		Name: "Mailpit", Type: client.ConnectionTypeEmail, Secret: new("env://MURPHY_SECRET_SMTP_PASSWORD"),
+		Email: client.EmailSettings{From: "Murphy <murphy@murphy.test>", Host: server, Port: 1025, Username: new("murphy")},
 	})
-	return expect(set, err, http.StatusOK, "set the email provider")
+	return expect(created, err, http.StatusCreated, "connect to the mail server")
 }

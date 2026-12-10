@@ -172,6 +172,7 @@ services:
       MURPHY_ONCALL_DATABASE_URL: postgres://murphy:murphy@postgres:5432/oncall?sslmode=disable
       MURPHY_ESCALATION_DATABASE_URL: postgres://murphy:murphy@postgres:5432/escalation?sslmode=disable
       MURPHY_NOTIFICATIONS_DATABASE_URL: postgres://murphy:murphy@postgres:5432/notifications?sslmode=disable
+      MURPHY_CONNECTIONS_DATABASE_URL: postgres://murphy:murphy@postgres:5432/connections?sslmode=disable
     healthcheck:
       disable: true
     depends_on:
@@ -201,6 +202,10 @@ services:
           path: ./services/notifications/db/postgres/migrations
         - action: restart
           path: ./services/notifications/db/mysql/migrations
+        - action: restart
+          path: ./services/connections/db/postgres/migrations
+        - action: restart
+          path: ./services/connections/db/mysql/migrations
         - action: restart
           path: ./services/escalation/db/postgres/migrations
         - action: restart
@@ -255,6 +260,7 @@ services:
       MURPHY_ONCALL_DATABASE_URL: postgres://murphy:murphy@postgres:5432/oncall?sslmode=disable
       MURPHY_ESCALATION_DATABASE_URL: postgres://murphy:murphy@postgres:5432/escalation?sslmode=disable
       MURPHY_NOTIFICATIONS_DATABASE_URL: postgres://murphy:murphy@postgres:5432/notifications?sslmode=disable
+      MURPHY_CONNECTIONS_DATABASE_URL: postgres://murphy:murphy@postgres:5432/connections?sslmode=disable
       MURPHY_IDEMPOTENCY_STORE_URL: redis://redis:6379/0
       MURPHY_INTEGRATION_KEY_SECRETS: *integration-key-secrets
       MURPHY_WEBHOOK_PUBLIC_KEYS: *webhook-public-keys
@@ -310,6 +316,7 @@ services:
       MURPHY_NOTIFIER_SUBSCRIPTION_URL: nats://nats:4222/events/notifier
       MURPHY_EVENTS_TOPIC_URL: nats://nats:4222/events
       MURPHY_NOTIFICATIONS_DATABASE_URL: postgres://murphy:murphy@postgres:5432/notifications?sslmode=disable&pool_max_conns=8
+      MURPHY_CONNECTIONS_DATABASE_URL: postgres://murphy:murphy@postgres:5432/connections?sslmode=disable
       MURPHY_PEOPLE_DATABASE_URL: postgres://murphy:murphy@postgres:5432/people?sslmode=disable&pool_max_conns=8
       MURPHY_ONCALL_DATABASE_URL: postgres://murphy:murphy@postgres:5432/oncall?sslmode=disable&pool_max_conns=8
       MURPHY_ESCALATION_DATABASE_URL: postgres://murphy:murphy@postgres:5432/escalation?sslmode=disable&pool_max_conns=8
@@ -319,7 +326,7 @@ services:
       MURPHY_PUBLIC_URL: http://localhost:8080
       MURPHY_WEBHOOK_ALLOWED_NETWORKS: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
       MURPHY_EMAIL_CA_FILE: /src/.murphy/mail/ca.crt
-      MURPHY_EMAIL_CHECK_INTERVAL: 5s
+      MURPHY_CONNECTION_CHECK_INTERVAL: 5s
       MURPHY_SHIFT_CHECK_INTERVAL: 2s
       MURPHY_SECRET_SMTP_PASSWORD: murphy-local
     depends_on:

@@ -2084,58 +2084,115 @@ paths:
                 $ref: "#/components/schemas/EscalationPolicy"
         "404":
           $ref: "#/components/responses/Problem"
-  /v1/providers/email:
+  /v1/connections:
     get:
-      operationId: getEmailProvider
+      operationId: listConnections
       security:
         - session: [install:manage]
         - sessionCookie: [install:manage]
-      summary: Get the email provider
-      description: The server Murphy sends email through. 404 until an admin sets one.
-      tags: [notifications]
+      summary: List connections
+      description: The outside accounts Murphy acts through, such as the mail server it sends email with. An install has at most one connection of each type.
+      tags: [connections]
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
         "200":
-          description: Success.
+          description: Connections, newest first.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/EmailProvider"
-        "404":
+                $ref: "#/components/schemas/ConnectionPage"
+        "400":
           $ref: "#/components/responses/Problem"
-    put:
-      operationId: setEmailProvider
+    post:
+      operationId: createConnection
       security:
         - session: [install:manage]
         - sessionCookie: [install:manage]
-      summary: Set the email provider
-      description: Replaces the email provider, if there is one.
-      tags: [notifications]
+      summary: Create a connection
+      description: Starts `pending` until `notifier` checks it, within a minute. A second connection of the same type, or with the same name, is refused with 409.
+      tags: [connections]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/EmailProviderInput"
+              $ref: "#/components/schemas/ConnectionInput"
       responses:
-        "200":
-          description: Success.
+        "201":
+          description: The created connection.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/EmailProvider"
+                $ref: "#/components/schemas/Connection"
         "400":
           $ref: "#/components/responses/Problem"
-    delete:
-      operationId: removeEmailProvider
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+  /v1/connections/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+    get:
+      operationId: getConnection
       security:
         - session: [install:manage]
         - sessionCookie: [install:manage]
-      summary: Remove the email provider
-      description: Murphy stops sending email until a provider is set again.
-      tags: [notifications]
+      summary: Get a connection
+      tags: [connections]
+      responses:
+        "200":
+          description: The connection.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Connection"
+        "404":
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updateConnection
+      security:
+        - session: [install:manage]
+        - sessionCookie: [install:manage]
+      summary: Update a connection
+      description: The connection is `pending` again until `notifier` checks the new settings.
+      tags: [connections]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectionInput"
+      responses:
+        "200":
+          description: The updated connection.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Connection"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteConnection
+      security:
+        - session: [install:manage]
+        - sessionCookie: [install:manage]
+      summary: Delete a connection
+      description: Murphy stops using it at its next check, within a minute. Without an email connection, email notifications fail at once.
+      tags: [connections]
       responses:
         "204":
-          description: Removed, or there was none.
+          description: The connection was deleted.
+        "404":
+          $ref: "#/components/responses/Problem"
   /v1/email-actions/{token}:
     parameters:
       - name: token
@@ -2736,6 +2793,91 @@ components:
           description: Also after the incident is resolved.
         can_set_roles:
           type: boolean
+    Connection:
+      type: object
+      required: [id, name, type, secret, status, problem, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          $ref: "#/components/schemas/ConnectionType"
+        email:
+          $ref: "#/components/schemas/EmailSettings"
+        secret:
+          type: string
+          description: Where Murphy reads the connection's secret, never the secret itself, as `env://NAME`, `file:///path` or `aws-ssm:///name`. `notifier` reads it when it checks the connection, and only where the install allows (by default environment variables starting with `MURPHY_SECRET_`, files under `/run/secrets` and parameters under `/murphy/`). Empty when the connection has none.
+        status:
+          type: string
+          enum: [pending, ready, failing]
+          description: "`pending` until `notifier` has checked the connection since it was last saved. `notifier` checks it every minute: `ready` when it works, `failing` when it doesn't, with the reason in `problem`. While failing, Murphy keeps using the last settings that worked, if any."
+        problem:
+          type: string
+          description: Why the last check failed. Empty unless `status` is `failing`.
+        checked_at:
+          type: string
+          format: date-time
+          description: When `notifier` last checked the connection.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ConnectionInput:
+      type: object
+      required: [name, type, email]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          pattern: '\S'
+          description: Unique on the install, as in Company mail.
+        type:
+          $ref: "#/components/schemas/ConnectionType"
+        email:
+          $ref: "#/components/schemas/EmailSettings"
+        secret:
+          type: string
+          description: Where Murphy reads the connection's secret, as `env://NAME`, `file:///path` or `aws-ssm:///name`. For email, the SMTP password.
+    ConnectionPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Connection"
+        next_cursor:
+          type: string
+    ConnectionType:
+      type: string
+      enum: [email]
+      description: "`email` sends through an SMTP server. Its settings are in `email`."
+    EmailSettings:
+      type: object
+      required: [from, host, port]
+      properties:
+        from:
+          type: string
+          minLength: 1
+          description: The sender, as in `Murphy <murphy@example.com>`.
+        host:
+          type: string
+          minLength: 1
+          description: The SMTP server.
+        port:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 65535
+          description: Usually 587, where Murphy upgrades the connection with STARTTLS, or 465 for TLS from the start.
+        username:
+          type: string
+          description: Required with a secret.
     IncidentRoleHolder:
       type: object
       required: [role, user]
@@ -2934,71 +3076,6 @@ components:
         updated_at:
           type: string
           format: date-time
-    EmailProviderInput:
-      type: object
-      required: [type, from, host, port]
-      properties:
-        type:
-          $ref: "#/components/schemas/EmailProviderType"
-        from:
-          type: string
-          description: The sender, as in `Murphy <murphy@example.com>`.
-        host:
-          type: string
-          description: The SMTP server.
-        port:
-          type: integer
-          format: int32
-          minimum: 1
-          maximum: 65535
-          description: Usually 587, where Murphy upgrades the connection with STARTTLS, or 465 for TLS from the start.
-        username:
-          type: string
-          description: Required with a secret.
-        secret:
-          type: string
-          description: Where Murphy reads the password, never the password itself, as `env://NAME`, `file:///path` or `aws-ssm:///name`. `notifier` reads it when it checks the provider, every minute, and only where the install allows.
-    EmailProviderType:
-      type: string
-      enum: [smtp]
-    EmailProvider:
-      type: object
-      required: [type, from, host, port, username, secret, updated_at, status, problem]
-      properties:
-        type:
-          $ref: "#/components/schemas/EmailProviderType"
-        from:
-          type: string
-          description: The sender, as in `Murphy <murphy@example.com>`.
-        host:
-          type: string
-          description: The SMTP server.
-        port:
-          type: integer
-          format: int32
-          minimum: 1
-          maximum: 65535
-          description: Usually 587, where Murphy upgrades the connection with STARTTLS, or 465 for TLS from the start.
-        username:
-          type: string
-          description: Required with a secret.
-        secret:
-          type: string
-          description: Where Murphy reads the password, never the password itself, as `env://NAME`, `file:///path` or `aws-ssm:///name`. `notifier` reads it when it checks the provider, every minute, and only where the install allows (by default environment variables starting with `MURPHY_SECRET_`, files under `/run/secrets` and parameters under `/murphy/`).
-        updated_at:
-          type: string
-          format: date-time
-        status:
-          type: string
-          enum: [pending, ready, failing]
-          description: "`pending` until `notifier` has checked the provider since it was last saved. `notifier` checks it every minute by signing in to the mail server over TLS: `ready` when that worked, `failing` when it didn't, with the reason in `problem`. While failing, Murphy keeps sending with the last settings that worked, if any."
-        problem:
-          type: string
-          description: Why the last check failed. Empty unless `status` is `failing`.
-        checked_at:
-          type: string
-          format: date-time
-          description: When `notifier` last checked the provider.
     ContactMethodInput:
       type: object
       required: [type, address]

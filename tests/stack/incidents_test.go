@@ -159,7 +159,7 @@ func TestDeactivatedPeopleAreNotPaged(t *testing.T) {
 
 	incident := service.Fire("disk-full")
 
-	incident.WaitFor(murphytest.Paged(bo), murphytest.Notified(bo, client.Webhook))
+	incident.WaitFor(murphytest.Paged(bo), murphytest.Notified(bo, client.ContactMethodTypeWebhook))
 	cy.Webhook().ReceivesNothing()
 }
 

@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	catalogdb "github.com/murphyhq/server/services/catalog/db"
+	connectionsdb "github.com/murphyhq/server/services/connections/db"
 	escalationdb "github.com/murphyhq/server/services/escalation/db"
 	incidentsdb "github.com/murphyhq/server/services/incidents/db"
 	notificationsdb "github.com/murphyhq/server/services/notifications/db"
@@ -19,6 +20,7 @@ type Settings struct {
 	OnCallDatabaseURL        string `env:"ONCALL_DATABASE_URL" required:"true"`
 	EscalationDatabaseURL    string `env:"ESCALATION_DATABASE_URL" required:"true"`
 	NotificationsDatabaseURL string `env:"NOTIFICATIONS_DATABASE_URL" required:"true"`
+	ConnectionsDatabaseURL   string `env:"CONNECTIONS_DATABASE_URL" required:"true"`
 }
 
 type storage interface {
@@ -37,6 +39,7 @@ func Migrate(ctx context.Context, s Settings) error {
 		{"MURPHY_ONCALL_DATABASE_URL", func() (storage, error) { return oncalldb.Open(ctx, s.OnCallDatabaseURL) }},
 		{"MURPHY_ESCALATION_DATABASE_URL", func() (storage, error) { return escalationdb.Open(ctx, s.EscalationDatabaseURL) }},
 		{"MURPHY_NOTIFICATIONS_DATABASE_URL", func() (storage, error) { return notificationsdb.Open(ctx, s.NotificationsDatabaseURL) }},
+		{"MURPHY_CONNECTIONS_DATABASE_URL", func() (storage, error) { return connectionsdb.Open(ctx, s.ConnectionsDatabaseURL) }},
 	}
 	for _, domain := range domains {
 		store, err := domain.open()

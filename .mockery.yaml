@@ -31,9 +31,17 @@ packages:
       Policies: {}
       OnCall: {}
       People: {}
-      Secrets: {}
-      EmailSender: {}
       Limiter: {}
+  github.com/murphyhq/server/services/connections:
+    config:
+      dir: "{{.InterfaceDir}}"
+      filename: mocks_test.go
+      pkgname: connections_test
+      structname: "Mock{{.InterfaceName}}"
+    interfaces:
+      Repository: {}
+      Secrets: {}
+      Connector: {}
   github.com/murphyhq/server/services/people:
     config:
       dir: "{{.InterfaceDir}}"
