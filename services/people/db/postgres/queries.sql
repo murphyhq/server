@@ -122,7 +122,7 @@ WHERE id = ANY(@ids::uuid[]) AND status = 'active';
 -- name: GetUserByEmail :one
 SELECT id, name, email, time_zone, status, role, created_at, updated_at
 FROM users
-WHERE email = @email;
+WHERE lower(email) = lower(@email);
 
 -- name: AdminExists :one
 SELECT EXISTS (SELECT 1 FROM users WHERE role = 'admin' AND status = 'active');
@@ -330,3 +330,10 @@ WHERE api_tokens.token_hash = @token_hash AND (api_tokens.expires_at IS NULL OR 
 UPDATE api_tokens
 SET last_used_at = @last_used_at
 WHERE id = @id;
+
+-- name: SearchUsers :many
+SELECT id, name, email, time_zone, status, role, created_at, updated_at
+FROM users
+WHERE id < @before AND (name ILIKE @pattern OR email ILIKE @pattern)
+ORDER BY id DESC
+LIMIT @max_rows;

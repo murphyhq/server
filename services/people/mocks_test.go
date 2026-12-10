@@ -4159,8 +4159,8 @@ func (_c *MockRepository_ListTeams_Call) RunAndReturn(run func(ctx context.Conte
 }
 
 // ListUsers provides a mock function for the type MockRepository
-func (_mock *MockRepository) ListUsers(ctx context.Context, before string, limit int) ([]*murphy.User, error) {
-	ret := _mock.Called(ctx, before, limit)
+func (_mock *MockRepository) ListUsers(ctx context.Context, query string, before string, limit int) ([]*murphy.User, error) {
+	ret := _mock.Called(ctx, query, before, limit)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListUsers")
@@ -4168,18 +4168,18 @@ func (_mock *MockRepository) ListUsers(ctx context.Context, before string, limit
 
 	var r0 []*murphy.User
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int) ([]*murphy.User, error)); ok {
-		return returnFunc(ctx, before, limit)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, int) ([]*murphy.User, error)); ok {
+		return returnFunc(ctx, query, before, limit)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int) []*murphy.User); ok {
-		r0 = returnFunc(ctx, before, limit)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, int) []*murphy.User); ok {
+		r0 = returnFunc(ctx, query, before, limit)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*murphy.User)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int) error); ok {
-		r1 = returnFunc(ctx, before, limit)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, int) error); ok {
+		r1 = returnFunc(ctx, query, before, limit)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -4193,13 +4193,14 @@ type MockRepository_ListUsers_Call struct {
 
 // ListUsers is a helper method to define mock.On call
 //   - ctx context.Context
+//   - query string
 //   - before string
 //   - limit int
-func (_e *MockRepository_Expecter) ListUsers(ctx any, before any, limit any) *MockRepository_ListUsers_Call {
-	return &MockRepository_ListUsers_Call{Call: _e.mock.On("ListUsers", ctx, before, limit)}
+func (_e *MockRepository_Expecter) ListUsers(ctx any, query any, before any, limit any) *MockRepository_ListUsers_Call {
+	return &MockRepository_ListUsers_Call{Call: _e.mock.On("ListUsers", ctx, query, before, limit)}
 }
 
-func (_c *MockRepository_ListUsers_Call) Run(run func(ctx context.Context, before string, limit int)) *MockRepository_ListUsers_Call {
+func (_c *MockRepository_ListUsers_Call) Run(run func(ctx context.Context, query string, before string, limit int)) *MockRepository_ListUsers_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -4209,14 +4210,19 @@ func (_c *MockRepository_ListUsers_Call) Run(run func(ctx context.Context, befor
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 int
+		var arg2 string
 		if args[2] != nil {
-			arg2 = args[2].(int)
+			arg2 = args[2].(string)
+		}
+		var arg3 int
+		if args[3] != nil {
+			arg3 = args[3].(int)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
 		)
 	})
 	return _c
@@ -4227,7 +4233,7 @@ func (_c *MockRepository_ListUsers_Call) Return(users []*murphy.User, err error)
 	return _c
 }
 
-func (_c *MockRepository_ListUsers_Call) RunAndReturn(run func(ctx context.Context, before string, limit int) ([]*murphy.User, error)) *MockRepository_ListUsers_Call {
+func (_c *MockRepository_ListUsers_Call) RunAndReturn(run func(ctx context.Context, query string, before string, limit int) ([]*murphy.User, error)) *MockRepository_ListUsers_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -140,3 +140,10 @@ WHERE id = ANY(@ids::uuid[]);
 -- name: DeleteMessages :exec
 DELETE FROM scheduled_messages
 WHERE id = ANY(@ids::uuid[]);
+
+-- name: SearchSchedules :many
+SELECT s.id, s.name, s.time_zone, s.created_at, s.updated_at
+FROM schedules AS s
+WHERE s.id < @before AND s.name ILIKE @pattern AND (sqlc.narg(team_id)::uuid IS NULL OR EXISTS (SELECT 1 FROM schedule_teams AS st WHERE st.schedule_id = s.id AND st.team_id = sqlc.narg(team_id)))
+ORDER BY s.id DESC
+LIMIT @max_rows;

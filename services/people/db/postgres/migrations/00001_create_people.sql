@@ -1,4 +1,5 @@
 -- +goose Up
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE TABLE users (
   id uuid NOT NULL,
   name text NOT NULL,
@@ -9,7 +10,6 @@ CREATE TABLE users (
   created_at timestamptz NOT NULL,
   updated_at timestamptz NOT NULL,
   CONSTRAINT users_pkey PRIMARY KEY (id),
-  CONSTRAINT users_email_key UNIQUE (email),
   CONSTRAINT users_status_check CHECK (status IN ('active', 'deactivated')),
   CONSTRAINT users_role_check CHECK (role IN ('admin', 'member'))
 );
@@ -30,6 +30,9 @@ CREATE TABLE contact_methods (
   CONSTRAINT contact_methods_push_platform_check CHECK ((type = 'push' AND COALESCE(push_platform, '') IN ('ios', 'android')) OR (type <> 'push' AND push_platform IS NULL))
 );
 
+CREATE INDEX users_name_trgm_idx ON users USING gin (name gin_trgm_ops);
+CREATE UNIQUE INDEX users_email_lower_key ON users (lower(email));
+CREATE INDEX users_email_trgm_idx ON users USING gin (email gin_trgm_ops);
 CREATE INDEX contact_methods_user_id_id_idx ON contact_methods (user_id, id);
 
 CREATE TABLE notification_rules (

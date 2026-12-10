@@ -1496,6 +1496,52 @@ func (q *Queries) RevokeSessionsOfUser(ctx context.Context, arg RevokeSessionsOf
 	return result.RowsAffected()
 }
 
+const searchUsers = `-- name: SearchUsers :many
+SELECT id, name, email, time_zone, status, role, created_at, updated_at
+FROM users
+WHERE id < ? AND MATCH(name, email) AGAINST (? IN BOOLEAN MODE)
+ORDER BY id DESC
+LIMIT ?
+`
+
+type SearchUsersParams struct {
+	Before string
+	Query  string
+	Limit  int32
+}
+
+func (q *Queries) SearchUsers(ctx context.Context, arg SearchUsersParams) ([]User, error) {
+	rows, err := q.db.QueryContext(ctx, searchUsers, arg.Before, arg.Query, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []User
+	for rows.Next() {
+		var i User
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Email,
+			&i.TimeZone,
+			&i.Status,
+			&i.Role,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const serviceAccountNames = `-- name: ServiceAccountNames :many
 SELECT id, name
 FROM service_accounts

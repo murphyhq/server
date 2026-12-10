@@ -57,11 +57,16 @@ func (r *Repository) GetUser(ctx context.Context, id string) (_ *murphy.User, er
 	return toUser(row), nil
 }
 
-func (r *Repository) ListUsers(ctx context.Context, before string, limit int) (_ []*murphy.User, err error) {
+func (r *Repository) ListUsers(ctx context.Context, query, before string, limit int) (_ []*murphy.User, err error) {
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	rows, err := r.queries.ListUsers(ctx, ListUsersParams{Before: before, Limit: int32(limit)})
+	var rows []User
+	if query == "" {
+		rows, err = r.queries.ListUsers(ctx, ListUsersParams{Before: before, Limit: int32(limit)})
+	} else {
+		rows, err = r.queries.SearchUsers(ctx, SearchUsersParams{Before: before, Query: database.MatchPhrase(query), Limit: int32(limit)})
+	}
 	if err != nil {
 		return nil, murphymysql.Error("user", err)
 	}

@@ -128,3 +128,10 @@ WHERE id IN (sqlc.slice(ids));
 -- name: DeleteMessages :exec
 DELETE FROM scheduled_messages
 WHERE id IN (sqlc.slice(ids));
+
+-- name: SearchSchedules :many
+SELECT s.id, s.name, s.time_zone, s.created_at, s.updated_at
+FROM schedules AS s
+WHERE s.id < sqlc.arg(before) AND s.name COLLATE utf8mb4_0900_ai_ci LIKE sqlc.arg(pattern) AND (sqlc.narg(team_id) IS NULL OR EXISTS (SELECT 1 FROM schedule_teams AS st WHERE st.schedule_id = s.id AND st.team_id = sqlc.narg(team_id)))
+ORDER BY s.id DESC
+LIMIT ?;

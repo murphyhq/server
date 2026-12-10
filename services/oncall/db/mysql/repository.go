@@ -127,11 +127,16 @@ func (r *Repository) GetScheduleRow(ctx context.Context, id string) (_ *murphy.S
 	return toSchedule(row), nil
 }
 
-func (r *Repository) ListScheduleRows(ctx context.Context, teamID string, before string, limit int) (_ []*murphy.Schedule, err error) {
+func (r *Repository) ListScheduleRows(ctx context.Context, teamID string, query string, before string, limit int) (_ []*murphy.Schedule, err error) {
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	rows, err := r.queries.ListSchedules(ctx, ListSchedulesParams{Before: before, TeamID: database.Text(teamID), Limit: int32(limit)})
+	var rows []Schedule
+	if query == "" {
+		rows, err = r.queries.ListSchedules(ctx, ListSchedulesParams{Before: before, TeamID: database.Text(teamID), Limit: int32(limit)})
+	} else {
+		rows, err = r.queries.SearchSchedules(ctx, SearchSchedulesParams{Before: before, Pattern: database.LikePattern(query), TeamID: database.Text(teamID), Limit: int32(limit)})
+	}
 	if err != nil {
 		return nil, murphymysql.Error("schedule", err)
 	}

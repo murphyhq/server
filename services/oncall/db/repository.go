@@ -29,7 +29,7 @@ type Engine[T Tx] interface {
 	GetScheduleRows(ctx context.Context, ids []string) ([]*murphy.Schedule, error)
 	AllScheduleRows(ctx context.Context) ([]*murphy.Schedule, error)
 	ListOverridesDuring(ctx context.Context, scheduleIDs []string, since, until time.Time) (map[string][]*murphy.Override, error)
-	ListScheduleRows(ctx context.Context, teamID string, before string, limit int) ([]*murphy.Schedule, error)
+	ListScheduleRows(ctx context.Context, teamID string, query string, before string, limit int) ([]*murphy.Schedule, error)
 	ListScheduleTeams(ctx context.Context, scheduleIDs []string) (map[string][]string, error)
 	ListLayers(ctx context.Context, scheduleIDs []string) (map[string][]*murphy.Layer, error)
 	ListLayerParticipants(ctx context.Context, scheduleIDs []string) (map[string][]string, error)
@@ -110,11 +110,11 @@ func (r *Repository[T]) GetSchedule(ctx context.Context, id string) (_ *murphy.S
 	return schedule, nil
 }
 
-func (r *Repository[T]) ListSchedules(ctx context.Context, teamID string, before string, limit int) (_ []*murphy.Schedule, err error) {
+func (r *Repository[T]) ListSchedules(ctx context.Context, teamID string, query string, before string, limit int) (_ []*murphy.Schedule, err error) {
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	schedules, err := r.ListScheduleRows(ctx, teamID, before, limit)
+	schedules, err := r.ListScheduleRows(ctx, teamID, query, before, limit)
 	if err != nil {
 		return nil, err
 	}

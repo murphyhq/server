@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 	"uuid"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -166,4 +167,15 @@ func (t ActorType) Text() string {
 
 func (a *Actor) IsUser() bool {
 	return a.GetType() == ActorType_ACTOR_TYPE_USER
+}
+
+func ParseSearch(query string) (string, error) {
+	query = strings.TrimSpace(query)
+	if query == "" {
+		return "", nil
+	}
+	if utf8.RuneCountInString(query) < 2 {
+		return "", &FieldError{Field: "q", Reason: "must be at least 2 characters"}
+	}
+	return query, nil
 }
