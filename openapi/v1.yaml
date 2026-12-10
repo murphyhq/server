@@ -922,6 +922,12 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
+        - name: q
+          in: query
+          description: Only those whose name or email contains this text, ignoring case. At least 2 characters.
+          schema:
+            type: string
+            minLength: 2
       responses:
         "200":
           description: Success.
@@ -1681,6 +1687,12 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
+        - name: q
+          in: query
+          description: Only those whose name or email contains this text, ignoring case. At least 2 characters.
+          schema:
+            type: string
+            minLength: 2
         - name: team_id
           in: query
           description: Only those associated with this team.

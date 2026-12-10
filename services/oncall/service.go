@@ -23,7 +23,7 @@ type Repository interface {
 	GetScheduleRecord(ctx context.Context, id string) (*murphy.Schedule, error)
 	TeamsOfSchedule(ctx context.Context, id string) ([]string, error)
 	SchedulesOfUsers(ctx context.Context, userIDs []string, since, until time.Time, before string, limit int) ([]string, error)
-	ListSchedules(ctx context.Context, teamID string, before string, limit int) ([]*murphy.Schedule, error)
+	ListSchedules(ctx context.Context, teamID string, query string, before string, limit int) ([]*murphy.Schedule, error)
 	UpdateSchedule(ctx context.Context, schedule *murphy.Schedule) error
 	DeleteSchedule(ctx context.Context, id string) error
 	CreateOverride(ctx context.Context, override *murphy.Override, message *ScheduledMessage) error
@@ -94,15 +94,20 @@ func (s *Service) GetSchedule(ctx context.Context, id string) (_ *murphy.Schedul
 	return schedule, nil
 }
 
-func (s *Service) ListSchedules(ctx context.Context, teamID string, page pagination.Page) (_ []*murphy.Schedule, _ string, err error) {
+func (s *Service) ListSchedules(ctx context.Context, teamID string, query string, page pagination.Page) (_ []*murphy.Schedule, _ string, err error) {
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
+
+	query, err = murphy.ParseSearch(query)
+	if err != nil {
+		return nil, "", err
+	}
 
 	window, err := pagination.Resolve(page)
 	if err != nil {
 		return nil, "", err
 	}
-	schedules, err := s.repo.ListSchedules(ctx, teamID, window.Before, window.Rows())
+	schedules, err := s.repo.ListSchedules(ctx, teamID, query, window.Before, window.Rows())
 	if err != nil {
 		return nil, "", fmt.Errorf("list schedules: %w", err)
 	}
@@ -444,7 +449,7 @@ func (s *Service) candidates(ctx context.Context, userIDs []string, at time.Time
 
 func (s *Service) candidatesDuring(ctx context.Context, userIDs []string, from, to time.Time, window pagination.Window) ([]*murphy.Schedule, error) {
 	if len(userIDs) == 0 {
-		schedules, err := s.repo.ListSchedules(ctx, "", window.Before, window.Rows())
+		schedules, err := s.repo.ListSchedules(ctx, "", "", window.Before, window.Rows())
 		if err != nil {
 			return nil, fmt.Errorf("list schedules: %w", err)
 		}

@@ -804,7 +804,7 @@ func (q *Queries) GetUser(ctx context.Context, id string) (User, error) {
 const getUserByEmail = `-- name: GetUserByEmail :one
 SELECT id, name, email, time_zone, status, role, created_at, updated_at
 FROM users
-WHERE email = $1
+WHERE lower(email) = lower($1)
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -1424,6 +1424,49 @@ func (q *Queries) RevokeSessionsOfUser(ctx context.Context, arg RevokeSessionsOf
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const searchUsers = `-- name: SearchUsers :many
+SELECT id, name, email, time_zone, status, role, created_at, updated_at
+FROM users
+WHERE id < $1 AND (name ILIKE $2 OR email ILIKE $2)
+ORDER BY id DESC
+LIMIT $3
+`
+
+type SearchUsersParams struct {
+	Before  string
+	Pattern string
+	MaxRows int32
+}
+
+func (q *Queries) SearchUsers(ctx context.Context, arg SearchUsersParams) ([]User, error) {
+	rows, err := q.db.Query(ctx, searchUsers, arg.Before, arg.Pattern, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []User
+	for rows.Next() {
+		var i User
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Email,
+			&i.TimeZone,
+			&i.Status,
+			&i.Role,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const serviceAccountNames = `-- name: ServiceAccountNames :many

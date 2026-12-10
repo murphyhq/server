@@ -1,8 +1,8 @@
 -- +goose Up
 CREATE TABLE users (
   id CHAR(36) NOT NULL,
-  name VARCHAR(255) NOT NULL,
-  email VARCHAR(320) NOT NULL,
+  name VARCHAR(255) COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  email VARCHAR(320) COLLATE utf8mb4_0900_ai_ci NOT NULL,
   time_zone VARCHAR(64) NOT NULL,
   status VARCHAR(16) NOT NULL,
   role VARCHAR(16) NOT NULL,
@@ -30,6 +30,7 @@ CREATE TABLE contact_methods (
   CONSTRAINT contact_methods_push_platform_check CHECK ((type = 'push' AND COALESCE(push_platform, '') IN ('ios', 'android')) OR (type <> 'push' AND push_platform IS NULL))
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
 
+CREATE FULLTEXT INDEX users_name_email_ngram_idx ON users (name, email) WITH PARSER ngram;
 CREATE INDEX contact_methods_user_id_id_idx ON contact_methods (user_id, id);
 
 CREATE TABLE notification_rules (

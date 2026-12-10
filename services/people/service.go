@@ -25,7 +25,7 @@ type Repository interface {
 type Store interface {
 	CreateUser(ctx context.Context, user *murphy.User) error
 	GetUser(ctx context.Context, id string) (*murphy.User, error)
-	ListUsers(ctx context.Context, before string, limit int) ([]*murphy.User, error)
+	ListUsers(ctx context.Context, query string, before string, limit int) ([]*murphy.User, error)
 	UpdateUser(ctx context.Context, user *murphy.User) error
 	DeleteUser(ctx context.Context, id string) error
 	CreateContactMethod(ctx context.Context, method *murphy.ContactMethod) error
@@ -112,15 +112,19 @@ func (s *Service) GetUser(ctx context.Context, id string) (_ *murphy.User, err e
 	return user, nil
 }
 
-func (s *Service) ListUsers(ctx context.Context, page pagination.Page) (_ []*murphy.User, _ string, err error) {
+func (s *Service) ListUsers(ctx context.Context, query string, page pagination.Page) (_ []*murphy.User, _ string, err error) {
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
+	query, err = murphy.ParseSearch(query)
+	if err != nil {
+		return nil, "", err
+	}
 	window, err := pagination.Resolve(page)
 	if err != nil {
 		return nil, "", err
 	}
-	users, err := s.repo.ListUsers(ctx, window.Before, window.Rows())
+	users, err := s.repo.ListUsers(ctx, query, window.Before, window.Rows())
 	if err != nil {
 		return nil, "", fmt.Errorf("list users: %w", err)
 	}

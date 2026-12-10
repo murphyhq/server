@@ -21,6 +21,31 @@ type Storage interface {
 }
 
 func Run(t *testing.T, open func(t *testing.T) Storage) {
+	t.Run("searches people by name or email, ignoring case", func(t *testing.T) {
+		repo := open(t)
+		ana := newUser("ana@example.com")
+		bo := newUser("bo@example.com")
+		bo.Name = "Bo Lindqvist"
+		require.NoError(t, repo.CreateUser(t.Context(), ana))
+		require.NoError(t, repo.CreateUser(t.Context(), bo))
+
+		byName, err := repo.ListUsers(t.Context(), "LINDQ", maxID, 10)
+		require.NoError(t, err)
+		assert.Equal(t, []string{bo.GetId()}, userIDs(byName))
+
+		byEmail, err := repo.ListUsers(t.Context(), "Example.COM", maxID, 10)
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []string{ana.GetId(), bo.GetId()}, userIDs(byEmail))
+	})
+
+	t.Run("treats emails that differ only in case as the same address", func(t *testing.T) {
+		repo := open(t)
+		require.NoError(t, repo.CreateUser(t.Context(), newUser("ana@example.com")))
+
+		err := repo.CreateUser(t.Context(), newUser("ANA@example.com"))
+		assert.ErrorIs(t, err, murphy.ErrConflict)
+	})
+
 	t.Run("stores and reads back a user", func(t *testing.T) {
 		repo := open(t)
 		user := newUser("ana@example.com")
@@ -721,4 +746,12 @@ func newOneTimeCode(user *murphy.User, code, challenge string, expiresAt time.Ti
 		Id: murphy.NewID(), CodeHash: []byte(code), UserId: user.GetId(), Purpose: murphy.OneTimeCodePurpose_ONE_TIME_CODE_PURPOSE_APP_SIGN_IN,
 		CodeChallenge: challenge, ExpiresAt: timestamppb.New(expiresAt), CreatedAt: now, UpdatedAt: now,
 	}
+}
+
+func userIDs(users []*murphy.User) []string {
+	ids := make([]string, len(users))
+	for i, user := range users {
+		ids[i] = user.GetId()
+	}
+	return ids
 }

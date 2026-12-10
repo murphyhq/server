@@ -15,7 +15,7 @@ func (s *Server) ListUsers(ctx context.Context, request ListUsersRequestObject) 
 	ctx, span := tracer.Span(ctx)
 	defer span.End(&err)
 
-	users, next, err := s.people.ListUsers(ctx, page(request.Params.Limit, request.Params.Cursor))
+	users, next, err := s.people.ListUsers(ctx, text(request.Params.Q), page(request.Params.Limit, request.Params.Cursor))
 	if err != nil {
 		return nil, err
 	}

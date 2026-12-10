@@ -748,6 +748,56 @@ func (q *Queries) SchedulesOfUsers(ctx context.Context, arg SchedulesOfUsersPara
 	return items, nil
 }
 
+const searchSchedules = `-- name: SearchSchedules :many
+SELECT s.id, s.name, s.time_zone, s.created_at, s.updated_at
+FROM schedules AS s
+WHERE s.id < ? AND s.name COLLATE utf8mb4_0900_ai_ci LIKE ? AND (? IS NULL OR EXISTS (SELECT 1 FROM schedule_teams AS st WHERE st.schedule_id = s.id AND st.team_id = ?))
+ORDER BY s.id DESC
+LIMIT ?
+`
+
+type SearchSchedulesParams struct {
+	Before  string
+	Pattern interface{}
+	TeamID  *string
+	Limit   int32
+}
+
+func (q *Queries) SearchSchedules(ctx context.Context, arg SearchSchedulesParams) ([]Schedule, error) {
+	rows, err := q.db.QueryContext(ctx, searchSchedules,
+		arg.Before,
+		arg.Pattern,
+		arg.TeamID,
+		arg.TeamID,
+		arg.Limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Schedule
+	for rows.Next() {
+		var i Schedule
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.TimeZone,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const teamsOfSchedule = `-- name: TeamsOfSchedule :many
 SELECT s.id, st.team_id
 FROM schedules AS s

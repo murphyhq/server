@@ -1,4 +1,5 @@
 -- +goose Up
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE TABLE schedules (
   id uuid NOT NULL,
   name text NOT NULL,
@@ -19,6 +20,7 @@ CREATE TABLE schedule_teams (
   CONSTRAINT schedule_teams_schedule_id_fkey FOREIGN KEY (schedule_id) REFERENCES schedules (id) ON DELETE CASCADE
 );
 
+CREATE INDEX schedules_name_trgm_idx ON schedules USING gin (name gin_trgm_ops);
 CREATE INDEX schedule_teams_team_id_schedule_id_idx ON schedule_teams (team_id, schedule_id);
 
 CREATE TABLE layers (

@@ -16,7 +16,7 @@ func (s *Server) ListSchedules(ctx context.Context, request ListSchedulesRequest
 	defer span.End(&err)
 
 	n := newNames()
-	schedules, next, err := s.oncall.ListSchedules(ctx, text(request.Params.TeamId), page(request.Params.Limit, request.Params.Cursor))
+	schedules, next, err := s.oncall.ListSchedules(ctx, text(request.Params.TeamId), text(request.Params.Q), page(request.Params.Limit, request.Params.Cursor))
 	if err != nil {
 		return nil, err
 	}

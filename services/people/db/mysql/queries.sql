@@ -325,3 +325,10 @@ WHERE api_tokens.token_hash = sqlc.arg(token_hash) AND (api_tokens.expires_at IS
 UPDATE api_tokens
 SET last_used_at = sqlc.arg(last_used_at)
 WHERE id = sqlc.arg(id);
+
+-- name: SearchUsers :many
+SELECT id, name, email, time_zone, status, role, created_at, updated_at
+FROM users
+WHERE id < sqlc.arg(before) AND MATCH(name, email) AGAINST (sqlc.arg(query) IN BOOLEAN MODE)
+ORDER BY id DESC
+LIMIT ?;

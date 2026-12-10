@@ -61,6 +61,26 @@ func Run(t *testing.T, open func(t *testing.T) oncall.Repository) {
 		assert.Equal(t, []string{bo}, got.GetLayers()[0].GetParticipants())
 	})
 
+	t.Run("searches schedules by name, ignoring case", func(t *testing.T) {
+		repo := open(t)
+		payments := newSchedule("Payments Platform", nil, layer("l", time.Hour, murphy.NewID()))
+		identity := newSchedule("Identity", nil, layer("l", time.Hour, murphy.NewID()))
+		for _, schedule := range []*murphy.Schedule{payments, identity} {
+			require.NoError(t, repo.CreateSchedule(t.Context(), schedule))
+		}
+
+		found, err := repo.ListSchedules(t.Context(), "", "PAYMENTS", maxID, 10)
+		require.NoError(t, err)
+		assert.Equal(t, []string{payments.GetId()}, scheduleIDs(found))
+	})
+
+	t.Run("keeps schedule names that differ only in case as separate schedules", func(t *testing.T) {
+		repo := open(t)
+		require.NoError(t, repo.CreateSchedule(t.Context(), newSchedule("payments", nil, layer("l", time.Hour, murphy.NewID()))))
+
+		require.NoError(t, repo.CreateSchedule(t.Context(), newSchedule("Payments", nil, layer("l", time.Hour, murphy.NewID()))))
+	})
+
 	t.Run("lists schedules newest first, optionally of one team", func(t *testing.T) {
 		repo := open(t)
 		platform, payments := murphy.NewID(), murphy.NewID()
@@ -71,16 +91,16 @@ func Run(t *testing.T, open func(t *testing.T) oncall.Repository) {
 			require.NoError(t, repo.CreateSchedule(t.Context(), schedule))
 		}
 
-		all, err := repo.ListSchedules(t.Context(), "", maxID, 10)
+		all, err := repo.ListSchedules(t.Context(), "", "", maxID, 10)
 		require.NoError(t, err)
 		assert.Equal(t, []string{none.GetId(), own.GetId(), shared.GetId()}, scheduleIDs(all))
 
-		ofPayments, err := repo.ListSchedules(t.Context(), payments, maxID, 10)
+		ofPayments, err := repo.ListSchedules(t.Context(), payments, "", maxID, 10)
 		require.NoError(t, err)
 		assert.Equal(t, []string{own.GetId(), shared.GetId()}, scheduleIDs(ofPayments))
 		assert.ElementsMatch(t, []string{platform, payments}, ofPayments[1].GetTeamIds())
 
-		page, err := repo.ListSchedules(t.Context(), payments, own.GetId(), 10)
+		page, err := repo.ListSchedules(t.Context(), payments, "", own.GetId(), 10)
 		require.NoError(t, err)
 		assert.Equal(t, []string{shared.GetId()}, scheduleIDs(page))
 	})
