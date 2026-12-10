@@ -73,6 +73,14 @@ type IncidentRole struct {
 	UpdatedAt   time.Time
 }
 
+type IncidentRoleHolder struct {
+	ID         string
+	IncidentID string
+	RoleID     string
+	UserID     string
+	CreatedAt  time.Time
+}
+
 type ScheduledMessage struct {
 	ID           string
 	IncidentID   string

@@ -303,3 +303,33 @@ func toRole(row IncidentRole) *murphy.IncidentRole {
 		Id: row.ID, Name: row.Name, Description: row.Description, CreatedAt: timestamppb.New(row.CreatedAt), UpdatedAt: timestamppb.New(row.UpdatedAt),
 	}
 }
+
+func (r *Repository) RoleHoldersOf(ctx context.Context, incidentID string) (_ []*murphy.IncidentRoleHolder, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	rows, err := r.queries.RoleHoldersOf(ctx, incidentID)
+	if err != nil {
+		return nil, murphymysql.Error("role holder", err)
+	}
+	holders := make([]*murphy.IncidentRoleHolder, len(rows))
+	for i, row := range rows {
+		holders[i] = &murphy.IncidentRoleHolder{RoleId: row.RoleID, RoleName: row.RoleName, UserId: row.UserID}
+	}
+	return holders, nil
+}
+
+func (r *Repository) RoleOnIncident(ctx context.Context, incidentID, roleID, userID string) (_ *murphy.IncidentRole, holder string, paged bool, err error) {
+	ctx, span := tracer.Span(ctx)
+	defer span.End(&err)
+
+	row, err := r.queries.RoleOnIncident(ctx, RoleOnIncidentParams{IncidentID: incidentID, RoleID: roleID, UserID: userID})
+	if err != nil {
+		return nil, "", false, murphymysql.Error("incident role", err)
+	}
+	role := toRole(IncidentRole{ID: row.ID, Name: row.Name, Description: row.Description, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt})
+	if row.HolderID != nil {
+		holder = *row.HolderID
+	}
+	return role, holder, row.Paged, nil
+}

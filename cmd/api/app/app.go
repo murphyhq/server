@@ -155,7 +155,7 @@ func New(ctx context.Context, s Settings) (_ *App, err error) {
 	})
 	oncallService := oncall.New(oncallStorage, peopleService)
 	escalationService := escalation.New(escalationStorage, peopleService, oncallService, catalogService, s.EscalationMinimumDelay)
-	incidentsService := incidents.New(incidentsStorage, catalogService, escalationService)
+	incidentsService := incidents.New(incidentsStorage, catalogService, escalationService, peopleService)
 	a.Handler, err = router.New(router.Services{
 		Catalog:        catalogService,
 		Incidents:      incidentsService,

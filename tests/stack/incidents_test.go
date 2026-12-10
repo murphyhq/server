@@ -441,3 +441,18 @@ func TestEveryoneSeesTheIncidentRolesAndOnlyAdminsChangeThem(t *testing.T) {
 	assert.Equal(t, commander.Name, seen.JSON200.Name)
 	assert.Equal(t, http.StatusForbidden, created.StatusCode())
 }
+
+func TestGivingSomeoneARolePagesThemIfTheyWereNotPaged(t *testing.T) {
+	m := murphytest.New(t)
+	ana := m.Member(murphytest.Ana)
+	commander := m.IncidentRole()
+	bo, dee := m.User(murphytest.WithWebhook()), m.User(murphytest.WithWebhook())
+	incident := m.Service(murphytest.Levels(murphytest.Within(time.Hour, bo.Target()))).Fire("disk-full")
+	incident.WaitFor(murphytest.Assigned(bo))
+
+	ana.SetRole(incident, commander, dee)
+
+	incident.WaitFor(murphytest.Holds(commander, dee), murphytest.Assigned(bo, dee))
+	ana.ClearRole(incident, commander)
+	incident.WaitFor(murphytest.HoldsNoRoles(), murphytest.Assigned(bo, dee))
+}

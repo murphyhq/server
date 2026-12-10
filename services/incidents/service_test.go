@@ -38,7 +38,7 @@ func setup(t *testing.T) *fixture {
 	repo, catalog := NewMockRepository(t), NewMockCatalog(t)
 	policies := NewMockPolicies(t)
 	f := &fixture{
-		service:  incidents.New(repo, catalog, policies),
+		service:  incidents.New(repo, catalog, policies, nil),
 		repo:     repo,
 		catalog:  catalog,
 		policies: policies,
@@ -293,7 +293,7 @@ func (f *fixture) triggered(level, round int32) *murphy.Incident {
 func TestAcknowledgingRetriesAfterAConcurrentChange(t *testing.T) {
 	f := setup(t)
 	repo := NewMockRepository(t)
-	f.service = incidents.New(repo, nil, nil)
+	f.service = incidents.New(repo, nil, nil, nil)
 	id := murphy.NewID()
 	repo.EXPECT().GetIncident(mock.Anything, id).RunAndReturn(func(context.Context, string) (*murphy.Incident, error) {
 		return &murphy.Incident{Id: id, Status: murphy.IncidentStatus_INCIDENT_STATUS_TRIGGERED, Version: 2}, nil
@@ -310,7 +310,7 @@ func TestAcknowledgingRetriesAfterAConcurrentChange(t *testing.T) {
 func TestAcknowledgingAnAcknowledgedIncidentRecordsWhoDidIt(t *testing.T) {
 	f := setup(t)
 	repo := NewMockRepository(t)
-	f.service = incidents.New(repo, nil, nil)
+	f.service = incidents.New(repo, nil, nil, nil)
 	id := murphy.NewID()
 	repo.EXPECT().GetIncident(mock.Anything, id).Return(&murphy.Incident{Id: id, Status: murphy.IncidentStatus_INCIDENT_STATUS_ACKNOWLEDGED, Version: 3}, nil).Once()
 	var recorded *incidents.Change
@@ -346,7 +346,7 @@ func TestATimerForAnIncidentThatIsGoneOnlyMarksItsMessage(t *testing.T) {
 
 func TestADeliveredFollowUpIsNotWrittenAnywhere(t *testing.T) {
 	repo := NewMockRepository(t)
-	service := incidents.New(repo, nil, nil)
+	service := incidents.New(repo, nil, nil, nil)
 	told := &murphy.Notification{
 		Id: murphy.NewID(), Reason: murphy.NotificationReason_NOTIFICATION_REASON_ACKNOWLEDGED, Incident: &murphy.Incident{Id: murphy.NewID()},
 		ContactMethod: &murphy.ContactMethod{Type: murphy.ContactMethodType_CONTACT_METHOD_TYPE_WEBHOOK},

@@ -317,6 +317,7 @@ const (
 	TimelineEntryTypeNotified            TimelineEntryType = "notified"
 	TimelineEntryTypePaged               TimelineEntryType = "paged"
 	TimelineEntryTypeResolved            TimelineEntryType = "resolved"
+	TimelineEntryTypeRole                TimelineEntryType = "role"
 	TimelineEntryTypeTriggered           TimelineEntryType = "triggered"
 )
 
@@ -342,6 +343,8 @@ func (e TimelineEntryType) Valid() bool {
 	case TimelineEntryTypePaged:
 		return true
 	case TimelineEntryTypeResolved:
+		return true
+	case TimelineEntryTypeRole:
 		return true
 	case TimelineEntryTypeTriggered:
 		return true
@@ -723,6 +726,21 @@ type IncidentRole struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
+// IncidentRoleHolder defines model for IncidentRoleHolder.
+type IncidentRoleHolder struct {
+	// Role Points at another resource.
+	Role Reference `json:"role"`
+
+	// User Points at another resource.
+	User Reference `json:"user"`
+}
+
+// IncidentRoleHolderInput defines model for IncidentRoleHolderInput.
+type IncidentRoleHolderInput struct {
+	// User Points at another resource.
+	User Reference `json:"user"`
+}
+
 // IncidentRoleInput defines model for IncidentRoleInput.
 type IncidentRoleInput struct {
 	Description *string `json:"description,omitempty"`
@@ -751,6 +769,7 @@ type IncidentViewer struct {
 	// CanEscalate False once escalation is exhausted.
 	CanEscalate bool `json:"can_escalate"`
 	CanResolve  bool `json:"can_resolve"`
+	CanSetRoles bool `json:"can_set_roles"`
 }
 
 // IncidentWithTimeline defines model for IncidentWithTimeline.
@@ -769,6 +788,9 @@ type IncidentWithTimeline struct {
 	// Number Numbers incidents in the order they were opened, for people to refer to.
 	Number     int64      `json:"number"`
 	ResolvedAt *time.Time `json:"resolved_at,omitempty"`
+
+	// Roles Who holds which role, in the order the roles were created. Roles nobody holds are left out.
+	Roles []IncidentRoleHolder `json:"roles"`
 
 	// Service Points at another resource.
 	Service   Reference       `json:"service"`
@@ -1323,14 +1345,17 @@ type TimelineEntry struct {
 	// Notification A notification Murphy sent or failed to send. `notification_failed` without a contact method means the person had none.
 	Notification *TimelineNotification `json:"notification,omitempty"`
 
+	// Role A role given or taken away. The role is named as it was then.
+	Role *TimelineRole `json:"role,omitempty"`
+
 	// Summary What happened, in a sentence that names the people involved as they're called now.
 	Summary string `json:"summary"`
 
-	// Type `triggered` with an actor is an incident opened by hand, and `escalated` with an actor was escalated by hand; the page that follows is its own `escalated` entry. `paged` is someone paging people by hand, with who was reached in `escalation` (level 0) and their message in `note`. `notified` is a page that reached someone. Telling people an incident was acknowledged or resolved appears only when it fails, as `notification_failed`.
+	// Type `triggered` with an actor is an incident opened by hand, and `escalated` with an actor was escalated by hand; the page that follows is its own `escalated` entry. `paged` is someone paging people by hand, with who was reached in `escalation` (level 0) and their message in `note`. `role` is someone giving a role or taking it away, in `role`. `notified` is a page that reached someone. Telling people an incident was acknowledged or resolved appears only when it fails, as `notification_failed`.
 	Type TimelineEntryType `json:"type"`
 }
 
-// TimelineEntryType `triggered` with an actor is an incident opened by hand, and `escalated` with an actor was escalated by hand; the page that follows is its own `escalated` entry. `paged` is someone paging people by hand, with who was reached in `escalation` (level 0) and their message in `note`. `notified` is a page that reached someone. Telling people an incident was acknowledged or resolved appears only when it fails, as `notification_failed`.
+// TimelineEntryType `triggered` with an actor is an incident opened by hand, and `escalated` with an actor was escalated by hand; the page that follows is its own `escalated` entry. `paged` is someone paging people by hand, with who was reached in `escalation` (level 0) and their message in `note`. `role` is someone giving a role or taking it away, in `role`. `notified` is a page that reached someone. Telling people an incident was acknowledged or resolved appears only when it fails, as `notification_failed`.
 type TimelineEntryType string
 
 // TimelineEscalation defines model for TimelineEscalation.
@@ -1363,6 +1388,18 @@ type TimelineNotification struct {
 
 // TimelineNotificationReason defines model for TimelineNotification.Reason.
 type TimelineNotificationReason string
+
+// TimelineRole A role given or taken away. The role is named as it was then.
+type TimelineRole struct {
+	// PreviousUser Points at another resource.
+	PreviousUser *Reference `json:"previous_user,omitempty"`
+
+	// Role Points at another resource.
+	Role Reference `json:"role"`
+
+	// User Points at another resource.
+	User *Reference `json:"user,omitempty"`
+}
 
 // Urgency defines model for Urgency.
 type Urgency string
@@ -1774,6 +1811,9 @@ type AddIncidentNoteJSONRequestBody = NoteInput
 
 // AddIncidentRespondersJSONRequestBody defines body for AddIncidentResponders for application/json ContentType.
 type AddIncidentRespondersJSONRequestBody = RespondersInput
+
+// SetIncidentRoleJSONRequestBody defines body for SetIncidentRole for application/json ContentType.
+type SetIncidentRoleJSONRequestBody = IncidentRoleHolderInput
 
 // UpdateIntegrationJSONRequestBody defines body for UpdateIntegration for application/json ContentType.
 type UpdateIntegrationJSONRequestBody = IntegrationUpdate
@@ -2218,6 +2258,29 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/incidents/{id}/responders (the `AddIncidentResponders` operationId).
 	AddIncidentResponders(ctx context.Context, id ID, params *AddIncidentRespondersParams, body AddIncidentRespondersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ClearIncidentRole Take a role on an incident from whoever holds it
+	//
+	// Corresponds with DELETE /v1/incidents/{id}/roles/{role_id} (the `ClearIncidentRole` operationId).
+	ClearIncidentRole(ctx context.Context, id ID, roleId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetIncidentRoleWithBody Give someone a role on an incident
+	//
+	// Replaces whoever held the role. Someone not yet paged for the incident is paged, as if by hand, so they can respond. A resolved incident's roles can't change.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/incidents/{id}/roles/{role_id} (the `SetIncidentRole` operationId).
+	SetIncidentRoleWithBody(ctx context.Context, id ID, roleId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetIncidentRole Give someone a role on an incident
+	//
+	// Replaces whoever held the role. Someone not yet paged for the incident is paged, as if by hand, so they can respond. A resolved incident's roles can't change.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/incidents/{id}/roles/{role_id} (the `SetIncidentRole` operationId).
+	SetIncidentRole(ctx context.Context, id ID, roleId string, body SetIncidentRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteIntegration Delete an integration
 	//
@@ -3484,6 +3547,59 @@ func (c *Client) AddIncidentRespondersWithBody(ctx context.Context, id ID, param
 // Corresponds with POST /v1/incidents/{id}/responders (the `AddIncidentResponders` operationId).
 func (c *Client) AddIncidentResponders(ctx context.Context, id ID, params *AddIncidentRespondersParams, body AddIncidentRespondersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAddIncidentRespondersRequest(c.Server, id, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ClearIncidentRole Take a role on an incident from whoever holds it
+//
+// Corresponds with DELETE /v1/incidents/{id}/roles/{role_id} (the `ClearIncidentRole` operationId).
+func (c *Client) ClearIncidentRole(ctx context.Context, id ID, roleId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewClearIncidentRoleRequest(c.Server, id, roleId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetIncidentRoleWithBody Give someone a role on an incident
+//
+// Replaces whoever held the role. Someone not yet paged for the incident is paged, as if by hand, so they can respond. A resolved incident's roles can't change.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/incidents/{id}/roles/{role_id} (the `SetIncidentRole` operationId).
+func (c *Client) SetIncidentRoleWithBody(ctx context.Context, id ID, roleId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetIncidentRoleRequestWithBody(c.Server, id, roleId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetIncidentRole Give someone a role on an incident
+//
+// Replaces whoever held the role. Someone not yet paged for the incident is paged, as if by hand, so they can respond. A resolved incident's roles can't change.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/incidents/{id}/roles/{role_id} (the `SetIncidentRole` operationId).
+func (c *Client) SetIncidentRole(ctx context.Context, id ID, roleId string, body SetIncidentRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetIncidentRoleRequest(c.Server, id, roleId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -6503,6 +6619,101 @@ func NewAddIncidentRespondersRequestWithBody(server string, id ID, params *AddIn
 		}
 
 	}
+
+	return req, nil
+}
+
+// NewClearIncidentRoleRequest constructs an http.Request for the ClearIncidentRole method
+func NewClearIncidentRoleRequest(server string, id ID, roleId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "role_id", roleId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/incidents/%s/roles/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetIncidentRoleRequest calls the generic SetIncidentRole builder with application/json body
+func NewSetIncidentRoleRequest(server string, id ID, roleId string, body SetIncidentRoleJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetIncidentRoleRequestWithBody(server, id, roleId, "application/json", bodyReader)
+}
+
+// NewSetIncidentRoleRequestWithBody constructs an http.Request for the SetIncidentRole method, with any body, and a specified content type
+func NewSetIncidentRoleRequestWithBody(server string, id ID, roleId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "role_id", roleId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/incidents/%s/roles/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -9656,6 +9867,31 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/incidents/{id}/responders (the `AddIncidentResponders` operationId).
 	AddIncidentRespondersWithResponse(ctx context.Context, id ID, params *AddIncidentRespondersParams, body AddIncidentRespondersJSONRequestBody, reqEditors ...RequestEditorFn) (*AddIncidentRespondersResponse, error)
 
+	// ClearIncidentRoleWithResponse Take a role on an incident from whoever holds it
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/incidents/{id}/roles/{role_id} (the `ClearIncidentRole` operationId).
+	ClearIncidentRoleWithResponse(ctx context.Context, id ID, roleId string, reqEditors ...RequestEditorFn) (*ClearIncidentRoleResponse, error)
+
+	// SetIncidentRoleWithBodyWithResponse Give someone a role on an incident
+	//
+	// Replaces whoever held the role. Someone not yet paged for the incident is paged, as if by hand, so they can respond. A resolved incident's roles can't change.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/incidents/{id}/roles/{role_id} (the `SetIncidentRole` operationId).
+	SetIncidentRoleWithBodyWithResponse(ctx context.Context, id ID, roleId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetIncidentRoleResponse, error)
+
+	// SetIncidentRoleWithResponse Give someone a role on an incident
+	//
+	// Replaces whoever held the role. Someone not yet paged for the incident is paged, as if by hand, so they can respond. A resolved incident's roles can't change.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/incidents/{id}/roles/{role_id} (the `SetIncidentRole` operationId).
+	SetIncidentRoleWithResponse(ctx context.Context, id ID, roleId string, body SetIncidentRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*SetIncidentRoleResponse, error)
+
 	// DeleteIntegrationWithResponse Delete an integration
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -12021,6 +12257,116 @@ func (r AddIncidentRespondersResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r AddIncidentRespondersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ClearIncidentRoleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Problem
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ClearIncidentRoleResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r ClearIncidentRoleResponse) GetApplicationproblemJSON422() *Problem {
+	return r.ApplicationproblemJSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r ClearIncidentRoleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ClearIncidentRoleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ClearIncidentRoleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ClearIncidentRoleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetIncidentRoleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Problem
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Problem
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SetIncidentRoleResponse) GetApplicationproblemJSON400() *Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SetIncidentRoleResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r SetIncidentRoleResponse) GetApplicationproblemJSON409() *Problem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r SetIncidentRoleResponse) GetApplicationproblemJSON422() *Problem {
+	return r.ApplicationproblemJSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r SetIncidentRoleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetIncidentRoleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetIncidentRoleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetIncidentRoleResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -15580,6 +15926,49 @@ func (c *ClientWithResponses) AddIncidentRespondersWithResponse(ctx context.Cont
 	return ParseAddIncidentRespondersResponse(rsp)
 }
 
+// ClearIncidentRoleWithResponse Take a role on an incident from whoever holds it
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/incidents/{id}/roles/{role_id} (the `ClearIncidentRole` operationId).
+func (c *ClientWithResponses) ClearIncidentRoleWithResponse(ctx context.Context, id ID, roleId string, reqEditors ...RequestEditorFn) (*ClearIncidentRoleResponse, error) {
+	rsp, err := c.ClearIncidentRole(ctx, id, roleId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseClearIncidentRoleResponse(rsp)
+}
+
+// SetIncidentRoleWithBodyWithResponse Give someone a role on an incident
+//
+// Replaces whoever held the role. Someone not yet paged for the incident is paged, as if by hand, so they can respond. A resolved incident's roles can't change.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/incidents/{id}/roles/{role_id} (the `SetIncidentRole` operationId).
+func (c *ClientWithResponses) SetIncidentRoleWithBodyWithResponse(ctx context.Context, id ID, roleId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetIncidentRoleResponse, error) {
+	rsp, err := c.SetIncidentRoleWithBody(ctx, id, roleId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetIncidentRoleResponse(rsp)
+}
+
+// SetIncidentRoleWithResponse Give someone a role on an incident
+//
+// Replaces whoever held the role. Someone not yet paged for the incident is paged, as if by hand, so they can respond. A resolved incident's roles can't change.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/incidents/{id}/roles/{role_id} (the `SetIncidentRole` operationId).
+func (c *ClientWithResponses) SetIncidentRoleWithResponse(ctx context.Context, id ID, roleId string, body SetIncidentRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*SetIncidentRoleResponse, error) {
+	rsp, err := c.SetIncidentRole(ctx, id, roleId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetIncidentRoleResponse(rsp)
+}
+
 // DeleteIntegrationWithResponse Delete an integration
 //
 // Returns a wrapper object for the known response body format(s).
@@ -17922,6 +18311,92 @@ func ParseAddIncidentRespondersResponse(rsp *http.Response) (*AddIncidentRespond
 			return nil, err
 		}
 		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseClearIncidentRoleResponse parses an HTTP response from a ClearIncidentRoleWithResponse call
+func ParseClearIncidentRoleResponse(rsp *http.Response) (*ClearIncidentRoleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ClearIncidentRoleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetIncidentRoleResponse parses an HTTP response from a SetIncidentRoleWithResponse call
+func ParseSetIncidentRoleResponse(rsp *http.Response) (*SetIncidentRoleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetIncidentRoleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest Problem

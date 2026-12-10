@@ -19,11 +19,17 @@ type Decision struct {
 	NextTimer    *murphy.Timer
 	CancelTimers bool
 	Assign       *Assignment
+	Hold         *Holding
 }
 
 type Assignment struct {
 	UserIDs []string
 	Replace bool
+}
+
+type Holding struct {
+	RoleID string
+	UserID string
 }
 
 type Actions struct {
@@ -32,6 +38,7 @@ type Actions struct {
 	Escalate      bool
 	AddResponders bool
 	AddNote       bool
+	SetRoles      bool
 }
 
 var errExhausted = &murphy.FieldError{Field: "escalation", Reason: "escalation is exhausted: every level and repeat was paged"}
@@ -44,6 +51,7 @@ func ActionsFor(incident *murphy.Incident, mayRespond bool) Actions {
 		Escalate:      mayRespond && Escalatable(incident) == nil,
 		AddResponders: open,
 		AddNote:       mayRespond,
+		SetRoles:      open,
 	}
 }
 
@@ -80,6 +88,27 @@ func AddNote(incidentID, text string, actor *murphy.Actor, now *timestamppb.Time
 	return &Decision{Timeline: []*murphy.TimelineEntry{{
 		Id: murphy.NewID(), IncidentId: incidentID, Type: murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_NOTE, Summary: "Note added", Note: text, Actor: actor, At: now,
 	}}}
+}
+
+func HoldRole(incident *murphy.Incident, role *murphy.IncidentRole, userID, holder string, actor *murphy.Actor, now *timestamppb.Timestamp) *Decision {
+	if userID == holder {
+		return nil
+	}
+	held := note(incident, murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ROLE, role.GetName()+" changed", now)
+	held.Actor = actor
+	held.Role = &murphy.TimelineRole{RoleId: role.GetId(), RoleName: role.GetName(), UserId: userID, PreviousUserId: holder}
+	return &Decision{Timeline: []*murphy.TimelineEntry{held}, Hold: &Holding{RoleID: role.GetId(), UserID: userID}}
+}
+
+func RolePage(role *murphy.IncidentRole, userID string, paged bool, actor *murphy.Actor) *murphy.ManualPage {
+	if paged {
+		return nil
+	}
+	return &murphy.ManualPage{
+		Actor:   actor,
+		Message: "You're the " + role.GetName() + " on this incident.",
+		Targets: []*murphy.EscalationTarget{{Type: murphy.EscalationTargetType_ESCALATION_TARGET_TYPE_USER, Id: userID}},
+	}
 }
 
 func newIncident(service *murphy.Service, title string, urgency murphy.Urgency, now *timestamppb.Timestamp) *murphy.Incident {
@@ -377,6 +406,13 @@ func (d *Decision) GetAssign() *Assignment {
 	return d.Assign
 }
 
+func (d *Decision) GetHold() *Holding {
+	if d == nil {
+		return nil
+	}
+	return d.Hold
+}
+
 func (d *Decision) GetCancelTimers() bool {
 	return d != nil && d.CancelTimers
 }
@@ -395,6 +431,10 @@ func Summary(entry *murphy.TimelineEntry, nameOf func(actor *murphy.Actor) strin
 		return escalationSummary(entry.GetEscalation(), person)
 	case entry.GetActor() != nil && entry.GetType() == murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_TRIGGERED:
 		return "Opened by " + someone(entry.GetActor())
+	case entry.GetType() == murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ROLE && entry.GetRole().GetUserId() == "":
+		return fmt.Sprintf("%s removed %s as %s", someone(entry.GetActor()), person(entry.GetRole().GetPreviousUserId()), entry.GetRole().GetRoleName())
+	case entry.GetType() == murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ROLE:
+		return fmt.Sprintf("%s made %s %s", someone(entry.GetActor()), person(entry.GetRole().GetUserId()), entry.GetRole().GetRoleName())
 	case entry.GetActor() != nil && entry.GetType() == murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_NOTE:
 		return someone(entry.GetActor()) + " added a note"
 	case entry.GetActor() != nil && entry.GetType() == murphy.TimelineEntryType_TIMELINE_ENTRY_TYPE_ACKNOWLEDGED:

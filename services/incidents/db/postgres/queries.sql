@@ -165,3 +165,26 @@ WHERE id = @id;
 -- name: DeleteIncidentRole :execrows
 DELETE FROM incident_roles
 WHERE id = @id;
+
+-- name: DeleteRoleHolder :exec
+DELETE FROM incident_role_holders
+WHERE incident_id = @incident_id AND role_id = @role_id;
+
+-- name: CreateRoleHolder :exec
+INSERT INTO incident_role_holders (id, incident_id, role_id, user_id, created_at)
+VALUES (@id, @incident_id, @role_id, @user_id, @created_at);
+
+-- name: RoleHoldersOf :many
+SELECT h.role_id, r.name AS role_name, h.user_id
+FROM incident_role_holders AS h
+JOIN incident_roles AS r ON r.id = h.role_id
+WHERE h.incident_id = @incident_id
+ORDER BY r.id;
+
+-- name: RoleOnIncident :one
+SELECT r.id, r.name, r.description, r.created_at, r.updated_at,
+  coalesce(h.user_id::text, '')::text AS holder_id,
+  EXISTS (SELECT 1 FROM incident_pages AS p WHERE p.incident_id = @incident_id AND p.user_id = sqlc.narg(user_id)::uuid) AS paged
+FROM incident_roles AS r
+LEFT JOIN incident_role_holders AS h ON h.role_id = r.id AND h.incident_id = @incident_id
+WHERE r.id = @role_id;
