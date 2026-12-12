@@ -422,7 +422,7 @@ services:
         condition: service_completed_successfully
 
   webhook-receiver:
-    image: wiremock/wiremock:3.9.1
+    image: wiremock/wiremock:3.13.2-3
     command: ["--disable-banner"]
     ports:
       - "8092:8080"
